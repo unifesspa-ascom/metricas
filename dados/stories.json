@@ -7100,6 +7100,25 @@
       "finished_at": "2026-11-29T20:29:18.701822+00:00",
       "requests_used": 10,
       "issues": []
+    },
+    {
+      "id": "2726ea4a8a0b493eb35e969851a0f080",
+      "api_version": "v21.0",
+      "started_at": "2026-11-30T08:15:23.720610+00:00",
+      "listing_status": "complete",
+      "pagination_status": "exhausted",
+      "pages_received": 1,
+      "distinct_stories_observed": 0,
+      "duplicates": 0,
+      "invalid_records": 0,
+      "conflicting_timestamps": 0,
+      "request_limit": 100,
+      "page_limit": 5,
+      "insights_status": "not_needed",
+      "status": "complete",
+      "finished_at": "2026-11-30T08:15:24.398700+00:00",
+      "requests_used": 2,
+      "issues": []
     }
   ]
 }
