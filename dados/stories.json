@@ -10261,6 +10261,41 @@
           "collected_at": "2026-12-12T09:31:05.031064+00:00"
         }
       ]
+    },
+    "18132963175858087": {
+      "id": "18132963175858087",
+      "timestamp": "2026-12-14T12:37:54+0000",
+      "published_at": "2026-12-14T12:37:54+00:00",
+      "publication_date_brt": "2026-12-14",
+      "first_seen_at": "2026-12-14T13:58:57.387329+00:00",
+      "last_seen_at": "2026-12-14T13:58:57.387329+00:00",
+      "snapshots": [
+        {
+          "run_id": "aa8eaf14cf6b460c906ad608c46ec7ea",
+          "inventory_observation": "complete",
+          "metrics": {
+            "views": {
+              "status": "confirmed",
+              "value": 713,
+              "api_metric": "views",
+              "api_version": "v21.0",
+              "response_structure": "values",
+              "period": "lifetime",
+              "checked_at": "2026-12-14T13:58:58.172309+00:00"
+            },
+            "reach": {
+              "status": "confirmed",
+              "value": 468,
+              "api_metric": "reach",
+              "api_version": "v21.0",
+              "response_structure": "values",
+              "period": "lifetime",
+              "checked_at": "2026-12-14T13:58:59.118407+00:00"
+            }
+          },
+          "collected_at": "2026-12-14T13:58:59.118422+00:00"
+        }
+      ]
     }
   },
   "runs": [
@@ -11439,6 +11474,25 @@
       "status": "complete",
       "finished_at": "2026-12-13T21:29:21.784551+00:00",
       "requests_used": 2,
+      "issues": []
+    },
+    {
+      "id": "aa8eaf14cf6b460c906ad608c46ec7ea",
+      "api_version": "v21.0",
+      "started_at": "2026-12-14T13:58:55.844148+00:00",
+      "listing_status": "complete",
+      "pagination_status": "exhausted",
+      "pages_received": 1,
+      "distinct_stories_observed": 1,
+      "duplicates": 0,
+      "invalid_records": 0,
+      "conflicting_timestamps": 0,
+      "request_limit": 100,
+      "page_limit": 5,
+      "insights_status": "complete",
+      "status": "complete",
+      "finished_at": "2026-12-14T13:58:59.118446+00:00",
+      "requests_used": 4,
       "issues": []
     }
   ]
