@@ -1,0 +1,23 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict'),{execFileSync}=require('node:child_process'),path=require('node:path');
+const A=require('../historico/interface/app.js'),R=require('../historico/interface/rgi.js');
+const root=path.resolve(__dirname,'..');
+const snapshots=JSON.parse(execFileSync('python3',['scripts/facebook_stories_snapshot.py'],{cwd:root,encoding:'utf8'}));
+const historical=require('../historico/data/facebook.json'),manifest=require('../historico/data/manifest.json');
+const items=snapshots.map(s=>({ano:s.ano,trimestre:s.trimestre,resumo:s,sincronizado_em:'2026-12-16T19:00:00Z'}));
+test('Facebook stories are observed separately, with synthetic keys and missing metrics',()=>{
+ const bundle={manifest,facebook:historical},out=A.addFacebookStoryObservations(bundle,items);
+ assert.deepEqual(out.facebook.records.slice(0,historical.records.length),historical.records);
+ assert.equal(out.facebook.records.length,historical.records.length+snapshots.reduce((n,s)=>n+s.records.length,0));
+ const q=snapshots.find(s=>s.ano===2026&&s.trimestre===4);
+ assert.ok(q.records.length>=218);
+ assert.equal(new Set(q.records.map(r=>r.id)).size,q.records.length);
+ assert.ok(q.records.every(r=>r.network==='facebook'&&r.format==='story'&&Object.values(r.metrics).every(v=>v===null)));
+ assert.match(A.coverageNote({year:2026,quarter:4,network:'facebook'},out.manifest),/Sem ID original/);
+ assert.throws(()=>A.addFacebookStoryObservations(bundle,[items[0],items[0]]));
+ const report=A.reportDocument(q.records,{year:'2026',quarter:'4',periodType:'quarter',network:'facebook',scope:'all',format:'all',metric:'count'},out.manifest);
+ assert.match(report,/Stories do Facebook/);assert.match(report,/Registros observados/);
+ const rgi=JSON.parse(execFileSync('python3',['scripts/rgi_snapshot.py'],{cwd:root,encoding:'utf8'})).find(s=>s.ano===2026);
+ R.validate({ano:2026,resumo:rgi});
+ assert.equal(rgi.registros.find(r=>r.fonte==='metricool_facebook_stories'&&r.trimestre===4).quantidade,q.records.length);
+});
