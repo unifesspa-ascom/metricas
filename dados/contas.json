@@ -1,1 +1,1 @@
-{"schema_version":1,"source":"Meta Graph API","observations":[]}
+{"observations":[{"api_version":"v26.0","captured_at":"2026-12-16T20:40:42.535908-03:00","date":"2026-12-16","networks":{"facebook":{"followers_count":21511,"insights":{}},"instagram":{"followers_count":42853,"insights":{}}},"requested_since":"2026-12-15","requested_until":"2026-12-16"}],"schema_version":1,"source":"Meta Graph API"}
