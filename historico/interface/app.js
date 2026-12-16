@@ -275,6 +275,7 @@ function mount(){
   }
   Object.assign(state,initialPeriod());
   render();
+  if(typeof location!=='undefined'&&new URLSearchParams(location.search).get('rede')==='instagram')selectNetwork('instagram');
  }).catch(error=>{$('content').innerHTML='<div class="panel empty"><strong>Não foi possível carregar a base histórica</strong>'+esc(error.message)+'. Sirva esta pasta por HTTP, conforme o README.</div>';});
 }
 return {GROUPS,addMetricoolQuarter,valid,fmt,esc,safeURL,selectRecords,metricSum,ranking,monthly,distribution,commonQuarters,comparison,summaryCSV,validationNotes,validationBadge,validateBundle,civilToday,navigationPeriods,periodState,yearSelection,networkTabsHTML,periodStatusHTML,initialPeriod,periodOptions,uniqueRecords,isCollab,filterContent,metricValue,quarterMonthly,niceAxis,percentChange,individualMetricsHTML,reportMetric,reportModel,reportLabel,reportBars,reportMonthly,reportHighlights,reportDocument,historicalAsset,reportPoints,reportAxisLabel,mount};
