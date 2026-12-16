@@ -32,21 +32,25 @@ function validationBadge(v){const ok=v.checks>0&&v.matched===v.checks&&v.diverge
 function validateBundle(bundle,groups=Object.keys(GROUPS)){if(bundle.manifest?.schema_version!==1||bundle.manifest.source?.kind!=='official_consolidated_workbook'||!Array.isArray(bundle.summary?.periods)||bundle.summary.source_sha256!==bundle.manifest.source.sha256||bundle.validation?.source_sha256!==bundle.manifest.source.sha256)throw Error('Contrato histórico incompatível.');for(const group of groups){const doc=bundle[group];if(doc?.schema_version!==1||doc.source_sha256!==bundle.manifest.source.sha256||!Array.isArray(doc.records))throw Error('Documento histórico incompatível: '+GROUPS[group].short);const seen=new Set();for(const r of doc.records){if(typeof r.id!=='string'||seen.has(r.id)||r.group!==group||!/^\d{4}-\d{2}-\d{2}$/.test(r.date)||typeof r.metrics!=='object')throw Error('Registro histórico inválido.');seen.add(r.id);}}return bundle;}
 
 function addMetricoolQuarter(bundle,snapshot){
- if(snapshot.schema_version!==1||snapshot.source!=='Metricool'||snapshot.start!=='2026-10-01'||!/^2026-(10|11|12)-\d{2}$/.test(snapshot.end)||!/^\d{4}-\d{2}-\d{2}$/.test(snapshot.collected_on))throw Error('Carga do Metricool inválida.');
+ const start=typeof snapshot.start==='string'?snapshot.start.match(/^(\d{4})-(01|04|07|10)-01$/):null;
+ if(!start||snapshot.schema_version!==1||snapshot.source!=='Metricool'||!/^\d{4}-\d{2}-\d{2}$/.test(snapshot.end||'')||!/^\d{4}-\d{2}-\d{2}$/.test(snapshot.collected_on||''))throw Error('Carga do Metricool inválida.');
+ const year=Number(start[1]),quarter=Math.ceil(Number(start[2])/3),key=year+' Q'+quarter,quarterEnd=new Date(Date.UTC(year,quarter*3,0)).toISOString().slice(0,10);
+ if(key<'2026 Q4'||snapshot.end<snapshot.start||snapshot.end>quarterEnd||snapshot.end>snapshot.collected_on)throw Error('Período do Metricool inválido.');
  const documents={};
  for(const group of ['facebook','instagram-posts']){
   const records=snapshot.records[group],historical=bundle[group],seen=new Set(historical.records.map(r=>r.id));
   if(!Array.isArray(records))throw Error('Grupo do Metricool ausente.');
   for(const row of records){
-   if(row.group!==group||row.network!==GROUPS[group].network||row.year!==2026||row.quarter!==4||typeof row.id!=='string'||!row.id||seen.has(row.id)||!/^2026-(10|11|12)-\d{2}$/.test(row.date)||row.date>snapshot.end||typeof row.title!=='string'||!row.metrics)throw Error('Publicação do Metricool inválida.');
+   if(row.group!==group||row.network!==GROUPS[group].network||row.year!==year||row.quarter!==quarter||typeof row.id!=='string'||!row.id||seen.has(row.id)||!/^\d{4}-\d{2}-\d{2}$/.test(row.date)||row.date<snapshot.start||row.date>snapshot.end||(row.title!=null&&typeof row.title!=='string')||!row.metrics)throw Error('Publicação do Metricool inválida.');
    seen.add(row.id);
   }
-  documents[group]={...historical,records:[...historical.records,...records]};
+  documents[group]={...historical,records:[...historical.records,...records.map(row=>({...row,title:row.title??''}))]};
  }
- return {...bundle,...documents,manifest:{...bundle.manifest,periods:[...new Set([...bundle.manifest.periods,'2026 Q4'])],historicalPeriods:bundle.manifest.historicalPeriods??bundle.manifest.periods,metricoolQuarter:{collectedOn:snapshot.collected_on,end:snapshot.end}}};
+ const source={collectedOn:snapshot.collected_on,end:snapshot.end};
+ return {...bundle,...documents,manifest:{...bundle.manifest,periods:[...new Set([...bundle.manifest.periods,key])],historicalPeriods:bundle.manifest.historicalPeriods??bundle.manifest.periods,metricoolQuarters:{...bundle.manifest.metricoolQuarters,[key]:source},...(key==='2026 Q4'?{metricoolQuarter:source}:{})}};
 }
 function quarterSource(state,manifest){
- return Number(state.year)===2026&&Number(state.quarter)===4?manifest.metricoolQuarter:null;
+ return manifest.metricoolQuarters?.[Number(state.year)+' Q'+Number(state.quarter)]??(Number(state.year)===2026&&Number(state.quarter)===4?manifest.metricoolQuarter:null);
 }
 function metricoolNote(source){
  return 'Fonte Metricool · Dados parciais · Consulta de '+dateBR(source.collectedOn)+'. Cobertura de publicações e reels até '+dateBR(source.end)+'. Stories sem cobertura nesta coleta.';
@@ -108,7 +112,7 @@ function reportFormats(group){const formats=distribution(group.rows).filter(f=>f
 function reportDocument(rows,state,manifest,options={}){const model=reportModel(rows,state,manifest),formats=model.groups.map(reportFormats).join(''),pages='<article class="pdf-page pdf-institutional">'+reportHead(model,options.continuation===true)+(quarterSource(state,manifest)?'<p class="pdf-note">'+metricoolNote(quarterSource(state,manifest))+'</p>':'')+reportCards(model)+(model.rows.length?reportBars(model.groups,model.chartMetric,state)+reportMonthly(model)+(model.both?'<section class="pdf-content-results"><div class="pdf-section-heading"><h2>Métricas por conteúdo</h2></div><table class="pdf-table"><thead><tr><th>Conteúdo</th><th class="pdf-num">Curtidas</th><th class="pdf-num">Interações</th><th class="pdf-num">Salvamentos</th><th class="pdf-num">Respostas</th></tr></thead><tbody>'+model.groups.map(g=>'<tr><th scope="row">'+g.name+'</th>'+['likes','interactions','saved','replies'].map(k=>'<td class="pdf-num">'+(g.key==='instagram-stories'&&k==='saved'||g.key==='instagram-posts'&&k==='replies'?'n/d':reportNumber(reportMetric(g.rows,k)))+'</td>').join('')+'</tr>').join('')+'</tbody></table></section>':'')+(formats?'<section class="pdf-formats"><div class="pdf-section-heading"><h2>Distribuição por formato</h2></div>'+formats+'</section>':''):'<p class="pdf-empty">Não há dados disponíveis para este período.</p>')+reportNote(model)+'</article>';return '<div class="pdf-report" role="document" aria-label="Relatório institucional" data-report-network="'+state.network+'">'+pages+'</div>';}
 
 function mount(){
- let data=null,quarterSnapshot=null,instagramLoad=null;let requestedReport=null;const rankings={facebook:'views',instagram:'views'};const state={view:'overview',year:'2026',quarter:'3',month:null,network:'facebook',scope:'all',format:'all',rankFormat:'all',collab:false,compareGroup:'instagram-posts',metric:'views',rankMetric:'views',limit:5,search:''};
+ let data=null,quarterSnapshots=[],instagramLoad=null;let requestedReport=null;const rankings={facebook:'views',instagram:'views'};const state={view:'overview',year:'2026',quarter:'3',month:null,network:'facebook',scope:'all',format:'all',rankFormat:'all',collab:false,compareGroup:'instagram-posts',metric:'views',rankMetric:'views',limit:5,search:''};
  const $=id=>document.getElementById(id);
  const combined=()=>state.network==='instagram'&&state.scope==='all'&&state.format==='all'&&!state.collab;
  const group=()=>state.network==='facebook'?'facebook':state.scope==='stories'?'instagram-stories':'instagram-posts';
@@ -116,7 +120,7 @@ function mount(){
  const allRecords=(selection=state)=>{const source=selection.network==='facebook'?data.facebook.records:[...data['instagram-posts'].records,...data['instagram-stories'].records];return filterContent(selectRecords(source,selection),selection);};
  const records=()=>allRecords(state);
  const label=key=>key==='interactions'?'Interações':key==='count'?'Postagens':data.manifest.metric_labels[key]||key;
- const periodText=()=>`${state.quarter==='all'?'Todos os trimestres':state.quarter+'º trimestre'} · ${state.year==='all'?'2024–2026':state.year}`;
+ const periodText=()=>`${state.quarter==='all'?'Todos os trimestres':state.quarter+'º trimestre'} · ${state.year==='all'?navigationPeriods(data.manifest).map(p=>p.slice(0,4)).filter((y,i,a)=>i===0||i===a.length-1).join('–'):state.year}`;
  function options(keys,selected){return keys.map(k=>'<option value="'+k+'"'+(k===selected?' selected':'')+'>'+esc(label(k))+'</option>').join('');}
  function metricKeys(){const source=allRecords({...state,year:'all',quarter:'all',month:null});return ['count','views','likes','reactions','interactions','saved','shares','comments','replies','navigation','profile_visits'].filter(k=>k==='count'||source.some(r=>valid(metricValue(r,k))));}
  function rankKeys(){return ['views','likes','reactions','interactions','saved'].filter(k=>metricKeys().includes(k));}
@@ -161,7 +165,7 @@ function mount(){
  function rankingHTML(report=false){const eligibleKeys=rankKeys();if(!eligibleKeys.includes(state.rankMetric))state.rankMetric=eligibleKeys[0]||'views';const metric=state.rankMetric,sets=[{name:state.network==='instagram'?'Feed':scopeName(),rows:records().filter(r=>r.group!=='instagram-stories'&&(state.rankFormat==='all'||r.format===state.rankFormat))}],limit=report?3:state.limit;return '<section class="panel ranking-panel'+(report?' executive-ranking':'')+'"><div class="panel-head ranking-head"><div><h2>'+(report?'Destaques':'Ranking de postagens')+'</h2><p class="active-ranking">Classificação: <b>'+esc(label(metric))+'</b></p></div>'+(!report?'<div class="ranking-actions"><label class="rank-control-label" for="rank-metric">Classificar por<select class="inline-select" id="rank-metric">'+options(eligibleKeys,metric)+'</select></label><label class="rank-control-label" for="rank-format">Formato<select class="inline-select" id="rank-format">'+['all',...new Set(records().filter(r=>r.group!=='instagram-stories').map(r=>r.format))].map(f=>'<option value="'+f+'"'+(f===state.rankFormat?' selected':'')+'>'+esc(f==='all'?'Todos os formatos':FORMAT[f])+'</option>').join('')+'</select></label><input class="search" id="rank-search" type="search" aria-label="Buscar publicação" placeholder="Buscar publicação" value="'+esc(state.search)+'"></div>':'')+'</div>'+(metric==='interactions'?'<p class="interaction-rule">'+esc(interactionRule())+'</p>':'')+sets.map(set=>{const ranked=ranking(set.rows,metric,limit,report?'':state.search);return '<div class="ranking-set"><h3>'+esc(set.name)+'</h3>'+(ranked.rows.length?'<div class="table-scroll" role="region" aria-label="Ranking de '+esc(set.name)+'" tabindex="0"><table><thead><tr><th style="width:6%">#</th><th style="width:56%">Publicação</th><th style="width:17%">Data</th><th class="num" style="width:21%">'+esc(label(metric))+'</th></tr></thead><tbody>'+ranked.rows.map((r,i)=>{const url=safeURL(r.url);return '<tr><td class="rank-num">'+(i+1)+'</td><td>'+(url?'<a class="post-title" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(r.title.trim()||'Publicação sem título')+'</a>':'<span class="post-title">'+esc(r.title.trim()||'Publicação sem título')+'</span>')+'<div class="post-meta">'+esc(FORMAT[r.format]||r.format)+(isCollab(r)?' · Collab':'')+'</div>'+(!report?individualMetricsHTML(r):'')+'</td><td>'+dateBR(r.date)+'</td><td class="num">'+fmt(metricValue(r,metric))+'</td></tr>';}).join('')+'</tbody></table></div>':'<p class="empty">n/d — Nenhuma postagem com esta métrica disponível.</p>')+(!report&&ranked.total?'<p class="rank-coverage">'+ranked.eligible+'/'+ranked.total+' postagens com '+esc(label(metric).toLowerCase())+' · '+ranked.rows.length+' exibidas</p>':'')+'</div>';}).join('')+(!report?'<div class="table-bottom"><button class="text-button" data-action="limit">'+(state.limit===5?'Mostrar até 10':'Mostrar até 5')+' por grupo</button></div>':'')+'</section>';}
  function methodology(){return '<p class="method-note">Alcance, visualizações e impressões são métricas distintas. Alguns indicadores podem não estar disponíveis em todos os períodos.</p>';}
  function summaryRows(){const selected=records(),groups=state.network==='facebook'?['facebook']:combined()?['instagram-posts','instagram-stories']:[group()];return groups.map(k=>{const rows=selected.filter(r=>r.group===k),metrics={};for(const metric of ['count','views','likes','reactions'])metrics[metric]=rows.length?metricSum(rows,metric).value:null;metrics.reach=null;return {period:state.year+' Q'+state.quarter,year:Number(state.year),quarter:Number(state.quarter),group:k,metrics};});}
- function comparisonHTML(){const years=[2024,2025,2026],hasPeriod=y=>data.manifest.periods.includes(y+' Q'+state.quarter),sets=combined()&&state.metric!=='count'?[{name:'Feed',scope:'feed'},{name:'Stories',scope:'stories'}]:[{name:scopeName(),scope:state.scope}];return '<section class="panel historical-comparison"><div class="panel-head"><div><h2>Comparativo histórico</h2><p class="sub">'+(state.month?monthName(state.month):state.quarter+'º trimestre')+' · '+esc(label(state.metric))+'</p></div></div>'+sets.map(set=>{const values=years.map(year=>{const list=allRecords({...state,year:String(year),scope:set.scope});return {year,...(hasPeriod(year)&&list.length?metricSum(list,state.metric):{value:null,total:list.length,partial:true})};}),peak=Math.max(...values.map(v=>v.value??0),1);return '<div class="comparison-set"><h3>'+esc(set.name)+'</h3><div class="comparison">'+values.map(row=>'<article class="year-column '+(String(row.year)===state.year?'focus':'')+'"><h3>'+row.year+'</h3><strong>'+fmt(row.value)+'</strong>'+(row.partial&&row.value!==null?'<p>Parcial · '+row.known+'/'+row.total+' com valor</p>':'')+(row.value!==null?'<div class="year-bar"><span style="width:'+row.value/peak*100+'%"></span></div>':'<p>Indisponível</p>')+'</article>').join('')+'</div></div>';}).join('')+'<p class="inline-note">Variação percentual n/d: a cobertura entre anos não está comprovada.</p></section>';}
+ function comparisonHTML(){const years=[...new Set(navigationPeriods(data.manifest).map(p=>Number(p.slice(0,4))))].filter(y=>y<=Math.max(2026,Number(state.year))).sort((a,b)=>a-b).slice(-3),hasPeriod=y=>data.manifest.periods.includes(y+' Q'+state.quarter),sets=combined()&&state.metric!=='count'?[{name:'Feed',scope:'feed'},{name:'Stories',scope:'stories'}]:[{name:scopeName(),scope:state.scope}];return '<section class="panel historical-comparison"><div class="panel-head"><div><h2>Comparativo histórico</h2><p class="sub">'+(state.month?monthName(state.month):state.quarter+'º trimestre')+' · '+esc(label(state.metric))+'</p></div></div>'+sets.map(set=>{const values=years.map(year=>{const list=allRecords({...state,year:String(year),scope:set.scope});return {year,...(hasPeriod(year)&&list.length?metricSum(list,state.metric):{value:null,total:list.length,partial:true})};}),peak=Math.max(...values.map(v=>v.value??0),1);return '<div class="comparison-set"><h3>'+esc(set.name)+'</h3><div class="comparison">'+values.map(row=>'<article class="year-column '+(String(row.year)===state.year?'focus':'')+'"><h3>'+row.year+'</h3><strong>'+fmt(row.value)+'</strong>'+(row.partial&&row.value!==null?'<p>Parcial · '+row.known+'/'+row.total+' com valor</p>':'')+(row.value!==null?'<div class="year-bar"><span style="width:'+row.value/peak*100+'%"></span></div>':'<p>Indisponível</p>')+'</article>').join('')+'</div></div>';}).join('')+'<p class="inline-note">Variação percentual n/d: a cobertura entre anos não está comprovada.</p></section>';}
  function render(){if(!data)return;const keys=metricKeys();if(!keys.includes(state.metric))state.metric=combined()?'count':keys[0]||'views';if(!rankKeys().includes(state.rankMetric))state.rankMetric=rankKeys()[0]||'views';updateFilters();$('page-title').textContent=requestedReport?'Relat\u00f3rio':state.network==='facebook'?'Facebook':'Instagram';$('content').innerHTML=requestedReport?FEATURES.reportBundle(data,requestedReport,{reportDocument,metricSum},rankings):'<div class="section-top"><h2>Panorama do per\u00edodo</h2></div>'+cards()+(combined()?'<p class="method-note">'+FEED_SHARES_NOTE+'</p>':'')+charts()+comparisonHTML()+rankingHTML()+methodology();for(const [id,field] of [['chart-metric','metric'],['rank-metric','rankMetric'],['rank-search','search'],['rank-format','rankFormat']]){const el=$(id);if(el)el.addEventListener('change',()=>{state[field]=el.value;if(field==='rankMetric')rankings[state.network]=el.value;render();$(id)?.focus();});}document.querySelectorAll('[data-chart-label]').forEach(point=>{const show=()=>{const read=$('chart-readout');if(read)read.textContent=point.dataset.chartLabel;};point.addEventListener('pointerenter',show);point.addEventListener('focus',show);});}
 
  function downloadFile(content,type,name){const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
@@ -180,10 +184,7 @@ function mount(){
   if(!instagramLoad){
    instagramLoad=loadDocuments(['instagram-posts','instagram-stories']).then(documents=>{
     const bundle=validateBundle({...data,...documents},['instagram-posts','instagram-stories']);
-    if(quarterSnapshot){
-     const snapshot={...quarterSnapshot,records:{...quarterSnapshot.records,facebook:[]}};
-     data=addMetricoolQuarter(bundle,snapshot);
-    }else data=bundle;
+    data=quarterSnapshots.reduce((out,snapshot)=>addMetricoolQuarter(out,{...snapshot,records:{...snapshot.records,facebook:[]}}),bundle);
    }).finally(()=>{instagramLoad=null;});
   }
   await instagramLoad;
@@ -222,7 +223,7 @@ function mount(){
  });
  $('tabs').addEventListener('keydown',event=>{
   const network={Home:'facebook',End:'instagram',ArrowRight:state.network==='facebook'?'instagram':'facebook',
-   ArrowLeft:state.network==='facebook'?'instagram':'facebook'}[event.key];
+   ArrowLeft:state.network==='facebook'?'instagram':'facebook',ArrowDown:state.network==='facebook'?'instagram':'facebook',ArrowUp:state.network==='facebook'?'instagram':'facebook'}[event.key];
   if(network){event.preventDefault();selectNetwork(network);}
  });
  function changeFilters(year,quarter,month){
@@ -257,16 +258,19 @@ function mount(){
   }));
   return Object.fromEntries(entries);
  }
- const snapshotLoad=loadDocuments(['metricool-publicacoes-2026-q4']).catch(()=>null);
- Promise.all([loadDocuments(['manifest','summary','validation','facebook']),snapshotLoad]).then(([documents,snapshot])=>{
+ // Quarterly snapshots retain their established naming convention. The current civil
+ // quarter determines which files are requested, without a hard-coded end year.
+ const today=civilToday(),lastYear=Number(today.slice(0,4)),lastQuarter=Math.ceil(Number(today.slice(5,7))/3),snapshotNames=[];
+ for(let y=2026;y<=lastYear;y++)for(let q=y===2026?4:1;q<=(y===lastYear?lastQuarter:4);q++)snapshotNames.push('metricool-publicacoes-'+y+'-q'+q);
+ const snapshotLoad=Promise.all(snapshotNames.map(name=>loadDocuments([name]).then(d=>d[name]).catch(()=>null)));
+ Promise.all([loadDocuments(['manifest','summary','validation','facebook']),snapshotLoad]).then(([documents,snapshots])=>{
   data=validateBundle(documents,['facebook']);
-  if(snapshot){
+  for(const candidate of snapshots.filter(Boolean)){
    try{
-    const candidate=snapshot['metricool-publicacoes-2026-q4'];
     const emptyInstagram={records:[]};
     const {facebook,manifest}=addMetricoolQuarter({...data,'instagram-posts':emptyInstagram},candidate);
     data={...data,facebook,manifest};
-    quarterSnapshot=candidate;
+    quarterSnapshots.push(candidate);
    }catch(error){console.warn(error);}
   }
   Object.assign(state,initialPeriod());
