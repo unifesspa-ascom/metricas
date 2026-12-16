@@ -1,0 +1,42 @@
+name: Observacoes de conta Meta
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '47 13 * * *' # 10h47 BRT
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/account_observations.py'
+      - '.github/workflows/update-account-observations.yml'
+      - 'tests/test_account_observations.py'
+permissions:
+  contents: write
+concurrency:
+  group: account-observation
+  cancel-in-progress: false
+jobs:
+  observe:
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install requests
+      - name: Offline tests
+        run: python -B -m unittest discover -s tests -p test_account_observations.py -v
+      - name: Collect bounded account observations
+        env:
+          FB_PAGE_ACCESS_TOKEN: ${{ secrets.FB_PAGE_ACCESS_TOKEN }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+        run: python -B scripts/account_observations.py collect --work "$RUNNER_TEMP/account-data"
+      - name: Validate and publish only account observations
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python -B scripts/account_observations.py publish --work "$RUNNER_TEMP/account-data"
