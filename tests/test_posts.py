@@ -46,9 +46,9 @@ class PostsTests(PostsTestSetup):
             with patch.object(m, "API_VERSION", "v26.0"):
                 new_metrics = {"post_media_view": 0, "post_total_media_view_unique": 23,
                                "post_reactions_by_type_total": 4}
-                with patch.object(m, "fetch_insights", return_value=new_metrics) as probe:
+                with patch.object(m, "fetch_insights", side_effect=[{k: v} for k, v in new_metrics.items()]) as probe:
                     self.assertEqual(m.fetch_fb_post_insights("id"), new_metrics)
-                    self.assertEqual(probe.call_args.args[1], tuple(new_metrics))
+                    self.assertEqual([c.args[1] for c in probe.call_args_list], [(k,) for k in new_metrics])
                 with patch.object(m, "api_get", return_value={"data": [{"id": "id", "created_time": "2026-12-15T09:00:00+0000"}]}), patch.object(m, "fetch_fb_post_insights", return_value=new_metrics):
                     current = m.fetch_fb_posts("2026-12-15", "2026-12-16")[0]
                 self.assertEqual(current["views"], 0)
@@ -61,6 +61,22 @@ class PostsTests(PostsTestSetup):
                 with patch.object(m, "fetch_insights", side_effect=[{"reach": 2, "saved": 0}, {"views": 7}]) as probe:
                     self.assertEqual(m.fetch_ig_media_insights("id"), {"reach": 2, "saved": 0, "views": 7})
                     self.assertEqual(probe.call_args_list[0].args[1], ("reach", "saved"))
+
+    def test_current_facebook_lifetime_isolation_and_total_value(self):
+        for m in self.modules:
+            with patch.object(m, "API_VERSION", "v26.0"):
+                def response(url, params):
+                    self.assertEqual(params["period"], "lifetime")
+                    metric = params["metric"]
+                    if metric == "post_reactions_by_type_total":
+                        return {"data": [], "paging": {"next": "https://example.invalid/"}}
+                    if metric == "post_media_view":
+                        return {"data": [{"name": metric, "total_value": {"value": 0}}]}
+                    return {"data": [{"name": metric, "values": [{"value": 23}]}]}
+                with patch.object(m, "api_get", side_effect=response) as api:
+                    self.assertEqual(m.fetch_fb_post_insights("id"),
+                                     {"post_media_view": 0, "post_total_media_view_unique": 23})
+                    self.assertEqual(api.call_count, 3)
 
     def test_confirmed_zero_and_invalid_values(self):
         for m in self.modules:

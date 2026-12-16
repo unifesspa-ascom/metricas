@@ -275,6 +275,9 @@ def parse_insights(data, names, network, reactions=False):
             values = entry["values"]
             value = (values[0].get("value") if isinstance(values, list)
                      and len(values) == 1 and isinstance(values[0], dict) else None)
+        elif "total_value" in entry:
+            total = entry["total_value"]
+            value = total.get("value") if isinstance(total, dict) else None
         else:
             value = entry.get("value")
         if reactions and name == "post_reactions_by_type_total" and isinstance(value, dict):
@@ -308,8 +311,11 @@ def _fetch_insights(object_id, names, reactions, network, context):
     def query(requested):
         time.sleep(INSIGHT_SLEEP)
         try:
-            data = api_get(f"{BASE_URL}/{object_id}/insights",
-                           {"metric": ",".join(requested), "access_token": TOKEN})
+            params = {"metric": ",".join(requested), "access_token": TOKEN}
+            # Post-level Facebook media metrics are lifetime counters, not daily series.
+            if network == "facebook" and API_VERSION != "v21.0":
+                params["period"] = "lifetime"
+            data = api_get(f"{BASE_URL}/{object_id}/insights", params)
         except CollectionError as error:
             if error.category == "invalid_response":
                 raise CollectionError("insights_invalid_structure", **error_details(error)) from None
@@ -440,10 +446,17 @@ def get_ig_user_id():
 def fetch_fb_post_insights(post_id, media_type=None):
     # The archived v21 contract remains available for offline regression tests.
     # In production do not request retired impressions or reinterpret views as impressions.
-    names = (("post_impressions", "post_impressions_unique", "post_engaged_users",
-              "post_reactions_by_type_total") if API_VERSION == "v21.0" else
-             ("post_media_view", "post_total_media_view_unique", "post_reactions_by_type_total"))
-    return fetch_insights(post_id, names, reactions=True, account_id=PAGE_ID, media_type=media_type)
+    if API_VERSION == "v21.0":
+        names = ("post_impressions", "post_impressions_unique", "post_engaged_users",
+                 "post_reactions_by_type_total")
+        return fetch_insights(post_id, names, reactions=True, account_id=PAGE_ID, media_type=media_type)
+    # Isolate each metric: an incompatible/paginated reactions response must not
+    # discard otherwise usable views or unique viewers.
+    result = {}
+    for name in ("post_media_view", "post_total_media_view_unique", "post_reactions_by_type_total"):
+        result.update(fetch_insights(post_id, (name,), reactions=True,
+                                     account_id=PAGE_ID, media_type=media_type))
+    return result
 
 
 def fetch_fb_posts(since_date, until_date):
