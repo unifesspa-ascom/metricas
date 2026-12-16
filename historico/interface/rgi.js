@@ -1,7 +1,7 @@
 (function(root){
 'use strict';
 const names={facebook:'Facebook',instagram:'Instagram'},formats={image:'Imagem',carousel:'Carrossel',reel:'Reel',video:'Vídeo',album:'Álbum',link:'Link',text:'Texto',story:'Story',unknown:'Não informado'};
-const sources={historico:'Planilha consolidada',metricool:'Metricool · feed e reels',meta_stories:'Meta · stories observados',metricool_stories:'Metricool · stories complementares',metricool_facebook_stories:'Metricool · stories do Facebook'};
+const sources={historico:'Planilha consolidada',metricool:'Metricool · feed e reels',meta_posts:'Meta · feed e reels observados',meta_stories:'Meta · stories observados',metricool_stories:'Metricool · stories complementares',metricool_facebook_stories:'Metricool · stories do Facebook'};
 const fmt=n=>n.toLocaleString('pt-BR'),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const date=v=>v?new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short'}).format(new Date(v.length===10?v+'T12:00:00-03:00':v)):'n/d';
 function validate(item){
@@ -42,7 +42,7 @@ function render(){
  ['Facebook',recorded('facebook')?fmt(sum('facebook')):'n/d','Todos os formatos disponíveis']
  ].map(([l,v,d])=>'<article class="rgi-kpi"><h3>'+l+'</h3><strong>'+v+'</strong><p>'+d+'</p></article>').join('')+'</div>'+
  section('Publicações por rede e formato','<p>Contagem de registros localizados no exercício. O traço indica ausência de registros na base, não necessariamente ausência de publicações.</p><div class="rgi-table-wrap"><table class="rgi-table"><thead><tr><th>Rede</th><th>Formato</th><th class="number">1º tri.</th><th class="number">2º tri.</th><th class="number">3º tri.</th><th class="number">4º tri.</th><th class="number">Total</th></tr></thead><tbody>'+rows.map(r=>'<tr><th scope="row">'+names[r.rede]+'</th><td>'+formats[r.formato]+'</td>'+r.q.map(x=>'<td class="number">'+cell(x)+'</td>').join('')+'<td class="number"><b>'+fmt(r.total)+'</b></td></tr>').join('')+'</tbody></table></div>')+
- section('Cobertura das fontes','<p>O relatório distingue o histórico consolidado e as coletas suplementares. Stories observados pela Meta não comprovam cobertura completa.</p><div class="rgi-table-wrap"><table class="rgi-table"><thead><tr><th>Trimestre</th><th>Fonte</th><th>Situação</th><th>Data-base / cobertura</th><th class="number">Registros</th></tr></thead><tbody>'+s.cobertura.map(c=>{
+ section('Cobertura das fontes','<p>O relatório distingue o histórico consolidado e as coletas suplementares. Inventário alternativo e stories observados não comprovam cobertura completa.</p><div class="rgi-table-wrap"><table class="rgi-table"><thead><tr><th>Trimestre</th><th>Fonte</th><th>Situação</th><th>Data-base / cobertura</th><th class="number">Registros</th></tr></thead><tbody>'+s.cobertura.map(c=>{
  const total=s.registros.filter(r=>r.trimestre===c.trimestre&&r.fonte===c.fonte).reduce((a,r)=>a+r.quantidade,0);
  const desc=c.fonte==='historico'?'Trimestre consolidado (formatos informados)':c.fonte==='metricool'?'Consulta '+date(c.coleta)+' · até '+date(c.fim):'Registros de '+date(c.primeiro_registro)+' a '+date(c.ultimo_registro)+' · coleta '+date(c.coleta);
  return '<tr><th scope="row">'+esc(c.trimestre)+'º</th><td>'+esc(sources[c.fonte]||c.fonte)+'</td><td><span class="rgi-badge '+(c.situacao==='consolidado'?'good':'')+'">'+esc(c.situacao==='consolidado'?'Consolidado':c.situacao==='observado'?'Observado':'Parcial')+'</span></td><td>'+esc(desc)+'</td><td class="number">'+(total?fmt(total):'—')+'</td></tr>';
@@ -69,3 +69,4 @@ $('rgi-print').addEventListener('click',()=>window.print());
 $('rgi-output').addEventListener('click',async e=>{const btn=e.target.closest('[data-copy]');if(!btn||!current)return;try{await navigator.clipboard.writeText(fields(current)[Number(btn.dataset.copy)][2]);$('rgi-copy-status').textContent='Campo copiado.';}catch(_){$('rgi-copy-status').textContent='Não foi possível copiar automaticamente. Selecione o texto e copie.';}});
 load();
 })(typeof globalThis!=='undefined'?globalThis:this);
+

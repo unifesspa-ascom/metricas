@@ -1,0 +1,31 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const A=require('../historico/interface/app.js'),E=require('../historico/interface/exports.js');
+const records=[{id:'999_123',network:'facebook',group:'facebook',date:'2026-12-15',year:2026,quarter:4,format:'image',metrics:{views:8}}],ig=[{id:'metricool-id',network:'instagram',group:'instagram-posts',date:'2026-12-15',year:2026,quarter:4,format:'image',metrics:{views:5}}];
+const b={manifest:{periods:['2026 Q3','2026 Q4'],historicalPeriods:['2026 Q3'],metricoolQuarters:{'2026 Q4':{}}},facebook:{records},'instagram-posts':{records:ig}};
+const c={atualizado:'2027-01-03',facebook:[{id:'999_123',data:'2026-12-15',views:9},{id:'999_124',data:'2026-12-16',views:20},{id:'999_125',data:'2027-01-01',views:0,viewers:0,comp:2,url:'https://facebook.com/post'},{id:'999_126',data:'2026-09-30',views:4}],instagram:[{id:'123',data:'2026-12-15',views:4},{id:'124',data:'2027-01-01',tipo:'CAROUSEL_ALBUM',views:40,alc:35,salv:0},{id:'125',data:'2027-01-02',tipo:'VIDEO',views:70},{id:'126',data:'2027-01-02',tipo:'STORY',views:2}]};
+test('per-network fallback in 2027 never combines source inventories or historic quarters',()=>{
+ const before=JSON.stringify(b),out=A.addMetaFeedFallback(A.addMetaFeedFallback(b,c,'facebook'),c,'instagram-posts');
+ assert.equal(JSON.stringify(b),before);
+ assert.deepEqual(out.facebook.records.map(r=>r.id),['999_123','999_125']);
+ assert.deepEqual(out['instagram-posts'].records.map(r=>r.id),['metricool-id','124','125']);
+ assert.equal(out.facebook.records[1].format,'unknown');
+ assert.equal(out.facebook.records[1].metrics.views,0);
+ assert.equal(out.facebook.records[1].metrics.shares,2);
+ assert.equal(out['instagram-posts'].records[1].metrics.saved,0);
+ assert.equal(out['instagram-posts'].records[2].format,'video');
+ assert.equal(A.metricValue(out['instagram-posts'].records[1],'shares'),null);
+ assert.ok(out.manifest.periods.includes('2027 Q1'));
+ assert.equal(out.manifest.metaFeedQuarters['2027 Q1 instagram'].count,2);
+ assert.match(A.coverageNote({network:'instagram',year:2027,quarter:1},out.manifest),/inventário alternativo Meta/);
+ assert.match(E.csv(out['instagram-posts'].records),/Fonte do inventário/);
+});
+test('one network available and other missing: only missing network gets fallback',()=>{
+ const missing={...b,'instagram-posts':{records:[]}};
+ const out=A.addMetaFeedFallback(missing,c,'instagram-posts');
+ assert.equal(out['instagram-posts'].records.filter(r=>r.year===2026).length,1);
+ assert.equal(out.facebook.records.length,1);
+ assert.match(A.coverageNote({network:'both',year:2026,quarter:4},out.manifest),/Fonte Metricool/);
+ assert.match(A.coverageNote({network:'both',year:2026,quarter:4},out.manifest),/Instagram · inventário alternativo/);
+ assert.throws(()=>A.addMetaFeedFallback(b,{...c,facebook:[...c.facebook,c.facebook[0]]},'facebook'));
+});

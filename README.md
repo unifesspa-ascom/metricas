@@ -1,0 +1,103 @@
+# Painel de métricas | ASCOM Unifesspa
+
+Monitoramento institucional de Facebook e Instagram, exploração de publicações e
+stories, relatórios mensais/trimestrais e apoio ao Relatório de Gestão Integrado
+(RGI).
+
+- [Painel de métricas](https://unifesspa-ascom.github.io/metricas/)
+- [Indicador RGI](https://unifesspa-ascom.github.io/metricas/rgi.html)
+- [Preparação para 2027](docs/PREPARACAO-2027.md)
+- [Metodologia RGI](docs/RGI.md)
+- [Importação do histórico](historico/README.md)
+
+## Arquitetura e fontes
+
+O painel é estático (GitHub Pages), sem servidor de aplicação ou build. A
+interface principal está em `index.html` e `historico/interface/`; a rota
+`historico/` é uma interface legada de consulta ao acervo.
+
+| Fonte | Finalidade |
+|---|---|
+| `historico/data/` | Acervo consolidado de 2024 a Q3/2026, importado das planilhas oficiais; precedência sobre outras fontes. |
+| `historico/data/metricool-publicacoes-AAAA-qN.json` | Lista do feed por trimestre não consolidado, atualizada pela automação Metricool. |
+| `dados/posts.json` | Inventário direto Meta de publicações de ambas as redes; visualizações e visualizadores do Facebook e alternativa de inventário. |
+| `dados/metricas.json` | Coleta direta de métricas de conta. |
+| `dados/stories.json` | Observações diretas dos stories do Instagram. |
+| Supabase | Resumos RGI e armazenamento de stories, sem migração integral das métricas. |
+
+### Regras de qualidade
+
+- Trimestres consolidados nunca são substituídos por coletas recentes.
+- Desde Q4/2026, valores ausentes de visualizações/visualizadores do Facebook
+  podem ser complementados por ID exato e data de publicação na Meta. Valores
+  já confirmados, inclusive zero, não são sobrescritos. O suplemento histórico
+  do Supermetrics é uma última alternativa, não uma dependência diária.
+- Se não houver nenhuma publicação Metricool para uma rede/trimestre aberto,
+  o painel e o gerador de RGI usam o inventário Meta para aquela rede/trimestre.
+  Não se misturam listas de fontes diferentes: os IDs de Instagram não são
+  diretamente intercambiáveis. Uma lista Metricool não vazia continua tendo
+  precedência, ainda que possa estar incompleta.
+- A fonte alternativa é parcial e explicitamente identificada; não é evidência
+  de cobertura completa. Dados ausentes são `null`/n/d, não zero. Formatos
+  desconhecidos não são adivinhados.
+- Visualizações, impressões, alcance e visualizadores são grandezas distintas.
+  Não somar alcance único entre publicações, períodos ou redes. Algumas
+  métricas de publicações são cumulativas desde a postagem.
+- Stories representam capturas observadas. Facebook stories e dados mais ricos
+  de audiência/publicações ainda dependem de outras coletas, inclusive Metricool.
+- Os relatórios anuais comparáveis usam trimestres consolidados em comum.
+  O RGI é apoio à apuração, não publicação oficial do indicador G7; campanhas
+  institucionais estão fora do escopo.
+
+## Coleta e operação
+
+| Rotina | Agendamento (Brasília) |
+|---|---|
+| `update-metrics.yml` | Diariamente às 09h17; conta e publicações Meta. |
+| `update-stories.yml` | 03h17, 09h17, 15h17 e 21h17. |
+| Automação externa "Atualize o painel Metricool" | Diariamente, 08h; arquivos Metricool e etapa independente de sincronização RGI. |
+| `meta-graph-compatibility.yml` | Manual; diagnóstico somente leitura. |
+
+Os horários de GitHub Actions são previstos, sujeitos a atrasos do serviço.
+A versão de produção da Graph API está centralizada em
+`scripts/meta_graph_config.py` (v26.0, validada em 16/12/2026).
+Tokens e credenciais de serviço devem permanecer nos secrets das automações,
+nunca nos arquivos publicados. O Supabase expõe somente o acesso previsto
+pelas respectivas políticas; credenciais privilegiadas ficam fora do navegador.
+
+A seleção temporal segue a data civil de Brasília: em 01/01/2027 abre Q1/2027,
+mantendo Q4/2026 acessível. Trimestre sem observações deve aparecer indisponível
+até a chegada de dados. A autonomia é parcial: o agendamento, as credenciais
+e o acesso às fontes precisam continuar ativos.
+
+## Desenvolvimento e testes
+
+Na raiz, sirva o conteúdo por HTTP (não use file://):
+
+```bash
+python3 -m http.server 8765 --bind 127.0.0.1
+```
+
+Abra http://127.0.0.1:8765/. Para testar as regras de integridade:
+```bash
+node --test tests/*.cjs
+python3 -m unittest discover -s tests
+```
+A importação histórica usa Python 3.10+ e openpyxl. Consulte o README do acervo
+antes de importar ou substituir arquivos consolidados.
+
+Para gerar os resumos RGI, execute `python3 scripts/rgi_snapshot.py`.
+A opção `--sql` gera SQL de atualização, não executa o banco.
+
+## Estado em 16/12/2026
+
+- Q4/2026 parcial: 28 publicações Facebook da lista Metricool conciliadas
+  com visualizações e visualizadores diretos Meta (15.978 visualizações
+  na coleta verificada; valor sujeito a atualização).
+- Instagram: 86 posts na lista Metricool e 89 no inventário direto Meta,
+  sem coincidência de identificadores; não são somados.
+- Testes de virada do ano, precedência e complementação de inventário.
+- Pendências: backup independente com teste de restauração; validação contínua
+  das métricas de conta e de stories, seguidores ganhos/perdidos, abandono
+  de reels e publicações colaborativas. Não há garantia de cobertura integral
+  nem de operação sem dependências externas.
