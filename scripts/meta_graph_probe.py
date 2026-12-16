@@ -4,11 +4,41 @@ import datetime as dt
 import os
 import re
 from zoneinfo import ZoneInfo
+from urllib.parse import urlsplit, parse_qs
 import requests
 from meta_graph_config import LEGACY_VERSION, CANDIDATE_VERSION
 
 MAX_GETS_PER_VERSION = 32
 ID = re.compile(r"[0-9]+(?:_[0-9]+)?\Z")
+
+
+def describe_lifetime(data, metric, path, version):
+    """Log shape only, never values, object IDs, URL or token."""
+    if not isinstance(data, dict) or not isinstance(data.get("data"), list):
+        return
+    entries = [e for e in data["data"] if isinstance(e, dict) and e.get("name") == metric]
+    for e in entries[:3]:
+        values = e.get("values")
+        values = values if isinstance(values, list) else []
+        scalar = sum(isinstance(v, dict) and type(v.get("value")) is int and v["value"] >= 0 for v in values)
+        timed = sum(isinstance(v, dict) and "end_time" in v for v in values)
+        print(f"{version} {metric} shape: matches={len(entries)} lifetime={e.get('period') == 'lifetime'} "
+              f"values={len(values)} scalar={scalar} end_time={timed} "
+              f"direct_count={type(e.get('value')) is int} total_value={isinstance(e.get('total_value'), dict)}")
+    paging = data.get("paging", {})
+    following = paging.get("next") if isinstance(paging, dict) else None
+    if isinstance(following, str):
+        try:
+            u = urlsplit(following)
+            params = parse_qs(u.query)
+            same = u.scheme == 'https' and u.hostname == 'graph.facebook.com' and u.path == '/' + version + '/' + path
+            print(f"{version} {metric} paging: next=True same_edge={same} "
+                  f"since={'since' in params} until={'until' in params} "
+                  f"cursor={any(k in params for k in ('after','before','__paging_token'))}")
+        except ValueError:
+            print(f"{version} {metric} paging: invalid")
+    else:
+        print(f"{version} {metric} paging: next=False")
 
 
 def run(version, page, token, session):
@@ -72,7 +102,11 @@ def run(version, page, token, session):
     if post:
         for name in ("post_media_view", "post_total_media_view_unique", "post_impressions",
                      "post_impressions_unique", "post_engaged_users", "post_reactions_by_type_total"):
-            get("facebook." + name, post + "/insights", metric=name)
+            if name in ("post_media_view", "post_total_media_view_unique"):
+                result = get("facebook." + name, post + "/insights", metric=name, period="lifetime")
+                describe_lifetime(result, name, post + "/insights", version)
+            else:
+                get("facebook." + name, post + "/insights", metric=name)
     ig = (account or {}).get("instagram_business_account")
     ig = ig.get("id") if isinstance(ig, dict) else None
     if not isinstance(ig, str) or not ID.fullmatch(ig):

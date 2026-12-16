@@ -49,6 +49,28 @@ function addMetricoolQuarter(bundle,snapshot){
  const source={collectedOn:snapshot.collected_on,end:snapshot.end};
  return {...bundle,...documents,manifest:{...bundle.manifest,periods:[...new Set([...bundle.manifest.periods,key])],historicalPeriods:bundle.manifest.historicalPeriods??bundle.manifest.periods,metricoolQuarters:{...bundle.manifest.metricoolQuarters,[key]:source},...(key==='2026 Q4'?{metricoolQuarter:source}:{})}};
 }
+// Supplemental, lifetime post counters. Exact ID AND date match only; never
+// insert inventory, change historical quarters, or replace confirmed metrics.
+function addFacebookViewsSupplement(bundle,snapshot){
+ if(snapshot?.schema_version!==1||snapshot.source!=='Supermetrics Facebook Insights'||snapshot.start!=='2026-10-01'||snapshot.end!=='2026-12-15'||snapshot.collected_on!=='2026-12-16'||snapshot.metric_ids?.views!=='post_media_views'||snapshot.metric_ids?.viewers!=='post_total_media_views_unique'||!Array.isArray(snapshot.records))throw Error('Suplemento de visualizações inválido.');
+ const key='2026 Q4',consolidated=bundle.manifest.historicalPeriods??bundle.manifest.periods;
+ if(consolidated.includes(key)||!bundle.manifest.metricoolQuarters?.[key])return bundle;
+ const byId=new Map();
+ for(const r of snapshot.records){
+  if(typeof r.id!=='string'||!/^\d+_\d+$/.test(r.id)||byId.has(r.id)||!/^\d{4}-\d{2}-\d{2}$/.test(r.date)||r.date<snapshot.start||r.date>snapshot.end||!valid(r.views)||!valid(r.viewers)||r.viewers>r.views)throw Error('Registro de visualizações inválido.');
+  byId.set(r.id,r);
+ }
+ let views=0,viewers=0;
+ const records=bundle.facebook.records.map(r=>{
+  if(r.year!==2026||r.quarter!==4||r.network!=='facebook'||r.format==='story')return r;
+  const match=byId.get(r.id);
+  if(!match||match.date!==r.date)return r;
+  const metrics={...r.metrics},metric_sources={...r.metric_sources};
+  for(const k of ['views','viewers'])if(!valid(metrics[k])){metrics[k]=match[k];metric_sources[k]='Supermetrics Facebook Insights · 16/12/2026';if(k==='views')views++;else viewers++;}
+  return {...r,metrics,metric_sources};
+ });
+ return {...bundle,facebook:{...bundle.facebook,records},manifest:{...bundle.manifest,facebookViewsSupplement:{key,views,viewers,collectedOn:snapshot.collected_on,end:snapshot.end}}};
+}
 function quarterSource(state,manifest){
  return manifest.metricoolQuarters?.[Number(state.year)+' Q'+Number(state.quarter)]??(Number(state.year)===2026&&Number(state.quarter)===4?manifest.metricoolQuarter:null);
 }
@@ -96,6 +118,8 @@ function coverageNote(state,manifest){
  const feed=quarterSource(state,manifest),story=storySource(state,manifest);
  const notes=feed?[metricoolNote(feed)]:[];
  if(state.network==='facebook'||state.network==='both'){
+  const supplemental=manifest.facebookViewsSupplement;
+  if(supplemental?.key===Number(state.year)+' Q'+Number(state.quarter)&&(supplemental.views||supplemental.viewers))notes.push('Visualizações e visualizadores únicos por publicação: complemento Supermetrics (Meta), coletado em '+dateBR(supplemental.collectedOn)+', para posts publicados até '+dateBR(supplemental.end)+'. Contadores acumulados; visualizadores únicos de posts diferentes podem se repetir.');
   const fb=facebookStorySource(state,manifest);
   if(fb)notes.push('Stories do Facebook · Metricool · '+fmt(fb.count)+' registros observados no trimestre, de '+dateBR(fb.first)+' a '+dateBR(fb.last)+'. Sem ID original, alcance, visualizações ou interações; republicações podem não estar disponíveis. Sincronização: '+dateBR(fb.synced?.slice(0,10))+'.');
   else if(feed||manifest.facebookStoryLoadFailed)notes.push('Stories do Facebook indisponíveis neste recorte; lacunas não representam zero.');
@@ -116,7 +140,7 @@ function networkTabsHTML(network){return NETWORK_OPTIONS.filter(([key])=>key!=='
 function initialPeriod(now=new Date()){const today=civilToday(now);return {year:today.slice(0,4),quarter:String(Math.ceil(Number(today.slice(5,7))/3))};}
 function periodOptions(manifest,year,now=new Date()){return navigationPeriods(manifest,now).filter(p=>p.startsWith(year+' Q')).map(p=>Number(p.split(' Q')[1])).sort((a,b)=>b-a);}
 function periodStatusHTML(p){return '<div><strong class="period-badge">'+({current:'Em andamento · Dados parciais',historical:'Histórico',future:'Período futuro'}[p.status])+'</strong><span>'+dateBR(p.start)+' — '+dateBR(p.end)+'</span><span>Última coleta: '+(p.lastCollectionAt?dateBR(p.lastCollectionAt):'n/d')+'</span></div>'+(p.status==='current'?'<p>Os indicadores ainda podem mudar.'+(!p.hasSourcePeriod?' Ainda não há dados deste período.':'')+'</p>':!p.hasSourcePeriod?'<p>Dados indisponíveis neste período.</p>':'')+'<details><summary>Sobre este recorte</summary><p>Períodos encerrados podem conter lacunas. n/d indica informação indisponível.</p></details>';}
-function individualMetricsHTML(r){const keys=['views','reach','impressions','likes','reactions','comments','shares','saved','replies','navigation','profile_visits','follows','interactions'].filter(k=>k==='interactions'||Object.hasOwn(r.metrics,k));const names={views:'Visualizações',reach:'Alcance da postagem',impressions:'Impressões',likes:'Curtidas',reactions:'Reações',comments:'Comentários',shares:'Compartilhamentos',saved:'Salvamentos',replies:'Respostas',navigation:'Navegação',profile_visits:'Visitas ao perfil',follows:'Seguimentos atribuídos',interactions:'Interações'};return '<details class="post-metrics"><summary>Ver métricas</summary><dl>'+keys.map(k=>'<div><dt>'+names[k]+'</dt><dd>'+fmt(metricValue(r,k))+'</dd></div>').join('')+'</dl></details>';}
+function individualMetricsHTML(r){const keys=['views','viewers','reach','impressions','likes','reactions','comments','shares','saved','replies','navigation','profile_visits','follows','interactions'].filter(k=>k==='interactions'||Object.hasOwn(r.metrics,k));const names={views:'Visualizações',viewers:'Visualizadores únicos desta publicação',reach:'Alcance da postagem',impressions:'Impressões',likes:'Curtidas',reactions:'Reações',comments:'Comentários',shares:'Compartilhamentos',saved:'Salvamentos',replies:'Respostas',navigation:'Navegação',profile_visits:'Visitas ao perfil',follows:'Seguimentos atribuídos',interactions:'Interações'};return '<details class="post-metrics"><summary>Ver métricas</summary><dl>'+keys.map(k=>'<div><dt>'+names[k]+'</dt><dd>'+fmt(metricValue(r,k))+'</dd></div>').join('')+'</dl></details>';}
 function uniqueRecords(rows){const seen=new Set();return rows.filter(r=>{if(typeof r.id!=='string'||seen.has(r.id))return false;seen.add(r.id);return true;});}
 function isCollab(r){return r.collab===true||r.is_collab===true||(Array.isArray(r.collaborators)&&r.collaborators.length>0);}
 function filterContent(rows,{scope='all',format='all',collab=false}={}){return uniqueRecords(rows).filter(r=>(scope==='all'||(scope==='stories'?r.group==='instagram-stories':r.group!=='instagram-stories'))&&(format==='all'||r.format===format)&&(!collab||isCollab(r)));}
@@ -339,8 +363,9 @@ function mount(){
  const today=civilToday(),lastYear=Number(today.slice(0,4)),lastQuarter=Math.ceil(Number(today.slice(5,7))/3),snapshotNames=[];
  for(let y=2026;y<=lastYear;y++)for(let q=y===2026?4:1;q<=(y===lastYear?lastQuarter:4);q++)snapshotNames.push('metricool-publicacoes-'+y+'-q'+q);
  const snapshotLoad=Promise.all(snapshotNames.map(name=>loadDocuments([name]).then(d=>d[name]).catch(()=>null)));
+ const supplementLoad=loadDocuments(['facebook-views-supermetrics-2026-q4']).then(d=>d['facebook-views-supermetrics-2026-q4']).catch(()=>null);
  const facebookStoryLoad=typeof RGI_SUPABASE_URL==='undefined'?Promise.resolve([]):fetch(RGI_SUPABASE_URL+'/rest/v1/metricas_facebook_stories_resumos?select=ano,trimestre,resumo,sincronizado_em&order=ano,trimestre',{headers:{apikey:RGI_SUPABASE_KEY},cache:'no-store',signal:AbortSignal.timeout(12000)}).then(r=>{if(!r.ok)throw Error('Stories Facebook indisponíveis');return r.json();}).catch(()=>null);
- Promise.all([loadDocuments(['manifest','summary','validation','facebook']),snapshotLoad,facebookStoryLoad]).then(([documents,snapshots,fbStories])=>{
+ Promise.all([loadDocuments(['manifest','summary','validation','facebook']),snapshotLoad,facebookStoryLoad,supplementLoad]).then(([documents,snapshots,fbStories,supplement])=>{
   data=validateBundle(documents,['facebook']);
   for(const candidate of snapshots.filter(Boolean)){
    try{
@@ -350,6 +375,7 @@ function mount(){
     quarterSnapshots.push(candidate);
    }catch(error){console.warn(error);}
   }
+  try{if(supplement)data=addFacebookViewsSupplement(data,supplement);}catch(error){console.warn(error);}
   try{if(!Array.isArray(fbStories))throw Error('Stories Facebook indisponíveis');data=addFacebookStoryObservations(data,fbStories);}catch(error){console.warn(error);data={...data,manifest:{...data.manifest,facebookStoryLoadFailed:true}};}
   Object.assign(state,initialPeriod());
   if(facebookStorySource(state,data.manifest))state.metric='count';
@@ -357,5 +383,6 @@ function mount(){
   if(typeof location!=='undefined'&&new URLSearchParams(location.search).get('rede')==='instagram')selectNetwork('instagram');
  }).catch(error=>{$('content').innerHTML='<div class="panel empty"><strong>Não foi possível carregar a base histórica</strong>'+esc(error.message)+'. Sirva esta pasta por HTTP, conforme o README.</div>';});
 }
-return {GROUPS,addMetricoolQuarter,addStoryObservations,addFacebookStoryObservations,coverageNote,valid,fmt,esc,safeURL,selectRecords,metricSum,ranking,monthly,distribution,commonQuarters,comparison,summaryCSV,validationNotes,validationBadge,validateBundle,civilToday,navigationPeriods,periodState,yearSelection,networkTabsHTML,periodStatusHTML,initialPeriod,periodOptions,uniqueRecords,isCollab,filterContent,metricValue,quarterMonthly,niceAxis,percentChange,individualMetricsHTML,reportMetric,reportModel,reportLabel,reportBars,reportMonthly,reportHighlights,reportDocument,historicalAsset,reportPoints,reportAxisLabel,mount};
+return {GROUPS,addMetricoolQuarter,addFacebookViewsSupplement,addStoryObservations,addFacebookStoryObservations,coverageNote,valid,fmt,esc,safeURL,selectRecords,metricSum,ranking,monthly,distribution,commonQuarters,comparison,summaryCSV,validationNotes,validationBadge,validateBundle,civilToday,navigationPeriods,periodState,yearSelection,networkTabsHTML,periodStatusHTML,initialPeriod,periodOptions,uniqueRecords,isCollab,filterContent,metricValue,quarterMonthly,niceAxis,percentChange,individualMetricsHTML,reportMetric,reportModel,reportLabel,reportBars,reportMonthly,reportHighlights,reportDocument,historicalAsset,reportPoints,reportAxisLabel,mount};
 });
+
