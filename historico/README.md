@@ -1,8 +1,9 @@
-# Observatório histórico — versão de teste
+# Observatório histórico — acervo consolidado
 
-Interface estática independente do painel atual. Usa somente o arquivo oficial
-`Unifesspa_RedesSociais_2024-2026.xlsx`. Não lê os JSONs da API, não chama a Meta
-e não altera coletores ou workflows.
+O acervo é a base histórica do [painel principal](../README.md), importada de
+`Unifesspa_RedesSociais_2024-2026.xlsx`. Trimestres consolidados têm precedência
+sobre coletas recentes. A rota `historico/` é a interface legada independente;
+para o painel atualizado e relatórios, use a raiz do site.
 
 ## Visualizar
 
@@ -16,9 +17,8 @@ Abra **http://127.0.0.1:8765/historico/**. A versão existente continua em
 http://127.0.0.1:8765/. Use HTTP; abrir o HTML diretamente pelo explorador de
 arquivos bloqueia a leitura dos JSONs em alguns navegadores.
 
-Não há build, serviços pagos, CDN, fonte remota ou dependência de licença
-pessoal. A interface funciona em GitHub Pages sob o caminho `historico/`, mas
-não foi publicada. O servidor local escuta apenas em loopback.
+O acervo está publicado no GitHub Pages. O servidor local escuta apenas em
+loopback. Consulte o README da raiz para as fontes e automações do painel atual.
 
 ## Atualizar a importação
 
@@ -66,7 +66,7 @@ impressão A4 / PDF pelo navegador. Links antigos de stories podem ter expirado.
 O Instagram abre em **Todas as postagens**. A quantidade reúne feed e stories
 por ID único; filtros de conteúdo e formato não alteram os documentos de origem.
 Collab é uma característica independente do formato e só é identificada por
-campos explícitos. Esta base não oferece essa identificação.
+campos explícitos. O acervo importado não oferece essa identificação.
 
 Visualizações, curtidas e demais métricas permanecem separadas entre feed e
 stories, inclusive nos gráficos, comparativos e rankings. O alcance é exibido
@@ -110,3 +110,4 @@ node --test tests/test_historical_dashboard.cjs
 
 Nenhum desses testes executa coletores ou utiliza a Meta API. A nova interface
 não muda os filtros, a impressão ou os cálculos do painel anterior.
+

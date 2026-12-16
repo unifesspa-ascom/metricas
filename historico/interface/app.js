@@ -49,6 +49,35 @@ function addMetricoolQuarter(bundle,snapshot){
  const source={collectedOn:snapshot.collected_on,end:snapshot.end};
  return {...bundle,...documents,manifest:{...bundle.manifest,periods:[...new Set([...bundle.manifest.periods,key])],historicalPeriods:bundle.manifest.historicalPeriods??bundle.manifest.periods,metricoolQuarters:{...bundle.manifest.metricoolQuarters,[key]:source},...(key==='2026 Q4'?{metricoolQuarter:source}:{})}};
 }
+// One inventory per network and quarter. Instagram IDs differ across providers;
+ // do not union the lists or try to deduplicate by caption or URL.
+function addMetaFeedFallback(bundle,collector,group){
+ if(!['facebook','instagram-posts'].includes(group)||!collector||!/^\d{4}-\d{2}-\d{2}$/.test(collector.atualizado||''))throw Error('Inventário Meta incompatível.');
+ const network=GROUPS[group].network,source=collector[network],doc=bundle[group];
+ if(!Array.isArray(source)||!Array.isArray(doc?.records))throw Error('Inventário Meta indisponível.');
+ const fileDate=collector.atualizado,consolidated=bundle.manifest.historicalPeriods??bundle.manifest.periods;
+ const calendarDate=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(+new Date(d+'T00:00:00Z'))&&new Date(d+'T00:00:00Z').toISOString().slice(0,10)===d;
+ if(!calendarDate(fileDate))throw Error('Data da coleta inválida.');
+ const seen=new Set(),existingIds=new Set(doc.records.map(r=>r.id)),occupied=new Set(doc.records.filter(r=>r.format!=='story').map(r=>r.year+' Q'+r.quarter));
+ const rows=[],quarters={...bundle.manifest.metaFeedQuarters};
+ const formats=network==='facebook'?{PHOTO:'image',IMAGE:'image',ALBUM:'album',VIDEO:'video',REEL:'reel',LINK:'link',STATUS:'text',TEXT:'text'}:{IMAGE:'image',CAROUSEL_ALBUM:'carousel',VIDEO:'video',REEL:'reel'};
+ const fields=network==='facebook'?{views:'views',viewers:'viewers',reac:'reactions',comp:'shares',com:'comments'}:{views:'views',alc:'reach',curt:'likes',com:'comments',salv:'saved',comp:'shares'};
+ for(const r of source){
+  if(!r||typeof r.id!=='string'||!(network==='facebook'?/^\d+_\d+$/:/^\d+$/).test(r.id)||!calendarDate(r.data)||r.data>fileDate||seen.has(r.id))throw Error('Registro Meta incompatível.');
+  seen.add(r.id);
+  if(r.data<'2026-10-01'||String(r.tipo||'').toUpperCase()==='STORY')continue;
+  const year=Number(r.data.slice(0,4)),quarter=Math.ceil(Number(r.data.slice(5,7))/3),key=year+' Q'+quarter;
+  if(consolidated.includes(key)||occupied.has(key)||existingIds.has(r.id))continue;
+  const metrics={},metric_sources={};
+  for(const [k,name] of Object.entries(fields))if(valid(r[k])){metrics[name]=r[k];metric_sources[name]='Meta Graph API · arquivo atualizado em '+dateBR(fileDate);}
+  if(valid(metrics.views)&&valid(metrics.viewers)&&metrics.viewers>metrics.views){delete metrics.viewers;delete metric_sources.viewers;}
+  const kind=typeof r.tipo==='string'?r.tipo.toUpperCase():'';
+  rows.push({id:r.id,date:r.data,year,quarter,group,network,format:Object.hasOwn(formats,kind)?formats[kind]:'unknown',source_format:kind||'',title:typeof r.txt==='string'?r.txt:'',url:safeURL(r.url),metrics,metric_sources,inventory_source:'Meta Graph API'});
+  const k=key+' '+network,previous=quarters[k],q=previous?{...previous}:{count:0,first:r.data,last:r.data,fileUpdatedOn:fileDate};
+  q.count++;q.first=q.first<r.data?q.first:r.data;q.last=q.last>r.data?q.last:r.data;quarters[k]=q;
+ }
+ return {...bundle,[group]:{...doc,records:[...doc.records,...rows]},manifest:{...bundle.manifest,historicalPeriods:consolidated,periods:[...new Set([...bundle.manifest.periods,...rows.map(r=>r.year+' Q'+r.quarter)])],metaFeedQuarters:quarters}};
+}
 // The public collector file is a retained inventory, not proof of full
 // quarter coverage. Match only already validated feed records, never add
 // posts or rewrite the consolidated archive. Unknown counters stay absent.
@@ -145,7 +174,9 @@ function facebookStorySource(state,manifest){return manifest.facebookStoryQuarte
 function coverageNote(state,manifest){
  if(state.periodType==='year')return '';
  const feed=quarterSource(state,manifest),story=storySource(state,manifest);
- const notes=feed?[metricoolNote(feed)]:[];
+ const key=Number(state.year)+' Q'+Number(state.quarter),selected=state.network==='both'?['facebook','instagram']:[state.network],fallbacks=selected.map(n=>[n,manifest.metaFeedQuarters?.[key+' '+n]]).filter(([,f])=>f);
+ const notes=feed&&fallbacks.length<selected.length?[metricoolNote(feed)]:[];
+ for(const [n,f] of fallbacks)notes.push((n==='facebook'?'Facebook':'Instagram')+' · inventário alternativo Meta Graph API: '+fmt(f.count)+' publicações de '+dateBR(f.first)+' a '+dateBR(f.last)+'. Arquivo atualizado em '+dateBR(f.fileUpdatedOn)+'; cobertura parcial, formatos e métricas não confirmados permanecem indisponíveis.');
  if(state.network==='facebook'||state.network==='both'){
   const direct=manifest.facebookMetaViewQuarters?.[Number(state.year)+' Q'+Number(state.quarter)];
   if(direct&&(direct.views||direct.viewers))notes.push('Complemento direto da Meta Graph API: '+fmt(direct.views)+' publicações com visualizações e '+fmt(direct.viewers)+' com visualizadores únicos no trimestre. Arquivo atualizado em '+dateBR(direct.fileUpdatedOn)+'. Contadores acumulados por publicação; não equivalem a audiência única do período.');
@@ -153,12 +184,12 @@ function coverageNote(state,manifest){
   if(supplemental?.key===Number(state.year)+' Q'+Number(state.quarter)&&(supplemental.views||supplemental.viewers))notes.push('Visualizações e visualizadores únicos por publicação: complemento Supermetrics (Meta), coletado em '+dateBR(supplemental.collectedOn)+', para posts publicados até '+dateBR(supplemental.end)+'. Contadores acumulados; visualizadores únicos de posts diferentes podem se repetir.');
   const fb=facebookStorySource(state,manifest);
   if(fb)notes.push('Stories do Facebook · Metricool · '+fmt(fb.count)+' registros observados no trimestre, de '+dateBR(fb.first)+' a '+dateBR(fb.last)+'. Sem ID original, alcance, visualizações ou interações; republicações podem não estar disponíveis. Sincronização: '+dateBR(fb.synced?.slice(0,10))+'.');
-  else if(feed||manifest.facebookStoryLoadFailed)notes.push('Stories do Facebook indisponíveis neste recorte; lacunas não representam zero.');
+  else if(feed||fallbacks.length||manifest.facebookStoryLoadFailed)notes.push('Stories do Facebook indisponíveis neste recorte; lacunas não representam zero.');
  }
 
  if(state.network==='instagram'||state.network==='both'){
   if(story)notes.push('Stories do Instagram · Meta e Metricool, sem duplicidades por ID · '+fmt(story.count)+' registros observados no trimestre, de '+dateBR(story.first)+' a '+dateBR(story.last)+'. Cobertura parcial; lacunas não representam zero. Sincronização: '+dateBR(story.synced?.slice(0,10))+'.');
-  else if(feed||manifest.storyLoadFailed)notes.push('Stories adicionais indisponíveis neste recorte; nenhuma ausência foi tratada como zero.');
+  else if(feed||fallbacks.length||manifest.storyLoadFailed)notes.push('Stories adicionais indisponíveis neste recorte; nenhuma ausência foi tratada como zero.');
  }
  return notes.join(' ');
 }
@@ -219,7 +250,7 @@ function reportFormats(group){const formats=distribution(group.rows).filter(f=>f
 function reportDocument(rows,state,manifest,options={}){const model=reportModel(rows,state,manifest),formats=model.groups.map(reportFormats).join(''),pages='<article class="pdf-page pdf-institutional">'+reportHead(model,options.continuation===true)+(coverageNote(state,manifest)?'<p class="pdf-note">'+esc(coverageNote(state,manifest))+'</p>':'')+reportCards(model)+(model.rows.length?reportBars(model.groups,model.chartMetric,state)+reportMonthly(model)+(model.both?'<section class="pdf-content-results"><div class="pdf-section-heading"><h2>Métricas por conteúdo</h2></div><table class="pdf-table"><thead><tr><th>Conteúdo</th><th class="pdf-num">Curtidas</th><th class="pdf-num">Interações</th><th class="pdf-num">Salvamentos</th><th class="pdf-num">Respostas</th></tr></thead><tbody>'+model.groups.map(g=>'<tr><th scope="row">'+g.name+'</th>'+['likes','interactions','saved','replies'].map(k=>'<td class="pdf-num">'+(g.key==='instagram-stories'&&k==='saved'||g.key==='instagram-posts'&&k==='replies'?'n/d':reportNumber(reportMetric(g.rows,k)))+'</td>').join('')+'</tr>').join('')+'</tbody></table></section>':'')+(formats?'<section class="pdf-formats"><div class="pdf-section-heading"><h2>Distribuição por formato</h2></div>'+formats+'</section>':''):'<p class="pdf-empty">Não há dados disponíveis para este período.</p>')+reportNote(model)+'</article>';return '<div class="pdf-report" role="document" aria-label="Relatório institucional" data-report-network="'+state.network+'">'+pages+'</div>';}
 
 function mount(){
- let data=null,quarterSnapshots=[],instagramLoad=null;let requestedReport=null;const rankings={facebook:'views',instagram:'views'};const state={view:'overview',year:'2026',quarter:'3',month:null,network:'facebook',scope:'all',format:'all',rankFormat:'all',collab:false,compareGroup:'instagram-posts',metric:'views',rankMetric:'views',limit:5,search:''};
+ let data=null,quarterSnapshots=[],instagramLoad=null,metaInventory=null;let requestedReport=null;const rankings={facebook:'views',instagram:'views'};const state={view:'overview',year:'2026',quarter:'3',month:null,network:'facebook',scope:'all',format:'all',rankFormat:'all',collab:false,compareGroup:'instagram-posts',metric:'views',rankMetric:'views',limit:5,search:''};
  const $=id=>document.getElementById(id);
  const combined=()=>state.network==='instagram'&&state.scope==='all'&&state.format==='all'&&!state.collab;
  const group=()=>state.network==='facebook'?'facebook':state.scope==='stories'?'instagram-stories':'instagram-posts';
@@ -255,6 +286,8 @@ function mount(){
   if(requestedReport||selection.month)status.hasSourcePeriod=(requestedReport?FEATURES.prepareRows(data,config):records()).length>0;
   const source=quarterSource(config,data.manifest);
   if(source)status.lastCollectionAt=source.collectedOn;
+  const alternate=data.manifest.metaFeedQuarters?.[Number(config.year)+' Q'+Number(config.quarter)+' '+config.network];
+  if(alternate)status.lastCollectionAt=alternate.fileUpdatedOn;
   $('period-status').innerHTML=annual?'<div><strong class="period-badge">Relatório anual</strong><span>Planilha histórica consolidada</span></div>':periodStatusHTML(status)+(coverageNote(config,data.manifest)?'<p>'+esc(coverageNote(config,data.manifest))+'</p>':'');
  }
  function changePreviewPeriod(selection){
@@ -306,6 +339,7 @@ function mount(){
    instagramLoad=loadDocuments(['instagram-posts','instagram-stories']).then(async documents=>{
     const bundle=validateBundle({...data,...documents},['instagram-posts','instagram-stories']);
     data=quarterSnapshots.reduce((out,snapshot)=>addMetricoolQuarter(out,{...snapshot,records:{...snapshot.records,facebook:[]}}),bundle);
+    try{if(metaInventory)data=addMetaFeedFallback(data,metaInventory,'instagram-posts');}catch(error){console.warn(error);}
     if(typeof RGI_SUPABASE_URL!=='undefined'){
      try{
       const response=await fetch(RGI_SUPABASE_URL+'/rest/v1/metricas_stories_resumos?select=ano,trimestre,resumo,sincronizado_em&order=ano,trimestre',{headers:{apikey:RGI_SUPABASE_KEY},cache:'no-store',signal:AbortSignal.timeout(12000)});
@@ -409,6 +443,8 @@ function mount(){
   }
   try{if(metaViews)data=addFacebookMetaViews(data,metaViews);}catch(error){console.warn(error);}
   try{if(supplement)data=addFacebookViewsSupplement(data,supplement);}catch(error){console.warn(error);}
+  metaInventory=metaViews;
+  try{if(metaInventory)data=addMetaFeedFallback(data,metaInventory,'facebook');}catch(error){console.warn(error);}
   try{if(!Array.isArray(fbStories))throw Error('Stories Facebook indisponíveis');data=addFacebookStoryObservations(data,fbStories);}catch(error){console.warn(error);data={...data,manifest:{...data.manifest,facebookStoryLoadFailed:true}};}
   Object.assign(state,initialPeriod());
   if(facebookStorySource(state,data.manifest))state.metric='count';
@@ -416,6 +452,6 @@ function mount(){
   if(typeof location!=='undefined'&&new URLSearchParams(location.search).get('rede')==='instagram')selectNetwork('instagram');
  }).catch(error=>{$('content').innerHTML='<div class="panel empty"><strong>Não foi possível carregar a base histórica</strong>'+esc(error.message)+'. Sirva esta pasta por HTTP, conforme o README.</div>';});
 }
-return {GROUPS,addMetricoolQuarter,addFacebookMetaViews,addFacebookViewsSupplement,addStoryObservations,addFacebookStoryObservations,coverageNote,valid,fmt,esc,safeURL,selectRecords,metricSum,ranking,monthly,distribution,commonQuarters,comparison,summaryCSV,validationNotes,validationBadge,validateBundle,civilToday,navigationPeriods,periodState,yearSelection,networkTabsHTML,periodStatusHTML,initialPeriod,periodOptions,uniqueRecords,isCollab,filterContent,metricValue,quarterMonthly,niceAxis,percentChange,individualMetricsHTML,reportMetric,reportModel,reportLabel,reportBars,reportMonthly,reportHighlights,reportDocument,historicalAsset,reportPoints,reportAxisLabel,mount};
+return {GROUPS,addMetricoolQuarter,addMetaFeedFallback,addFacebookMetaViews,addFacebookViewsSupplement,addStoryObservations,addFacebookStoryObservations,coverageNote,valid,fmt,esc,safeURL,selectRecords,metricSum,ranking,monthly,distribution,commonQuarters,comparison,summaryCSV,validationNotes,validationBadge,validateBundle,civilToday,navigationPeriods,periodState,yearSelection,networkTabsHTML,periodStatusHTML,initialPeriod,periodOptions,uniqueRecords,isCollab,filterContent,metricValue,quarterMonthly,niceAxis,percentChange,individualMetricsHTML,reportMetric,reportModel,reportLabel,reportBars,reportMonthly,reportHighlights,reportDocument,historicalAsset,reportPoints,reportAxisLabel,mount};
 });
 

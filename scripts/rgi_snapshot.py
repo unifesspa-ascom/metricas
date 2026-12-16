@@ -17,6 +17,32 @@ GROUPS={'facebook':'facebook','instagram-posts':'instagram','instagram-stories':
 LABELS={'image':'Imagem','carousel':'Carrossel','reel':'Reel','video':'Vídeo','album':'Álbum','link':'Link','text':'Texto','story':'Story','unknown':'Não informado'}
 def read(p): return json.loads(p.read_text(encoding='utf-8'))
 def quarter(date): return (date.month-1)//3+1
+def meta_feed_rows(collector, consolidated, occupied, seen):
+    """Same conservative per-network/quarter fallback as the published dashboard."""
+    updated=dt.date.fromisoformat(collector['atualizado'])
+    if str(updated)!=collector['atualizado']: raise ValueError('Data Meta inválida')
+    formats={
+        'facebook':{'PHOTO':'image','IMAGE':'image','ALBUM':'album','VIDEO':'video','REEL':'reel','LINK':'link','STATUS':'text','TEXT':'text'},
+        'instagram':{'IMAGE':'image','CAROUSEL_ALBUM':'carousel','VIDEO':'video','REEL':'reel'}}
+    for group in ('facebook','instagram-posts'):
+        network=GROUPS[group]
+        inventory=collector[network]
+        if not isinstance(inventory,list): raise ValueError('Inventário Meta inválido')
+        ids=set()
+        for item in inventory:
+            id=item['id']
+            day=dt.date.fromisoformat(item['data'])
+            pattern=r'\d+_\d+' if network=='facebook' else r'\d+'
+            if not isinstance(id,str) or not re.fullmatch(pattern,id) or id in ids or day>updated or str(day)!=item['data']:
+                raise ValueError('Registro Meta inválido')
+            ids.add(id)
+            kind=item.get('tipo')
+            kind=kind.upper() if isinstance(kind,str) else ''
+            y,q=day.year,quarter(day)
+            if day<dt.date(2026,10,1) or kind=='STORY' or f'{y} Q{q}' in consolidated or (y,q,group) in occupied or (network,id) in seen:
+                continue
+            yield dict(id=id,date=str(day),year=y,quarter=q,network=network,group=group,format=formats[network].get(kind,'unknown'))
+
 def compile_all(root=ROOT):
     data=root/'historico/data'
     manifest=read(data/'manifest.json')
@@ -24,6 +50,7 @@ def compile_all(root=ROOT):
     counts=collections.Counter()
     coverage=collections.defaultdict(list)
     seen=set()
+    occupied=set()
     def record(row,group,source):
         date=dt.date.fromisoformat(row['date'])
         if row['network']!=GROUPS[group] or row['group']!=group or row['year']!=date.year or row['quarter']!=quarter(date) or not isinstance(row['id'],str) or not row['id']:
@@ -52,10 +79,20 @@ def compile_all(root=ROOT):
         start=dt.date.fromisoformat(j['start']); end=dt.date.fromisoformat(j['end']); collection=dt.date.fromisoformat(j['collected_on'])
         if j['schema_version']!=1 or j['source']!='Metricool' or (start.year,quarter(start),start.day,start.month)!=(y,q,1,3*q-2) or (end.year,quarter(end))!=(y,q) or not start<=end<=collection: raise ValueError('Snapshot trimestral incompatível')
         for group in ('facebook','instagram-posts'):
+            if j['records'][group]: occupied.add((y,q,group))
             for row in j['records'][group]:
                 if not start.isoformat()<=row['date']<=end.isoformat(): raise ValueError('Data fora do snapshot')
                 record(row,group,'metricool')
-        coverage[y].append({'trimestre':q,'fonte':'metricool','situacao':'parcial','inicio':str(start),'fim':str(end),'coleta':str(collection),'grupos':['facebook','instagram-posts']})
+        coverage[y].append({'trimestre':q,'fonte':'metricool','situacao':'parcial','inicio':str(start),'fim':str(end),'coleta':str(collection),'grupos':[g for g in ('facebook','instagram-posts') if j['records'][g]]})
+    collector_path=root/'dados/posts.json'
+    if collector_path.exists():
+        collector=read(collector_path)
+        meta_coverage=collections.defaultdict(list)
+        for row in meta_feed_rows(collector,consolidated,occupied,seen):
+            record(row,row['group'],'meta_posts')
+            meta_coverage[(row['year'],row['quarter'])].append(row)
+        for (y,q),rows in meta_coverage.items():
+            coverage[y].append({'trimestre':q,'fonte':'meta_posts','situacao':'parcial','primeiro_registro':min(r['date'] for r in rows),'ultimo_registro':max(r['date'] for r in rows),'coleta':collector['atualizado'],'grupos':sorted({r['group'] for r in rows})})
     for snapshot in compile_stories(root):
         y,q=snapshot['ano'],snapshot['trimestre']
         dates=collections.defaultdict(list)
@@ -75,7 +112,7 @@ def compile_all(root=ROOT):
     summaries=[]
     for y in sorted(coverage):
         rows=[dict(trimestre=q,rede=net,formato=fmt,fonte=source,quantidade=n) for (year,q,net,fmt,source),n in sorted(counts.items()) if year==y]
-        summaries.append({'schema_version':1,'ano':y,'registros':rows,'cobertura':sorted(coverage[y],key=lambda x:(x['trimestre'],x['fonte'])),'metodologia':'Contagem de registros por rede e data de publicação. Histórico consolidado tem precedência. Stories do Instagram conciliados pelo Business ID da Meta; stories do Facebook identificados por data/hora, tipo e ocorrência (sem ID original). A fonte do Facebook não inclui republicações nem garante cobertura integral. Stories observados, sem garantia de cobertura integral. Não equivale automaticamente ao indicador IN.PDI.82.'})
+        summaries.append({'schema_version':1,'ano':y,'registros':rows,'cobertura':sorted(coverage[y],key=lambda x:(x['trimestre'],x['fonte'])),'metodologia':'Contagem de registros por rede e data de publicação. Histórico consolidado tem precedência. Quando a lista Metricool não tem registros para a rede/trimestre, utiliza-se o inventário Meta de publicações, sem combinar identificadores de fontes diferentes; cobertura parcial. Stories do Instagram conciliados pelo Business ID da Meta; stories do Facebook identificados por data/hora, tipo e ocorrência (sem ID original). A fonte do Facebook não inclui republicações nem garante cobertura integral. Stories observados, sem garantia de cobertura integral. Não equivale automaticamente ao indicador IN.PDI.82.'})
     return summaries
 def sql(summaries):
     rows=[]
@@ -86,3 +123,4 @@ def sql(summaries):
 if __name__=='__main__':
     p=argparse.ArgumentParser(); p.add_argument('--sql',action='store_true'); a=p.parse_args()
     result=compile_all(); print(sql(result) if a.sql else json.dumps(result,ensure_ascii=False,indent=2))
+
