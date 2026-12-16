@@ -6,8 +6,9 @@ after running the read-only compatibility workflow against CANDIDATE_VERSION.
 import os
 import re
 
-DEFAULT_VERSION = "v21.0"
+DEFAULT_VERSION = "v26.0"
 CANDIDATE_VERSION = "v26.0"
+LEGACY_VERSION = "v21.0"
 VERSION_PATTERN = re.compile(r"v[1-9][0-9]*\.0\Z")
 
 

@@ -438,9 +438,12 @@ def get_ig_user_id():
 # ===== FACEBOOK =====
 
 def fetch_fb_post_insights(post_id, media_type=None):
-    return fetch_insights(post_id, (
-        "post_impressions", "post_impressions_unique", "post_engaged_users",
-        "post_reactions_by_type_total"), reactions=True, account_id=PAGE_ID, media_type=media_type)
+    # The archived v21 contract remains available for offline regression tests.
+    # In production do not request retired impressions or reinterpret views as impressions.
+    names = (("post_impressions", "post_impressions_unique", "post_engaged_users",
+              "post_reactions_by_type_total") if API_VERSION == "v21.0" else
+             ("post_media_view", "post_total_media_view_unique", "post_reactions_by_type_total"))
+    return fetch_insights(post_id, names, reactions=True, account_id=PAGE_ID, media_type=media_type)
 
 
 def fetch_fb_posts(since_date, until_date):
@@ -483,7 +486,8 @@ def fetch_fb_posts(since_date, until_date):
             put_text(post, "txt", item.get("message"), truncate=True)
             put_text(post, "url", item.get("permalink_url"))
             for key, name in (("vis", "post_impressions"), ("alc", "post_impressions_unique"),
-                              ("eng", "post_engaged_users"), ("reac", "post_reactions_by_type_total")):
+                              ("eng", "post_engaged_users"), ("reac", "post_reactions_by_type_total"),
+                              ("views", "post_media_view"), ("viewers", "post_total_media_view_unique")):
                 if name in insights:
                     put_count(post, key, insights[name], "facebook" if name.startswith("post_") else "instagram")
             put_count(post, "comp", nested_count(item, "shares", "count"), "facebook", context=context)
@@ -500,7 +504,8 @@ def fetch_fb_posts(since_date, until_date):
 # ===== INSTAGRAM =====
 
 def fetch_ig_media_insights(media_id, account_id=None, media_type=None):
-    result = fetch_insights(media_id, ("impressions", "reach", "saved"),
+    names = ("impressions", "reach", "saved") if API_VERSION == "v21.0" else ("reach", "saved")
+    result = fetch_insights(media_id, names,
                             account_id=account_id, media_type=media_type)
     # Independent metric: never substitute views for legacy impressions.
     # fetch_insights retains the existing general-failure suspension policy.
@@ -572,7 +577,7 @@ def validate_document(data):
         raise CollectionError("invalid_document")
     if data["atualizado"] != "" and not valid_date(data["atualizado"]):
         raise CollectionError("invalid_document")
-    numeric = {"vis", "views", "alc", "eng", "reac", "curt", "com", "comp", "salv"}
+    numeric = {"vis", "views", "viewers", "alc", "eng", "reac", "curt", "com", "comp", "salv"}
     for network in ("facebook", "instagram"):
         if not isinstance(data[network], list):
             raise CollectionError("invalid_document")
@@ -664,12 +669,17 @@ def merge_posts(existing_list, new_posts, network="unknown", skip_insights=False
     """Mescla campos confirmados numa copia, preservando o historico."""
     merged = copy.deepcopy(existing_list)
     idx = {p["id"]: i for i, p in enumerate(merged)}
-    numeric = {"vis", "alc", "eng", "reac", "com", "comp", "curt", "salv", "views"}
+    numeric = {"vis", "alc", "eng", "reac", "com", "comp", "curt", "salv", "views", "viewers"}
     counts = {"updated": 0, "preserved": 0, "unavailable": 0}
     expected = ({"vis", "alc", "eng", "reac", "com", "comp"} if network == "facebook"
                 else {"vis", "alc", "curt", "com", "salv", "views"}) | {"data"}
+    if API_VERSION != "v21.0":
+        if network == "facebook":
+            expected = (expected - {"vis", "alc", "eng"}) | {"views", "viewers"}
+        elif network == "instagram":
+            expected.discard("vis")
     if skip_insights:
-        expected -= {"vis", "alc", "eng", "reac", "salv", "views"}
+        expected -= {"vis", "alc", "eng", "reac", "salv", "views", "viewers"}
     for post in new_posts:
         pid = post.get("id")
         if not isinstance(pid, str) or not pid.strip():
@@ -737,6 +747,13 @@ def diagnostic_summary(network, collected, existing, counts):
                    "com": "comments", "comp": "shares"} if network == "facebook" else
                   {"vis": "impressions", "alc": "reach", "salv": "saved", "views": "views",
                    "curt": "like_count", "com": "comments_count"})
+    if API_VERSION != "v21.0":
+        if network == "facebook":
+            for key in ("vis", "alc", "eng"):
+                metric_map.pop(key, None)
+            metric_map.update(views="post_media_view", viewers="post_total_media_view_unique")
+        else:
+            metric_map.pop("vis", None)
     old = {post["id"]: post for post in existing}
     # Report each publication once, consistent with the ID-based merge.
     posts = {post["id"]: post for post in collected}

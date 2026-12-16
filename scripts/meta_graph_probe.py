@@ -5,7 +5,7 @@ import os
 import re
 from zoneinfo import ZoneInfo
 import requests
-from meta_graph_config import DEFAULT_VERSION, CANDIDATE_VERSION
+from meta_graph_config import LEGACY_VERSION, CANDIDATE_VERSION
 
 MAX_GETS_PER_VERSION = 32
 ID = re.compile(r"[0-9]+(?:_[0-9]+)?\Z")
@@ -100,7 +100,7 @@ def main():
     if not token or not ID.fullmatch(page):
         raise SystemExit("Configuração Meta ausente ou inválida")
     with requests.Session() as session:
-        for version in dict.fromkeys((DEFAULT_VERSION, CANDIDATE_VERSION)):
+        for version in dict.fromkeys((LEGACY_VERSION, CANDIDATE_VERSION)):
             run(version, page, token, session)
 
 

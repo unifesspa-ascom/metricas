@@ -157,7 +157,8 @@ class StoriesTests(unittest.TestCase):
             self.assertEqual(path.read_bytes(), before)
 
     def test_version_upgrade_preserves_old_evidence_and_checks_run_version(self):
-        before, old_run, _ = self.collect()
+        with patch.object(self.m, "API_VERSION", "v21.0"), patch.object(self.m, "BASE_URL", "https://graph.facebook.com/v21.0"):
+            before, old_run, _ = self.collect()
         with patch.object(self.m, "API_VERSION", "v26.0"), patch.object(
                 self.m, "BASE_URL", "https://graph.facebook.com/v26.0"):
             after, new_run, _ = self.collect(before)

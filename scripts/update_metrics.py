@@ -38,9 +38,9 @@ until_    = now_brt.date().isoformat()
 # O script tenta o nome principal; se falhar, registra aviso com o nome que falhou
 # para facilitar diagnóstico. Nomes alternativos conhecidos estão nos comentários.
 FB_METRICS = {
-    # viewers únicos — se falhar, tentar page_impressions_unique
+    # viewers únicos
     "visualizadores": "page_total_media_view_unique",
-    # visualizações totais — se falhar, tentar page_impressions
+    # visualizações totais
     "visualizacoes":  "page_media_view",
     # engajamentos — se falhar, tentar page_actions_post_reactions_total
     "interacoes":     "page_post_engagements",
@@ -54,10 +54,7 @@ FB_METRICS = {
 
 # Nomes alternativos para métricas FB potencialmente depreciadas (v18.0+).
 # Se a métrica principal falhar, tenta o alternativo (quando disponível).
-FB_METRICS_FALLBACK = {
-    "page_total_media_view_unique": "page_impressions_unique",
-    "page_media_view":              "page_impressions",
-}
+FB_METRICS_FALLBACK = {}  # No substitution of retired impressions for media views.
 
 # --- Instagram User Insights ---
 # Métricas com série diária nativa (period=day retorna values[{end_time, value}]).
