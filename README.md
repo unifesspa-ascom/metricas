@@ -70,6 +70,22 @@ mantendo Q4/2026 acessível. Trimestre sem observações deve aparecer indispon�
 até a chegada de dados. A autonomia é parcial: o agendamento, as credenciais
 e o acesso às fontes precisam continuar ativos.
 
+## Backup e recuperação
+
+O backup diário das métricas roda às 22h30 (Brasília), no repositório privado
+`unifesspa-ascom/clipping-backup`, em workflow e pasta exclusivos
+(`backup-metricas.yml`, `metricas-backup/current/`). Copia os JSON públicos
+de `dados/` e `historico/data/`, com hashes SHA-256 e commit de origem, e
+exporta as cinco tabelas de métricas do Supabase em arquivo age criptografado.
+As versões são preservadas pelo histórico Git. Não altera o backup editorial,
+nem exporta Auth, secrets ou políticas RLS. Consulte o [guia privado de
+restauração](https://github.com/unifesspa-ascom/clipping-backup/blob/main/METRICAS.md).
+
+Os testes automatizados verificam a integridade e recompõem os arquivos
+públicos em área isolada. A recuperação do banco criptografado exige a chave
+privada age mantida fora do GitHub; teste de decriptação e restauração integral
+do banco ainda precisam de validação independente.
+
 ## Desenvolvimento e testes
 
 Na raiz, sirva o conteúdo por HTTP (não use file://):
@@ -97,7 +113,7 @@ A opção `--sql` gera SQL de atualização, não executa o banco.
 - Instagram: 86 posts na lista Metricool e 89 no inventário direto Meta,
   sem coincidência de identificadores; não são somados.
 - Testes de virada do ano, precedência e complementação de inventário.
-- Pendências: backup independente com teste de restauração; validação contínua
+- Backup independente configurado; decriptação e restauração real do banco pendentes. Validação contínua
   das métricas de conta e de stories, seguidores ganhos/perdidos, abandono
   de reels e publicações colaborativas. Não há garantia de cobertura integral
   nem de operação sem dependências externas.
