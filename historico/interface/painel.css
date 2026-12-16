@@ -1,0 +1,30 @@
+/* Identidade visual compartilhada com o Clipping ASCOM. Apenas tela; os PDFs mantêm o layout próprio. */
+@media screen {
+  :root { --bg:#eef0ef; --surface:#fff; --ink:#17251d; --muted:#586a5e; --line:#d7dcd8; --accent:#1d4ed8; --accent-soft:#eaf0fd; --shadow:0 14px 36px -26px rgba(4,32,16,.45); font-family:Montserrat,Arial,Helvetica,sans-serif; }
+  .metrics-shell { display:grid; grid-template-columns:248px minmax(0,1fr); min-height:100vh; }
+  .metrics-shell .top { position:sticky; top:0; height:100vh; align-self:start; overflow:auto; border:0; border-right:1px solid var(--line); background:var(--surface); }
+  .metrics-shell .top .wrap { display:flex; flex-direction:column; height:100%; padding:24px 18px; }
+  .metrics-shell .top-in { flex-direction:column; align-items:stretch; padding:0; gap:22px; }
+  .metrics-shell .brand { display:grid; gap:16px; }
+  .metrics-shell .brand img { width:100%; max-width:190px; height:auto; }
+  .metrics-shell .brand h1 { font-size:17px; line-height:1.3; font-weight:800; letter-spacing:-.25px; }
+  .metrics-shell .header-actions { display:grid; gap:8px; width:100%; }
+  .metrics-shell .header-actions .button { justify-content:center; min-height:42px; font-size:12px; border-radius:10px; }
+  .metrics-shell .button.primary { background:#1d4ed8; border-color:#1d4ed8; color:white; }
+  .side-navigation{display:grid; gap:5px; margin-top:26px;}
+  .side-label{font-size:11px; font-weight:700; color:var(--muted); padding:4px 10px;}
+  .side-label-tools{margin-top:18px;}
+  .metrics-shell .tabs { display:grid; gap:5px; padding:0; }
+  .metrics-shell .tabs .tab, .side-link { display:flex; justify-content:space-between; align-items:center; text-align:left; border:1px solid transparent; border-radius:10px; background:transparent; color:var(--muted); padding:10px 12px; font-size:13px; font-weight:650; min-height:44px; text-decoration:none; }
+  .metrics-shell .tabs .tab[aria-selected=true]{border-color:#d3e0f8; background:#eaf0fd; color:#163fb0; font-weight:750;}
+  .metrics-shell .tabs .tab:hover,.side-link:hover{background:#f0f4fa;color:#163fb0;}
+  .metrics-shell main.wrap { width:100%; max-width:1500px; min-width:0; margin:0 auto; padding:24px clamp(18px,3vw,42px) 20px; }
+  .metrics-shell .page-heading { margin:0 0 18px; }
+  .metrics-shell .page-heading h2 { font-size:24px; font-weight:800; }
+  .metrics-shell .stat-card,.metrics-shell .panel { border-radius:14px; box-shadow:var(--shadow); }
+  .metrics-shell .stat-value { font-size:clamp(22px,2.2vw,30px); font-weight:800; }
+  @media(max-width:1100px){.metrics-shell{grid-template-columns:218px minmax(0,1fr)}.metrics-shell .top .wrap{padding:20px 14px}.metrics-shell .cards{grid-template-columns:repeat(2,minmax(0,1fr))}.metrics-shell .cards-combined>.stat-card{grid-column:auto!important;}}
+  @media(max-width:760px){.metrics-shell{display:block}.metrics-shell .top{height:auto;position:static;border-right:0;border-bottom:1px solid var(--line);overflow:visible}.metrics-shell .top .wrap{display:block;padding:14px 16px}.metrics-shell .top-in{flex-direction:row;flex-wrap:wrap;align-items:center;gap:12px}.metrics-shell .brand{display:flex;align-items:center;gap:14px}.metrics-shell .brand img{width:125px;max-width:40vw}.metrics-shell .brand h1{font-size:15px}.metrics-shell .header-actions{display:flex;flex:1 1 100%;gap:8px}.metrics-shell .header-actions .button{flex:1 1 auto}.side-navigation{display:flex;flex-wrap:wrap;align-items:center;margin-top:12px;gap:5px}.metrics-shell .tabs{display:flex;flex:1;gap:4px}.metrics-shell .tabs .tab,.side-link{font-size:12px;padding:8px 10px;min-height:40px}.side-label{display:none}.metrics-shell .page-heading h2{font-size:22px}.metrics-shell main.wrap{padding:20px 16px}.metrics-shell .cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(max-width:390px){.metrics-shell .cards{grid-template-columns:1fr}.metrics-shell .tabs{flex:1 1 100%}.side-link{min-height:36px}}
+}
+@media print{.side-navigation{display:none!important}}
