@@ -10,4 +10,4 @@
 ## Continuidade do inventário
 - Na ausência de registros Metricool para uma rede/trimestre aberto a partir de Q4/2026, o painel e RGI utilizam o inventário direto Meta, explicitamente parcial. Não combinam listas Metricool e Meta; IDs do Instagram diferem entre as fontes.
 - Testes de precedência, rede ausente, virada de ano e preservação do histórico. A lista Metricool não vazia permanece preferencial; o fallback não garante recuperação de buracos nessa lista.
-- Próxima prioridade: backup independente, teste de restauração e acompanhamento da sincronização RGI.
+- Backup independente configurado no repositório privado clipping-backup, com workflow próprio, diário às 22h30 BRT. Preserva JSON públicos e exportação lógica das cinco tabelas métricas, criptografada com age. A decriptação com a chave privada e a restauração integral do banco em ambiente isolado ainda precisam de validação. Próxima prioridade: acompanhamento da sincronização RGI e auditoria dos valores ausentes.
