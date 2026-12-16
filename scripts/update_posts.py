@@ -494,7 +494,49 @@ def fetch_fb_post_insights(post_id, media_type=None):
     return result
 
 
-def fetch_fb_posts(since_date, until_date):
+def refresh_retained_fb_views(posts, retained, since_date, until_date):
+    """Recover missing counters for previously known Page posts not re-listed.
+
+    The inventory endpoint can omit older posts. Requery only confirmed local
+    IDs from this Page in the current quarter or rolling window, bounded to
+    40 posts, without creating inventory or changing historical dates.
+    """
+    if API_VERSION == "v21.0" or not retained or not valid_date(since_date) or not valid_date(until_date):
+        return []
+    today = date.fromisoformat(until_date)
+    quarter_start = today.replace(month=((today.month - 1) // 3) * 3 + 1, day=1).isoformat()
+    cutoff = max("2026-10-01", min(since_date, quarter_start))
+    seen = {p["id"] for p in posts}
+    eligible = []
+    for p in retained:
+        pid = p.get("id")
+        day = p.get("data")
+        if (not isinstance(pid, str) or not re.fullmatch(re.escape(PAGE_ID) + r"_\d+", pid)
+                or pid in seen or not valid_date(day) or not cutoff <= day <= until_date
+                or all(confirmed_count(p.get(k)) for k in ("views", "viewers"))):
+            continue
+        eligible.append(p)
+        seen.add(pid)
+    recovered = []
+    for p in sorted(eligible, key=lambda x: (x["data"], x["id"]), reverse=True)[:40]:
+        # Reserve budget for the independent Instagram listing and insights.
+        if MAX_REQUESTS - REQUEST_COUNTS["requests"] < 150 or "facebook" in INSIGHT_BLOCKED:
+            break
+        out = {"id": p["id"], "data": p["data"]}
+        for key, metric in (("views", "post_media_view"), ("viewers", "post_total_media_view_unique")):
+            if confirmed_count(p.get(key)):
+                continue
+            value = fetch_insights(p["id"], (metric,), reactions=True, account_id=PAGE_ID,
+                                   media_type=p.get("tipo")).get(metric)
+            if confirmed_count(value):
+                out[key] = value
+        if len(out) > 2:
+            recovered.append(out)
+    print(f"  FB contadores recuperados em publicações já conhecidas: {len(recovered)}")
+    return recovered
+
+
+def fetch_fb_posts(since_date, until_date, retained=None):
     """Coleta publicações do Facebook num intervalo de datas (com paginação)."""
     posts = []
     url = f"{BASE_URL}/{PAGE_ID}/published_posts"
@@ -545,7 +587,10 @@ def fetch_fb_posts(since_date, until_date):
         url    = next_page(data)
         params = {}
 
-    print(f"  FB total: {len(posts)} posts na janela de {ROLLING_DAYS} dias")
+    print(f"  FB total listado: {len(posts)} posts na janela de {ROLLING_DAYS} dias")
+    # Included in the guarded function result so the independent receipt covers
+    # all changed fields, including recovery from existing inventory.
+    posts.extend(refresh_retained_fb_views(posts, retained, since_date, until_date))
     return posts
 
 
@@ -863,8 +908,8 @@ def _main(argv=None, args=None):
 
     print("Facebook:")
     try:
-        fb_new = fetch_fb_posts(since, until_)
         previous = data["facebook"]
+        fb_new = fetch_fb_posts(since, until_, retained=previous) if API_VERSION != "v21.0" else fetch_fb_posts(since, until_)
         data["facebook"] = merge_posts(data["facebook"], fb_new, "facebook", False, summary)
         if args.dry_run:
             diagnostics["facebook"] = diagnostic_summary("facebook", fb_new, previous, summary["facebook"])
