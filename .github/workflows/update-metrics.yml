@@ -95,3 +95,7 @@ jobs:
         run: |
           if [[ -z "${FB_PAGE_ID:-}" ]]; then unset FB_PAGE_ID; fi
           python -B -X utf8 scripts/posts_workflow_guard.py account --work "$RUNNER_TEMP/account-observation"
+
+      - name: Auditar lacunas dos JSON publicados (somente leitura)
+        if: ${{ always() }}
+        run: python -B scripts/audit_missing_metrics.py >> "$GITHUB_STEP_SUMMARY"
