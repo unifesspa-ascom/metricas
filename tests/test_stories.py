@@ -156,6 +156,22 @@ class StoriesTests(unittest.TestCase):
             self.assertEqual(raw, before)
             self.assertEqual(path.read_bytes(), before)
 
+    def test_version_upgrade_preserves_old_evidence_and_checks_run_version(self):
+        before, old_run, _ = self.collect()
+        with patch.object(self.m, "API_VERSION", "v26.0"), patch.object(
+                self.m, "BASE_URL", "https://graph.facebook.com/v26.0"):
+            after, new_run, _ = self.collect(before)
+            self.m.validate_document(after, self.zone)
+        self.assertEqual(after["source"], before["source"])
+        self.assertEqual(after["runs"][:-1], before["runs"])
+        self.assertEqual(new_run["api_version"], "v26.0")
+        for key, old_story in before["stories"].items():
+            self.assertEqual(after["stories"][key]["snapshots"][:-1], old_story["snapshots"])
+        bad = copy.deepcopy(after)
+        bad["stories"][ONE]["snapshots"][-1]["metrics"]["views"]["api_version"] = "v21.0"
+        with self.assertRaises(self.m.Problem):
+            self.m.validate_document(bad, self.zone)
+
     def test_successful_observation_is_separate_per_story_and_uses_only_views_reach(self):
         original = self.m.empty_document()
         result, run, session = self.collect(original)
@@ -623,3 +639,4 @@ class StoriesTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

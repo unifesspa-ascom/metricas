@@ -1,0 +1,39 @@
+name: Compatibilidade Meta Graph (somente leitura)
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_read_only:
+        description: 'Executar comparação das duas versões (até 64 GETs; sem gravar dados)'
+        required: true
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: meta-account-diagnostic
+  cancel-in-progress: false
+jobs:
+  compatibility:
+    if: github.ref == 'refs/heads/main' && inputs.confirm_read_only == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install requests tzdata
+      - name: Testes offline
+        run: |
+          python -B -m unittest discover -s tests -p 'test_meta_graph_config.py'
+          python -B -m unittest discover -s tests -p 'test_stories.py'
+          python -B -m unittest discover -s tests -p 'test_posts.py'
+          python -B -m unittest discover -s tests -p 'test_posts_workflow.py'
+          node --test tests/test_year_rollover.cjs
+      - name: Comparar endpoints sem publicar dados
+        env:
+          FB_PAGE_ACCESS_TOKEN: ${{ secrets.FB_PAGE_ACCESS_TOKEN }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+        run: python -B scripts/meta_graph_probe.py

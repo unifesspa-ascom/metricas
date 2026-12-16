@@ -120,6 +120,7 @@ jobs:
           require(before['source']['account_fingerprint'] is None or
                   after['source']['account_fingerprint'] == before['source']['account_fingerprint'])
           run = after['runs'][-1]
+          require(run['api_version'] == module.API_VERSION)
           code = os.environ['COLLECTOR_EXIT']
           require((code == '0' and run['status'] == 'complete') or
                   (code == '2' and run['status'] in ('partial', 'failed')))
@@ -194,7 +195,7 @@ jobs:
           git('fetch', '--no-tags', 'origin', 'refs/heads/' + branch)
           remote = git('rev-parse', 'FETCH_HEAD').stdout.strip()
           git('merge-base', '--is-ancestor', base, remote)
-          protected = (target, 'scripts/update_stories.py', '.github/workflows/update-stories.yml')
+          protected = (target, 'scripts/meta_graph_config.py', 'scripts/update_stories.py', '.github/workflows/update-stories.yml')
           if git('diff', '--quiet', base, remote, '--', *protected, allowed=(0, 1)).returncode:
               raise SystemExit('Remoto alterou inventario, coletor ou workflow. Publicacao bloqueada; nenhuma mescla automatica desses arquivos.')
 
@@ -228,3 +229,4 @@ jobs:
           path: ${{ runner.temp }}/stories-validated.json
           retention-days: 7
           if-no-files-found: error
+
