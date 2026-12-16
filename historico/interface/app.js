@@ -41,10 +41,10 @@ function addMetricoolQuarter(bundle,snapshot){
   const records=snapshot.records[group],historical=bundle[group],seen=new Set(historical.records.map(r=>r.id));
   if(!Array.isArray(records))throw Error('Grupo do Metricool ausente.');
   for(const row of records){
-   if(row.group!==group||row.network!==GROUPS[group].network||row.year!==year||row.quarter!==quarter||typeof row.id!=='string'||!row.id||seen.has(row.id)||!/^\d{4}-\d{2}-\d{2}$/.test(row.date)||row.date<snapshot.start||row.date>snapshot.end||typeof row.title!=='string'||!row.metrics)throw Error('Publicação do Metricool inválida.');
+   if(row.group!==group||row.network!==GROUPS[group].network||row.year!==year||row.quarter!==quarter||typeof row.id!=='string'||!row.id||seen.has(row.id)||!/^\d{4}-\d{2}-\d{2}$/.test(row.date)||row.date<snapshot.start||row.date>snapshot.end||(row.title!=null&&typeof row.title!=='string')||!row.metrics)throw Error('Publicação do Metricool inválida.');
    seen.add(row.id);
   }
-  documents[group]={...historical,records:[...historical.records,...records]};
+  documents[group]={...historical,records:[...historical.records,...records.map(row=>({...row,title:row.title??''}))]};
  }
  const source={collectedOn:snapshot.collected_on,end:snapshot.end};
  return {...bundle,...documents,manifest:{...bundle.manifest,periods:[...new Set([...bundle.manifest.periods,key])],historicalPeriods:bundle.manifest.historicalPeriods??bundle.manifest.periods,metricoolQuarters:{...bundle.manifest.metricoolQuarters,[key]:source},...(key==='2026 Q4'?{metricoolQuarter:source}:{})}};
@@ -223,7 +223,7 @@ function mount(){
  });
  $('tabs').addEventListener('keydown',event=>{
   const network={Home:'facebook',End:'instagram',ArrowRight:state.network==='facebook'?'instagram':'facebook',
-   ArrowLeft:state.network==='facebook'?'instagram':'facebook'}[event.key];
+   ArrowLeft:state.network==='facebook'?'instagram':'facebook',ArrowDown:state.network==='facebook'?'instagram':'facebook',ArrowUp:state.network==='facebook'?'instagram':'facebook'}[event.key];
   if(network){event.preventDefault();selectNetwork(network);}
  });
  function changeFilters(year,quarter,month){
