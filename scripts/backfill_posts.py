@@ -29,8 +29,12 @@ from contextvars import ContextVar
 import requests
 from datetime import date, datetime
 
-API_VERSION = "v21.0"
-BASE_URL    = f"https://graph.facebook.com/{API_VERSION}"
+from pathlib import Path as _ConfigPath
+# Also support importlib loads by workflow guards and offline tests.
+sys.path.insert(0, str(_ConfigPath(__file__).resolve().parent))
+from meta_graph_config import graph_config, valid_version
+
+API_VERSION, BASE_URL = graph_config()
 
 PAGE_ID = os.environ.get("FB_PAGE_ID", "447748898661292")
 TOKEN   = os.environ["FB_PAGE_ACCESS_TOKEN"]
@@ -905,3 +909,4 @@ def run():
 
 if __name__ == "__main__":
     sys.exit(run())
+

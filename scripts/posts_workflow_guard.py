@@ -26,7 +26,7 @@ TARGET = "dados/posts.json"
 NUMERIC = {"vis", "views", "alc", "eng", "reac", "curt", "com", "comp", "salv"}
 TEXT = {"tipo", "txt", "url"}
 PROTECTED = (TARGET, "scripts/update_posts.py", "scripts/backfill_posts.py",
-             "scripts/posts_workflow_guard.py", ".github/workflows/update-metrics.yml",
+             "scripts/posts_workflow_guard.py", "scripts/meta_graph_config.py", ".github/workflows/update-metrics.yml",
              ".github/workflows/backfill-posts.yml")
 GENERAL = {"authentication", "permission", "service", "connection", "request", "rate_limit"}
 OPTIONAL = {"metric_incompatible", "api_error", "insights_invalid_structure",
@@ -421,3 +421,4 @@ def main(argv=None):
 
 if __name__ == "__main__":
     sys.exit(main())
+

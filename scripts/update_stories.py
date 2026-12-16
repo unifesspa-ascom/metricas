@@ -27,8 +27,12 @@ import requests
 from requests.adapters import HTTPAdapter
 
 
-API_VERSION = "v21.0"
-BASE_URL = f"https://graph.facebook.com/{API_VERSION}"
+from pathlib import Path as _ConfigPath
+# Also support importlib loads by workflow guards and offline tests.
+sys.path.insert(0, str(_ConfigPath(__file__).resolve().parent))
+from meta_graph_config import graph_config, valid_version
+
+API_VERSION, BASE_URL = graph_config()
 DEFAULT_PAGE_ID = "447748898661292"
 STORIES_PATH = Path(__file__).resolve().parents[1] / "dados" / "stories.json"
 LOCAL_ZONE = "America/Sao_Paulo"
@@ -270,7 +274,7 @@ def validate_document(data, zone):
                 or not isinstance(data.get("stories"), dict) or not isinstance(data.get("runs"), list)):
             raise ValueError()
         source = data["source"]
-        if source.get("provider") != "meta_graph_api" or source.get("inventory_endpoint") != "/{ig-user-id}/stories" or source.get("api_version") != API_VERSION:
+        if source.get("provider") != "meta_graph_api" or source.get("inventory_endpoint") != "/{ig-user-id}/stories" or not valid_version(source.get("api_version")):
             raise ValueError()
         fingerprint = source.get("account_fingerprint")
         if fingerprint is not None and (not isinstance(fingerprint, str) or re.fullmatch(r"[0-9a-f]{64}", fingerprint) is None):
@@ -285,7 +289,7 @@ def validate_document(data, zone):
                 raise ValueError()
             if run["status"] not in ("complete", "partial", "failed") or run["listing_status"] not in ("complete", "partial", "failed", "not_started"):
                 raise ValueError()
-            if (run.get("api_version") != API_VERSION
+            if (not valid_version(run.get("api_version"))
                     or run.get("insights_status") not in ("complete", "partial", "not_needed")
                     or run.get("pagination_status") not in ({"not_started", "pending", "exhausted"} | CATEGORIES)):
                 raise ValueError()
@@ -344,7 +348,7 @@ def validate_document(data, zone):
                     if not parse_stamp(runs[run_id]["started_at"]) <= checked_at <= collected_at:
                         raise ValueError()
                     if item["status"] == "confirmed":
-                        if not count(item.get("value")) or item.get("api_metric") != metric or item.get("api_version") != API_VERSION or item.get("response_structure") not in ("values", "value", "total_value") or item.get("period") not in (None, "lifetime"):
+                        if not count(item.get("value")) or item.get("api_metric") != metric or item.get("api_version") != runs[run_id]["api_version"] or item.get("response_structure") not in ("values", "value", "total_value") or item.get("period") not in (None, "lifetime"):
                             raise ValueError()
                     elif "value" in item or item.get("category") not in CATEGORIES:
                         raise ValueError()
@@ -617,3 +621,4 @@ def main(argv=None):
 
 if __name__ == "__main__":
     sys.exit(main())
+

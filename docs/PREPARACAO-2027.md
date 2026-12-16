@@ -1,0 +1,8 @@
+# Preparação 2027 — fase 1: Graph API
+- Configuração única: scripts/meta_graph_config.py; produção permanece v21.0 até validação com credenciais reais. Candidata v26.0 (v21.0 expira em 21/01/2027; calendário oficial https://developers.facebook.com/docs/graph-api/changelog/versions).
+- O workflow manual "Compatibilidade Meta Graph (somente leitura)" testa o contrato e compara endpoints; não atualiza arquivos nem imprime payloads ou tokens. Resultado de cada métrica é evidência, não certificação de cobertura.
+- Stories: fonte registra a versão original; cada execução registra a própria versão e cada observação confirmada tem de corresponder à execução. Não reescrever registros históricos.
+- Gate para mudança do padrão: testar inventários e insights com a conta real; tratar ausência de amostra de story como inconclusiva; corrigir métricas aposentadas e conservar definições; revisar logs e validar uma coleta controlada antes de produção.
+- Facebook: post_media_view e post_total_media_view_unique são métricas de visualizações e visualizadores; não sobrescrever impressões/alcance históricos com os novos campos. Remover fallback sem equivalência semântica após teste.
+- Virada: teste da meia-noite civil de Brasília; manter 2026 Q4 selecionável e 2027 Q1 sem dados como indisponível. Verificar automação Metricool, sincronização de resumos RGI e backup independente.
+- Fases seguintes: ausência vs zero; integridade e restauração de backup; captura dos seguidores ganhos/perdidos, skip rate de reels e colaboração quando a API confirmar suporte; panorama geral, relatórios por rede e RGI (ASCOM-I02, sem campanhas). Não somar alcance único entre redes/conteúdos/dias; não certificar resultado institucional via contagem parcial.
