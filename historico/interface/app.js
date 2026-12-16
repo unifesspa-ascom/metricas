@@ -49,6 +49,35 @@ function addMetricoolQuarter(bundle,snapshot){
  const source={collectedOn:snapshot.collected_on,end:snapshot.end};
  return {...bundle,...documents,manifest:{...bundle.manifest,periods:[...new Set([...bundle.manifest.periods,key])],historicalPeriods:bundle.manifest.historicalPeriods??bundle.manifest.periods,metricoolQuarters:{...bundle.manifest.metricoolQuarters,[key]:source},...(key==='2026 Q4'?{metricoolQuarter:source}:{})}};
 }
+// The public collector file is a retained inventory, not proof of full
+// quarter coverage. Match only already validated feed records, never add
+// posts or rewrite the consolidated archive. Unknown counters stay absent.
+function addFacebookMetaViews(bundle,collector){
+ if(!collector||!/^\d{4}-\d{2}-\d{2}$/.test(collector.atualizado||'')||!Array.isArray(collector.facebook))throw Error('Coleta Meta inválida.');
+ const date=collector.atualizado,consolidated=bundle.manifest.historicalPeriods??bundle.manifest.periods,byId=new Map();
+ for(const r of collector.facebook){
+  if(!r||typeof r.id!=='string'||!/^\d+_\d+$/.test(r.id)||!/^\d{4}-\d{2}-\d{2}$/.test(r.data||'')||r.data>date||byId.has(r.id))throw Error('Inventário Meta inválido.');
+  byId.set(r.id,r);
+ }
+ const quarters={};
+ const records=bundle.facebook.records.map(r=>{
+  const key=r.year+' Q'+r.quarter;
+  if(r.network!=='facebook'||r.group!=='facebook'||r.format==='story'||consolidated.includes(key)||!bundle.manifest.metricoolQuarters?.[key])return r;
+  const source=byId.get(r.id);
+  if(!source||source.data!==r.date)return r;
+  if(valid(source.views)&&valid(source.viewers)&&source.viewers>source.views)return r;
+  const metrics={...r.metrics},metric_sources={...r.metric_sources};
+  let changed=false;
+  for(const k of ['views','viewers']){
+   if(valid(metrics[k])||!valid(source[k]))continue;
+   metrics[k]=source[k];metric_sources[k]='Meta Graph API · arquivo atualizado em '+dateBR(date);
+   const q=quarters[key]??(quarters[key]={views:0,viewers:0,fileUpdatedOn:date});
+   q[k]++;changed=true;
+  }
+  return changed?{...r,metrics,metric_sources}:r;
+ });
+ return {...bundle,facebook:{...bundle.facebook,records},manifest:{...bundle.manifest,facebookMetaViewQuarters:quarters}};
+}
 // Supplemental, lifetime post counters. Exact ID AND date match only; never
 // insert inventory, change historical quarters, or replace confirmed metrics.
 function addFacebookViewsSupplement(bundle,snapshot){
@@ -118,6 +147,8 @@ function coverageNote(state,manifest){
  const feed=quarterSource(state,manifest),story=storySource(state,manifest);
  const notes=feed?[metricoolNote(feed)]:[];
  if(state.network==='facebook'||state.network==='both'){
+  const direct=manifest.facebookMetaViewQuarters?.[Number(state.year)+' Q'+Number(state.quarter)];
+  if(direct&&(direct.views||direct.viewers))notes.push('Complemento direto da Meta Graph API: '+fmt(direct.views)+' publicações com visualizações e '+fmt(direct.viewers)+' com visualizadores únicos no trimestre. Arquivo atualizado em '+dateBR(direct.fileUpdatedOn)+'. Contadores acumulados por publicação; não equivalem a audiência única do período.');
   const supplemental=manifest.facebookViewsSupplement;
   if(supplemental?.key===Number(state.year)+' Q'+Number(state.quarter)&&(supplemental.views||supplemental.viewers))notes.push('Visualizações e visualizadores únicos por publicação: complemento Supermetrics (Meta), coletado em '+dateBR(supplemental.collectedOn)+', para posts publicados até '+dateBR(supplemental.end)+'. Contadores acumulados; visualizadores únicos de posts diferentes podem se repetir.');
   const fb=facebookStorySource(state,manifest);
@@ -364,8 +395,9 @@ function mount(){
  for(let y=2026;y<=lastYear;y++)for(let q=y===2026?4:1;q<=(y===lastYear?lastQuarter:4);q++)snapshotNames.push('metricool-publicacoes-'+y+'-q'+q);
  const snapshotLoad=Promise.all(snapshotNames.map(name=>loadDocuments([name]).then(d=>d[name]).catch(()=>null)));
  const supplementLoad=loadDocuments(['facebook-views-supermetrics-2026-q4']).then(d=>d['facebook-views-supermetrics-2026-q4']).catch(()=>null);
+ const metaViewsLoad=fetch(historicalAsset('../../dados/posts.json'),{cache:'no-cache',signal:AbortSignal.timeout(12000)}).then(r=>{if(!r.ok)throw Error('Coleta de publicações Meta indisponível');return r.json();}).catch(()=>null);
  const facebookStoryLoad=typeof RGI_SUPABASE_URL==='undefined'?Promise.resolve([]):fetch(RGI_SUPABASE_URL+'/rest/v1/metricas_facebook_stories_resumos?select=ano,trimestre,resumo,sincronizado_em&order=ano,trimestre',{headers:{apikey:RGI_SUPABASE_KEY},cache:'no-store',signal:AbortSignal.timeout(12000)}).then(r=>{if(!r.ok)throw Error('Stories Facebook indisponíveis');return r.json();}).catch(()=>null);
- Promise.all([loadDocuments(['manifest','summary','validation','facebook']),snapshotLoad,facebookStoryLoad,supplementLoad]).then(([documents,snapshots,fbStories,supplement])=>{
+ Promise.all([loadDocuments(['manifest','summary','validation','facebook']),snapshotLoad,facebookStoryLoad,supplementLoad,metaViewsLoad]).then(([documents,snapshots,fbStories,supplement,metaViews])=>{
   data=validateBundle(documents,['facebook']);
   for(const candidate of snapshots.filter(Boolean)){
    try{
@@ -375,6 +407,7 @@ function mount(){
     quarterSnapshots.push(candidate);
    }catch(error){console.warn(error);}
   }
+  try{if(metaViews)data=addFacebookMetaViews(data,metaViews);}catch(error){console.warn(error);}
   try{if(supplement)data=addFacebookViewsSupplement(data,supplement);}catch(error){console.warn(error);}
   try{if(!Array.isArray(fbStories))throw Error('Stories Facebook indisponíveis');data=addFacebookStoryObservations(data,fbStories);}catch(error){console.warn(error);data={...data,manifest:{...data.manifest,facebookStoryLoadFailed:true}};}
   Object.assign(state,initialPeriod());
@@ -383,6 +416,6 @@ function mount(){
   if(typeof location!=='undefined'&&new URLSearchParams(location.search).get('rede')==='instagram')selectNetwork('instagram');
  }).catch(error=>{$('content').innerHTML='<div class="panel empty"><strong>Não foi possível carregar a base histórica</strong>'+esc(error.message)+'. Sirva esta pasta por HTTP, conforme o README.</div>';});
 }
-return {GROUPS,addMetricoolQuarter,addFacebookViewsSupplement,addStoryObservations,addFacebookStoryObservations,coverageNote,valid,fmt,esc,safeURL,selectRecords,metricSum,ranking,monthly,distribution,commonQuarters,comparison,summaryCSV,validationNotes,validationBadge,validateBundle,civilToday,navigationPeriods,periodState,yearSelection,networkTabsHTML,periodStatusHTML,initialPeriod,periodOptions,uniqueRecords,isCollab,filterContent,metricValue,quarterMonthly,niceAxis,percentChange,individualMetricsHTML,reportMetric,reportModel,reportLabel,reportBars,reportMonthly,reportHighlights,reportDocument,historicalAsset,reportPoints,reportAxisLabel,mount};
+return {GROUPS,addMetricoolQuarter,addFacebookMetaViews,addFacebookViewsSupplement,addStoryObservations,addFacebookStoryObservations,coverageNote,valid,fmt,esc,safeURL,selectRecords,metricSum,ranking,monthly,distribution,commonQuarters,comparison,summaryCSV,validationNotes,validationBadge,validateBundle,civilToday,navigationPeriods,periodState,yearSelection,networkTabsHTML,periodStatusHTML,initialPeriod,periodOptions,uniqueRecords,isCollab,filterContent,metricValue,quarterMonthly,niceAxis,percentChange,individualMetricsHTML,reportMetric,reportModel,reportLabel,reportBars,reportMonthly,reportHighlights,reportDocument,historicalAsset,reportPoints,reportAxisLabel,mount};
 });
 
