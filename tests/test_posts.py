@@ -78,6 +78,33 @@ class PostsTests(PostsTestSetup):
                                      {"post_media_view": 0, "post_total_media_view_unique": 23})
                     self.assertEqual(api.call_count, 3)
 
+    def test_observed_lifetime_time_pagination_is_not_an_extra_counter(self):
+        for m in self.modules:
+            with patch.object(m, "API_VERSION", "v26.0"):
+                name = "post_media_view"
+                entry = {"name": name, "period": "lifetime", "values": [{"value": 0}]}
+                paging = {"next": "https://graph.facebook.com/123/insights?since=111&until=222"}
+                base = {"data": [entry], "paging": paging}
+                with patch.object(m, "api_get", return_value=base) as api:
+                    self.assertEqual(m.fetch_insights("id", (name,), reactions=True), {name: 0})
+                    self.assertEqual(api.call_count, 1)
+                bad = [
+                    {"data": [{**entry, "period": "day"}], "paging": paging},
+                    {"data": [{**entry, "values": [{"value": 3, "end_time": "2026-12-16"}]}], "paging": paging},
+                    {"data": [{**entry, "values": [{"value": 3}, {"value": 4}]}], "paging": paging},
+                    {"data": [entry, entry], "paging": paging},
+                    {"data": [entry], "paging": {"next": paging["next"] + "&after=opaque"}},
+                    {"data": [entry], "paging": {"next": "https://example.invalid/insights?since=1&until=2"}},
+                    {"data": [entry], "paging": {"next": paging["next"], "cursors": {"after": "opaque"}}},
+                ]
+                for payload in bad:
+                    m.reset_execution_state()
+                    with patch.object(m, "api_get", return_value=payload) as api:
+                        self.assertEqual(m.fetch_insights("id", (name,), reactions=True), {})
+                        self.assertEqual(api.call_count, 1)
+                with patch.object(m, "API_VERSION", "v21.0"), patch.object(m, "api_get", return_value=base):
+                    self.assertEqual(m.fetch_insights("id", (name,), reactions=True), {})
+
     def test_confirmed_zero_and_invalid_values(self):
         for m in self.modules:
             self.assertTrue(m.confirmed_count(0))

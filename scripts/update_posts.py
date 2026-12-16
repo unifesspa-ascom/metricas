@@ -24,6 +24,7 @@ import re
 from contextlib import contextmanager, nullcontext
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from contextvars import ContextVar
+from urllib.parse import urlsplit, parse_qs
 import requests
 from datetime import date, timedelta, datetime
 
@@ -239,6 +240,39 @@ def next_page(data):
     return value
 
 
+def confirmed_lifetime_with_time_paging(data, requested, network):
+    """The probed FB media counters are singleton lifetime values, not time series.
+
+    Meta can attach next/previous time-window links even to these counters.
+    Never follow those links, and keep rejecting cursor/ambiguous responses.
+    """
+    if (API_VERSION == "v21.0" or network != "facebook" or len(requested) != 1
+            or requested[0] not in ("post_media_view", "post_total_media_view_unique")):
+        return False
+    if not isinstance(data, dict) or not isinstance(data.get("data"), list) or len(data["data"]) != 1:
+        return False
+    entry = data["data"][0]
+    if not isinstance(entry, dict) or entry.get("name") != requested[0] or entry.get("period") != "lifetime":
+        return False
+    values = entry.get("values")
+    if (not isinstance(values, list) or len(values) != 1 or not isinstance(values[0], dict)
+            or "end_time" in values[0] or not confirmed_count(values[0].get("value"))
+            or "value" in entry or "total_value" in entry):
+        return False
+    paging = data.get("paging")
+    if not isinstance(paging, dict) or paging.get("cursors") or not isinstance(paging.get("next"), str):
+        return False
+    try:
+        u = urlsplit(paging["next"])
+        params = parse_qs(u.query)
+        return (u.scheme == "https" and u.hostname == "graph.facebook.com" and not u.username
+                and not u.password and u.path.endswith("/insights")
+                and len(params.get("since", [])) == 1 and len(params.get("until", [])) == 1
+                and not any(k in params for k in ("after", "before", "__paging_token", "cursor", "offset", "page")))
+    except ValueError:
+        return False
+
+
 def validate_insights_response(data):
     """Insights are optional; their pagination never certifies the inventory."""
     if not isinstance(data, dict) or not isinstance(data.get("data"), list):
@@ -320,7 +354,8 @@ def _fetch_insights(object_id, names, reactions, network, context):
             if error.category == "invalid_response":
                 raise CollectionError("insights_invalid_structure", **error_details(error)) from None
             raise
-        validate_insights_response(data)
+        if not confirmed_lifetime_with_time_paging(data, requested, network):
+            validate_insights_response(data)
         return parse_insights(data, requested, network, reactions)
 
     general = {"authentication", "permission", "service", "rate_limit", "connection", "request"}
