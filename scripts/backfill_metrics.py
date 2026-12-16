@@ -25,8 +25,7 @@ Notas importantes:
     trimestral ainda pode contar a mesma pessoa em dias diferentes.
     O Meta Business Suite mostra alcance único trimestral deduplificado, que
     não está disponível diretamente via API — a divergência é esperada.
-  - Stories de mais de 24 horas já expiraram na API; o backfill retornará
-    0 para visualizações de stories antigos (normal).
+  - Stories históricos não são recuperados neste coletor; ausência é indisponibilidade.
   - Posts colaborativos onde a Unifesspa é colaboradora NÃO aparecem no
     endpoint /media — limitação da API, reflete na contagem de publicações.
 """
@@ -44,6 +43,7 @@ from pathlib import Path as _ConfigPath
 # Also support importlib loads by workflow guards and offline tests.
 sys.path.insert(0, str(_ConfigPath(__file__).resolve().parent))
 from meta_graph_config import graph_config, valid_version
+from account_metric_quality import counter, merge_series, recalculate_content, series_observations, timestamp_day
 
 API_VERSION, BASE_URL = graph_config()
 
@@ -213,10 +213,9 @@ def fetch_fb_insights_month(since: str, until_: str) -> dict:
                 # A resposta pode ter paginação; precisamos de todos os dias do mês
                 while data:
                     for entry in data.get("data", []):
-                        for val in entry.get("values", []):
-                            day = utc_to_brt_date(val.get("end_time", ""))
-                            if day and day >= since and day < until_:
-                                result[json_key][day] = val.get("value", 0)
+                        for day,value in series_observations(entry.get("values")).items():
+                            if since <= day < until_:
+                                result[json_key][day] = value
                     next_url = data.get("paging", {}).get("next")
                     if not next_url:
                         break
@@ -257,36 +256,14 @@ def count_fb_publications_month(since: str, until_: str) -> tuple[dict, dict]:
     while url:
         data = api_get(url, params)
         for item in data.get("data", []):
-            day = utc_to_brt_date(item.get("created_time", ""))
-            if day:
+            day = timestamp_day(item.get("created_time"))
+            if day and since <= day < until_:
                 pub_by_day[day] = pub_by_day.get(day, 0) + 1
         url    = data.get("paging", {}).get("next")
         params = {}
         time.sleep(0.2)
 
-    # Stories
-    url = f"{BASE_URL}/{PAGE_ID}/stories"
-    params = {
-        "fields": "id,created_time",
-        "since": since,
-        "until": until_,
-        "access_token": TOKEN,
-        "limit": 100,
-    }
-    while url:
-        try:
-            data = api_get(url, params)
-            for item in data.get("data", []):
-                day = utc_to_brt_date(item.get("created_time", ""))
-                if day:
-                    sto_by_day[day] = sto_by_day.get(day, 0) + 1
-            url    = data.get("paging", {}).get("next")
-            params = {}
-            time.sleep(0.2)
-        except Exception as e:
-            print(f"    AVISO FB stories: {e}", file=sys.stderr)
-            break
-
+    # No historical story backfill: use dedicated observations.
     return pub_by_day, sto_by_day
 
 
@@ -325,10 +302,9 @@ def fetch_ig_insights_month(ig_user_id: str, since: str, until_: str) -> dict:
         while data:
             for entry in data.get("data", []):
                 if entry.get("name") == "reach":
-                    for val in entry.get("values", []):
-                        day = utc_to_brt_date(val.get("end_time", ""))
-                        if day and day >= since and day < until_:
-                            result["alcance"][day] = val.get("value", 0)
+                    for day,value in series_observations(entry.get("values")).items():
+                        if since <= day < until_:
+                            result["alcance"][day] = value
             next_url = data.get("paging", {}).get("next")
             if not next_url:
                 break
@@ -360,7 +336,7 @@ def fetch_ig_insights_month(ig_user_id: str, since: str, until_: str) -> dict:
                 entries = data.get("data", [])
                 if entries:
                     tv = entries[0].get("total_value", {})
-                    if "value" in tv:
+                    if isinstance(tv,dict) and counter(tv.get("value")) is not None:
                         result[json_key][day_since] = tv["value"]
                     # Se "value" ausente: não grava — dado indisponível, não zero
             except Exception as e:
@@ -392,12 +368,10 @@ def count_ig_publications_month(ig_user_id: str, since: str, until_: str) -> tup
     while url:
         data = api_get(url, params)
         for item in data.get("data", []):
-            day = utc_to_brt_date(item.get("timestamp", ""))
-            if not day:
+            day = timestamp_day(item.get("timestamp"))
+            if not day or not since <= day < until_:
                 continue
-            if item.get("media_type") == "STORY":
-                sto_by_day[day] = sto_by_day.get(day, 0) + 1
-            else:
+            if item.get("media_type") != "STORY":
                 # IMAGE, VIDEO, REEL, CAROUSEL_ALBUM — todos contam como feed
                 pub_by_day[day] = pub_by_day.get(day, 0) + 1
         url    = data.get("paging", {}).get("next")
@@ -411,59 +385,9 @@ def count_ig_publications_month(ig_user_id: str, since: str, until_: str) -> tup
 # JSON — atualização e recálculo trimestral
 # =============================================================================
 
-def merge_series(existing: dict, new_data: dict) -> int:
-    """
-    Mescla new_data (dict de {data: valor}) em existing.
-    Retorna a quantidade de datas gravadas.
-    """
-    count = 0
-    for day, value in new_data.items():
-        existing[day] = value
-        count += 1
-    return count
-
-
 def recalcular_conteudo(data: dict, year_str: str):
-    """
-    Recalcula os resumos trimestrais de feed/stories para o ano.
-    Preserva campos manuais (alcance, reações etc.) já preenchidos.
-    """
-    conteudo = data.setdefault("conteudo", {})
-    conteudo.setdefault(year_str, {})
-
-    for plat in ("facebook", "instagram"):
-        series_plat = data["series"].get(plat, {})
-        pub_series  = series_plat.get("publicacoes") or {}
-        str_series  = series_plat.get("stories")     or {}
-
-        for q in range(1, 5):
-            feed_total    = sum(v for d, v in pub_series.items()
-                                if d[:4] == year_str and quarter_of(d) == q)
-            stories_total = sum(v for d, v in str_series.items()
-                                if d[:4] == year_str and quarter_of(d) == q)
-
-            if feed_total == 0 and stories_total == 0:
-                continue
-
-            plat_list = conteudo[year_str].setdefault(plat, [None, None, None, None])
-            while len(plat_list) < 4:
-                plat_list.append(None)
-
-            existing = plat_list[q - 1]
-            if existing is None:
-                plat_list[q - 1] = {
-                    "t":                 TRI_LABELS[q],
-                    "feed":              feed_total,
-                    "stories":           stories_total,
-                    "alcance":           0,
-                    "alcanceStories":    0,
-                    "reacoes":           0,
-                    "comentarios":       0,
-                    "compartilhamentos": 0,
-                }
-            else:
-                existing["feed"]    = feed_total
-                existing["stories"] = stories_total
+    for q in range(1,5):
+        recalculate_content(data,year_str,q)
 
 
 # =============================================================================

@@ -14,7 +14,7 @@ function aggregate(rows){
  return [...grouped.values()].sort((a,b)=>a.rede.localeCompare(b.rede)||a.formato.localeCompare(b.formato));
 }
 function fields(s){
- const byNetwork=Object.keys(names).map(n=>names[n]+': '+fmt(s.registros.filter(r=>r.rede===n).reduce((a,r)=>a+r.quantidade,0))+' registros observados').join('; ');
+ const byNetwork=Object.keys(names).map(n=>{const rows=s.registros.filter(r=>r.rede===n);return names[n]+': '+(rows.length?fmt(rows.reduce((a,r)=>a+r.quantidade,0))+' registros observados':'n/d (sem registros disponíveis)');}).join('; ');
  return [
  ['G7','Resultado anual','', 'Aguardando validação da ficha do IN.PDI.82 e dos demais canais.'],
  ['H7','Meta 2026','','Preencher somente se houver meta formal validada.'],

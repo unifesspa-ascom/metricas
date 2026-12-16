@@ -53,7 +53,7 @@ interface principal está em `index.html` e `historico/interface/`; a rota
 
 | Rotina | Agendamento (Brasília) |
 |---|---|
-| `update-metrics.yml` | Diariamente às 09h17; conta e publicações Meta. |
+| `update-metrics.yml` | Diariamente às 09h17; publica inventário Meta, observa métricas de conta sem publicar e audita as lacunas. |
 | `update-stories.yml` | 03h17, 09h17, 15h17 e 21h17. |
 | Automação externa "Atualize o painel Metricool" | Diariamente, 08h; arquivos Metricool e etapa independente de sincronização RGI. |
 | `meta-graph-compatibility.yml` | Manual; diagnóstico somente leitura. |
@@ -85,6 +85,35 @@ Os testes automatizados verificam a integridade e recompõem os arquivos
 públicos em área isolada. A recuperação do banco criptografado exige a chave
 privada age mantida fora do GitHub; teste de decriptação e restauração integral
 do banco ainda precisam de validação independente.
+
+## Qualidade dos dados e lacunas
+
+Zero é um contador explicitamente informado; ausência, resposta vazia,
+contador inválido ou falta de data correspondente são indisponibilidade.
+Somente registros válidos entram nas somas. Somas parciais informam a
+cobertura; inventário parcial não se torna completo porque todos os seus
+registros têm dado. CSV/XLSX preservam campos em branco quando indisponíveis;
+o CSV de resumo inclui contagem com valor, total de registros e situação.
+
+Os coletores de conta não devem repetir o último valor para preencher
+outro dia, interpretar resposta vazia como zero ou usar o endpoint de feed
+como inventário de stories. Novos resumos de conta não preenchem métricas
+desconhecidas com zero; o histórico consolidado não é reescrito. A atribuição
+da série diária usa a data civil do timestamp em Brasília, sem buscar valor
+de outro dia; a semântica específica dos timestamps da Meta ainda precisa
+ser confirmada antes de ativar a publicação de métricas de conta.
+
+`python3 scripts/audit_missing_metrics.py --year 2026 --quarter 4` gera diagnóstico
+somente leitura dos arquivos publicados: quantidades válidas, zeros explícitos,
+ausências, inválidos e correspondências exatas do Facebook. O workflow diário
+publica esse diagnóstico no resumo do job, sem alterar os JSON. O diagnóstico
+de Metricool examina o arquivo bruto, anterior à complementação Meta.
+
+O arquivo legado `dados/metricas.json` estava datado de 11/11/2026 na auditoria
+de 16/12/2026. A rotina de conta continua em observação isolada, sem publicar
+o arquivo, até validação de contrato, completude e preservação das séries.
+O painel principal utiliza os inventários de publicações/stories e snapshots
+Metricool, não este arquivo legado como total atualizado de conta.
 
 ## Desenvolvimento e testes
 

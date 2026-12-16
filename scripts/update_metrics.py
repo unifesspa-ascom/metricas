@@ -19,6 +19,7 @@ from pathlib import Path as _ConfigPath
 # Also support importlib loads by workflow guards and offline tests.
 sys.path.insert(0, str(_ConfigPath(__file__).resolve().parent))
 from meta_graph_config import graph_config, valid_version
+from account_metric_quality import counter, extract_day_value, merge_series, recalculate_content, timestamp_day
 
 API_VERSION, BASE_URL = graph_config()
 
@@ -92,23 +93,26 @@ def api_get(url, params):
     return data
 
 
-def extract_day_value(metric_data, target_day):
-    for entry in metric_data.get("values", []):
-        if entry["end_time"][:10] == target_day:
-            return entry["value"]
-    values = metric_data.get("values", [])
-    return values[-1]["value"] if values else 0
-
-
-def count_paged_results(url, params):
-    """Conta todos os itens retornados (seguindo paginacao)."""
-    total = 0
+def observed_feed_count(url, params, timestamp_key, target_day):
+    """Positive observations only; empty/partial inventory cannot prove zero."""
+    ids = set()
+    seen_pages = set()
     while url:
+        if url in seen_pages or len(seen_pages) >= 50:
+            return None
+        seen_pages.add(url)
         data = api_get(url, params)
-        total += len(data.get("data", []))
-        url = data.get("paging", {}).get("next")
-        params = {}  # proximas paginas ja tem os params na URL
-    return total
+        items = data.get("data")
+        if not isinstance(items, list):
+            return None
+        for item in items:
+            if not isinstance(item,dict) or not isinstance(item.get("id"),str) or timestamp_day(item.get(timestamp_key)) is None:
+                return None
+            if timestamp_day(item[timestamp_key]) == target_day and item.get("media_type") != "STORY":
+                ids.add(item["id"])
+        url = data.get("paging",{}).get("next")
+        params = {}
+    return len(ids) if ids else None
 
 
 # ===== FACEBOOK =====
@@ -126,7 +130,9 @@ def fetch_facebook_metrics():
                     f"{BASE_URL}/{PAGE_ID}/insights/{name}/day",
                     params={"since": since, "until": until_, "access_token": TOKEN},
                 )
-                value = extract_day_value(data["data"][0], yesterday) if data.get("data") else 0
+                value = extract_day_value(data["data"][0], yesterday) if data.get("data") else None
+                if value is None:
+                    continue
                 if name != metric_name:
                     print(f"  AVISO FB {json_key}: '{metric_name}' falhou, usando '{name}'",
                           file=sys.stderr)
@@ -141,21 +147,15 @@ def fetch_facebook_metrics():
         result[json_key] = value
         print(f"  FB {json_key}: {value}")
 
-    # Publicacoes no feed (posts publicados ontem)
-    feed_count = count_paged_results(
-        f"{BASE_URL}/{PAGE_ID}/published_posts",
-        {"since": since, "until": until_, "access_token": TOKEN, "fields": "id"},
-    )
-    result["publicacoes"] = feed_count
-    print(f"  FB publicacoes (feed): {feed_count}")
-
-    # Stories publicados ontem
-    stories_count = count_paged_results(
-        f"{BASE_URL}/{PAGE_ID}/stories",
-        {"since": since, "until": until_, "access_token": TOKEN, "fields": "id"},
-    )
-    result["stories"] = stories_count
-    print(f"  FB stories: {stories_count}")
+    # Feed inventory is observational; stories use the dedicated collector.
+    try:
+        count = observed_feed_count(f"{BASE_URL}/{PAGE_ID}/published_posts",
+            {"since":since,"until":until_,"access_token":TOKEN,"fields":"id,created_time","limit":100},
+            "created_time",yesterday)
+        if count is not None:
+            result["publicacoes"] = count
+    except Exception:
+        print("  AVISO FB feed: inventário indisponível",file=sys.stderr)
 
     return result
 
@@ -208,7 +208,7 @@ def fetch_ig_total_value(ig_user_id, metric_name, day_since, day_until):
     if not entries:
         return None
     tv = entries[0].get("total_value", {})
-    return tv.get("value")  # None se "value" ausente
+    return counter(tv.get("value")) if isinstance(tv,dict) else None
 
 
 def fetch_instagram_metrics():
@@ -221,8 +221,9 @@ def fetch_instagram_metrics():
         for entry in data.get("data", []):
             if entry.get("name") == "reach":
                 value = extract_day_value(entry, yesterday)
-                result["alcance"] = value
-                print(f"  IG alcance (reach): {value}")
+                if value is not None:
+                    result["alcance"] = value
+                    print(f"  IG alcance (reach): {value}")
     except Exception as e:
         print(f"  AVISO IG alcance (reach): {e}", file=sys.stderr)
 
@@ -240,52 +241,15 @@ def fetch_instagram_metrics():
             print(f"  AVISO IG {json_key} ({metric_name}): {e}", file=sys.stderr)
             # Não grava — falha não vira zero
 
-    # Contagem de publicacoes e stories via /media
+    # /media is not a historical stories inventory; never infer story zeros.
     try:
-        media = api_get(
-            f"{BASE_URL}/{ig_user_id}/media",
-            params={
-                "fields":       "media_type,timestamp",
-                "since":        since,
-                "until":        until_,
-                "access_token": TOKEN,
-            },
-        )
-        feed_count    = 0
-        stories_count = 0
-        story_ids     = []
-        for item in media.get("data", []):
-            if item.get("media_type") == "STORY":
-                stories_count += 1
-                story_ids.append(item["id"])
-            else:
-                feed_count += 1
-
-        result["publicacoes"] = feed_count
-        result["stories"]     = stories_count
-        print(f"  IG publicacoes (feed): {feed_count}")
-        print(f"  IG stories: {stories_count}")
-
-        # Visualizacoes de stories (soma das impressoes individuais)
-        story_views = 0
-        for story_id in story_ids:
-            try:
-                ins = api_get(
-                    f"{BASE_URL}/{story_id}/insights",
-                    params={"metric": "impressions", "access_token": TOKEN},
-                )
-                for entry in ins.get("data", []):
-                    if entry["name"] == "impressions":
-                        story_views += entry.get("values", [{}])[0].get("value", 0)
-            except Exception:
-                pass
-        result["visualizacoes_stories"] = story_views
-        print(f"  IG visualizacoes_stories: {story_views}")
-
-    except Exception as e:
-        print(f"  Aviso IG publicacoes/stories: {e}", file=sys.stderr)
-        result.setdefault("publicacoes", 0)
-        # stories e visualizacoes_stories omitidos em falha — nao gravam zero
+        count = observed_feed_count(f"{BASE_URL}/{ig_user_id}/media",
+            {"fields":"id,media_type,timestamp","since":since,"until":until_,"access_token":TOKEN,"limit":100},
+            "timestamp",yesterday)
+        if count is not None:
+            result["publicacoes"] = count
+    except Exception:
+        print("  AVISO IG feed: inventário indisponível",file=sys.stderr)
 
     return result
 
@@ -300,46 +264,7 @@ def quarter_of(day_str):
 
 
 def recalcular_conteudo(data, year_str, q):
-    """
-    Recalcula feed/stories do trimestre a partir das séries diárias e
-    atualiza data['conteudo'][year][plat][q-1]. Preserva os demais campos
-    (alcance, reações etc.) que podem ter sido preenchidos manualmente.
-    """
-    conteudo = data.setdefault("conteudo", {})
-    conteudo.setdefault(year_str, {})
-
-    for plat in ("facebook", "instagram"):
-        series_plat = data["series"].get(plat, {})
-        pub_series  = series_plat.get("publicacoes") or {}
-        str_series  = series_plat.get("stories") or {}
-
-        feed_total    = sum(v for d, v in pub_series.items()
-                            if d[:4] == year_str and quarter_of(d) == q)
-        stories_total = sum(v for d, v in str_series.items()
-                            if d[:4] == year_str and quarter_of(d) == q)
-
-        if feed_total == 0 and stories_total == 0:
-            continue
-
-        plat_list = conteudo[year_str].setdefault(plat, [None, None, None, None])
-        while len(plat_list) < 4:
-            plat_list.append(None)
-
-        existing = plat_list[q - 1]
-        if existing is None:
-            plat_list[q - 1] = {
-                "t":                 TRI_LABELS[q],
-                "feed":              feed_total,
-                "stories":           stories_total,
-                "alcance":           0,
-                "alcanceStories":    0,
-                "reacoes":           0,
-                "comentarios":       0,
-                "compartilhamentos": 0,
-            }
-        else:
-            existing["feed"]    = feed_total
-            existing["stories"] = stories_total
+    recalculate_content(data, year_str, q)
 
 
 def update_json(fb_metrics, ig_metrics, dry_run=False):
@@ -348,12 +273,15 @@ def update_json(fb_metrics, ig_metrics, dry_run=False):
         data = json.load(f)
 
     for key, value in fb_metrics.items():
-        data["series"]["facebook"].setdefault(key, {})[yesterday] = value
+        if counter(value) is not None:
+            merge_series(data["series"]["facebook"].setdefault(key, {}), {yesterday:value})
 
     for key, value in ig_metrics.items():
-        data["series"]["instagram"].setdefault(key, {})[yesterday] = value
+        if counter(value) is not None:
+            merge_series(data["series"]["instagram"].setdefault(key, {}), {yesterday:value})
 
-    data["atualizado"] = yesterday
+    if any(counter(v) is not None for v in (*fb_metrics.values(), *ig_metrics.values())):
+        data["atualizado"] = max(data.get("atualizado",""), yesterday)
 
     # Recalcula o resumo trimestral (conteudo) a partir das séries acumuladas
     year_str = yesterday[:4]
