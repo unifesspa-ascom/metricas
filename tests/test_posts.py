@@ -105,6 +105,33 @@ class PostsTests(PostsTestSetup):
                 with patch.object(m, "API_VERSION", "v21.0"), patch.object(m, "api_get", return_value=base):
                     self.assertEqual(m.fetch_insights("id", (name,), reactions=True), {})
 
+    def test_current_retained_facebook_only_missing_counters_not_relisted(self):
+        m = next(m for m in self.modules if m.__name__ == "update_posts")
+        page = m.PAGE_ID
+        def known(n, day, **fields):
+            return {"id": f"{page}_{n}", "data": day, **fields}
+        retained = [known(1, "2026-10-01"), known(2, "2026-12-02", views=0),
+                    known(3, "2026-12-03", views=9, viewers=4),
+                    known(4, "2026-09-30"), known(5, "2026-12-04"),
+                    {"id": "999_2", "data": "2026-12-04"}]
+        listed = [known(5, "2026-12-04")]
+        with patch.object(m, "API_VERSION", "v26.0"):
+            def insight(pid, names, **kwargs):
+                return {names[0]: 0 if pid.endswith("_2") else (3 if names[0] == "post_media_view" else 2)}
+            with patch.object(m, "fetch_insights", side_effect=insight) as api:
+                result = m.refresh_retained_fb_views(listed, retained, "2026-10-17", "2026-12-16")
+            self.assertEqual(result, [known(2, "2026-12-02", viewers=0),
+                                      known(1, "2026-10-01", views=3, viewers=2)])
+            self.assertEqual(api.call_count, 3)
+            with patch.object(m, "MAX_REQUESTS", 100), patch.object(m, "fetch_insights") as api:
+                self.assertEqual(m.refresh_retained_fb_views(listed, retained, "2026-10-17", "2026-12-16"), [])
+                api.assert_not_called()
+            # Recovery is returned by the guarded listing function, not a hidden mutation.
+            with patch.object(m, "api_get", return_value={"data": []}), patch.object(m, "fetch_insights", side_effect=insight):
+                self.assertTrue(m.fetch_fb_posts("2026-10-17", "2026-12-16", retained=retained))
+        self.assertNotIn("views", retained[0])
+        self.assertEqual(m.refresh_retained_fb_views(listed, retained, "2026-10-17", "2026-12-16"), [])
+
     def test_confirmed_zero_and_invalid_values(self):
         for m in self.modules:
             self.assertTrue(m.confirmed_count(0))
