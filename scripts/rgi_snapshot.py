@@ -10,6 +10,7 @@ import json
 import pathlib
 import re
 from stories_snapshot import compile_stories
+from facebook_stories_snapshot import compile_facebook_stories
 
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 GROUPS={'facebook':'facebook','instagram-posts':'instagram','instagram-stories':'instagram'}
@@ -64,10 +65,17 @@ def compile_all(root=ROOT):
             dates[source].append(row['date'])
         for source,days in dates.items():
             coverage[y].append({'trimestre':q,'fonte':source,'situacao':'observado','primeiro_registro':min(days),'ultimo_registro':max(days),'coleta':snapshot['meta_coleta'] if source=='meta_stories' else snapshot['metricool_coleta'],'estado_coleta':snapshot['meta_estado'] if source=='meta_stories' else 'parcial','grupos':['instagram-stories']})
+    for snapshot in compile_facebook_stories(root):
+        y,q=snapshot['ano'],snapshot['trimestre']
+        days=[]
+        for row in snapshot['records']:
+            record(row,'facebook','metricool_facebook_stories')
+            days.append(row['date'])
+        coverage[y].append({'trimestre':q,'fonte':'metricool_facebook_stories','situacao':'observado','primeiro_registro':min(days),'ultimo_registro':max(days),'coleta':snapshot['metricool_coleta'],'estado_coleta':'parcial','grupos':['facebook']})
     summaries=[]
     for y in sorted(coverage):
         rows=[dict(trimestre=q,rede=net,formato=fmt,fonte=source,quantidade=n) for (year,q,net,fmt,source),n in sorted(counts.items()) if year==y]
-        summaries.append({'schema_version':1,'ano':y,'registros':rows,'cobertura':sorted(coverage[y],key=lambda x:(x['trimestre'],x['fonte'])),'metodologia':'Contagem de IDs distintos por rede e data de publicação. Histórico consolidado tem precedência. Metricool: feed e reels; stories complementares conciliados pelo Business ID da Meta. Stories observados, sem garantia de cobertura integral. Não equivale automaticamente ao indicador IN.PDI.82.'})
+        summaries.append({'schema_version':1,'ano':y,'registros':rows,'cobertura':sorted(coverage[y],key=lambda x:(x['trimestre'],x['fonte'])),'metodologia':'Contagem de registros por rede e data de publicação. Histórico consolidado tem precedência. Stories do Instagram conciliados pelo Business ID da Meta; stories do Facebook identificados por data/hora, tipo e ocorrência (sem ID original). A fonte do Facebook não inclui republicações nem garante cobertura integral. Stories observados, sem garantia de cobertura integral. Não equivale automaticamente ao indicador IN.PDI.82.'})
     return summaries
 def sql(summaries):
     rows=[]

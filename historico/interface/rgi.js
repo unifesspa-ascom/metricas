@@ -1,7 +1,7 @@
 (function(root){
 'use strict';
 const names={facebook:'Facebook',instagram:'Instagram'},formats={image:'Imagem',carousel:'Carrossel',reel:'Reel',video:'Vídeo',album:'Álbum',link:'Link',text:'Texto',story:'Story',unknown:'Não informado'};
-const sources={historico:'Planilha consolidada',metricool:'Metricool · feed e reels',meta_stories:'Meta · stories observados',metricool_stories:'Metricool · stories complementares'};
+const sources={historico:'Planilha consolidada',metricool:'Metricool · feed e reels',meta_stories:'Meta · stories observados',metricool_stories:'Metricool · stories complementares',metricool_facebook_stories:'Metricool · stories do Facebook'};
 const fmt=n=>n.toLocaleString('pt-BR'),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const date=v=>v?new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short'}).format(new Date(v.length===10?v+'T12:00:00-03:00':v)):'n/d';
 function validate(item){
@@ -46,7 +46,7 @@ function render(){
  const total=s.registros.filter(r=>r.trimestre===c.trimestre&&r.fonte===c.fonte).reduce((a,r)=>a+r.quantidade,0);
  const desc=c.fonte==='historico'?'Trimestre consolidado (formatos informados)':c.fonte==='metricool'?'Consulta '+date(c.coleta)+' · até '+date(c.fim):'Registros de '+date(c.primeiro_registro)+' a '+date(c.ultimo_registro)+' · coleta '+date(c.coleta);
  return '<tr><th scope="row">'+esc(c.trimestre)+'º</th><td>'+esc(sources[c.fonte]||c.fonte)+'</td><td><span class="rgi-badge '+(c.situacao==='consolidado'?'good':'')+'">'+esc(c.situacao==='consolidado'?'Consolidado':c.situacao==='observado'?'Observado':'Parcial')+'</span></td><td>'+esc(desc)+'</td><td class="number">'+(total?fmt(total):'—')+'</td></tr>';
- }).join('')+'</tbody></table></div><p class="rgi-footnote">Stories do Facebook não são apurados nesta base. Não preencher lacunas com zero. Outros canais (site institucional, imprensa, materiais e demais ações) devem ser avaliados conforme a ficha oficial.</p>')+
+ }).join('')+'</tbody></table></div><p class="rgi-footnote">Stories do Facebook são registros observados, sem ID original nem garantia de cobertura de republicações. Não preencher lacunas com zero. Outros canais (site institucional, imprensa, materiais e demais ações) devem ser avaliados conforme a ficha oficial.</p>')+
  section('Campos para a planilha RGI','<p>ASCOM-I02 · Aba Indicadores, linha 7 do modelo 2026. Para outros anos, conferir o modelo vigente. Copie os campos disponíveis; a ASCOM deve validar o resultado e a meta.</p><div class="rgi-table-wrap"><table class="rgi-table"><thead><tr><th>Campo</th><th>Valor / texto sugerido</th></tr></thead><tbody>'+fields(s).map(([id,label,value,note],i)=>'<tr><th scope="row">'+esc(id+' · '+label)+'</th><td><div class="rgi-copy-cell"><span>'+esc(value||note)+'</span>'+(value?'<button data-copy="'+i+'" class="button rgi-copy">Copiar</button>':'')+'</div></td></tr>').join('')+'</tbody></table></div><p id="rgi-copy-status" role="status"></p>')+
  section('Metodologia e limites','<p>'+esc(s.metodologia)+'</p><p>Publicações distintas em duas redes são inserções por canal, não duas ações necessariamente independentes. O indicador institucional não é certificado pela soma desses registros. A aba não apura alcance de campanhas nem o índice de publicação positiva na mídia.</p>');
 }
