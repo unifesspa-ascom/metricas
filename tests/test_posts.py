@@ -20,7 +20,7 @@ class PostsTestSetup(unittest.TestCase):
     def setUpClass(cls):
         cls.modules = []
         root = Path(__file__).resolve().parents[1]
-        with patch.dict(os.environ, {"FB_PAGE_ACCESS_TOKEN": "FAKE_OFFLINE_TOKEN"}):
+        with patch.dict(os.environ, {"FB_PAGE_ACCESS_TOKEN": "FAKE_OFFLINE_TOKEN", "META_GRAPH_API_VERSION": "v21.0"}):
             for name in ("update_posts", "backfill_posts"):
                 spec = importlib.util.spec_from_file_location(name, root / "scripts" / (name + ".py"))
                 module = importlib.util.module_from_spec(spec)
@@ -41,6 +41,27 @@ class PostsTestSetup(unittest.TestCase):
             module.reset_execution_state()
 
 class PostsTests(PostsTestSetup):
+    def test_current_version_uses_new_metrics_without_replacing_legacy_fields(self):
+        for m in self.modules:
+            with patch.object(m, "API_VERSION", "v26.0"):
+                new_metrics = {"post_media_view": 0, "post_total_media_view_unique": 23,
+                               "post_reactions_by_type_total": 4}
+                with patch.object(m, "fetch_insights", return_value=new_metrics) as probe:
+                    self.assertEqual(m.fetch_fb_post_insights("id"), new_metrics)
+                    self.assertEqual(probe.call_args.args[1], tuple(new_metrics))
+                with patch.object(m, "api_get", return_value={"data": [{"id": "id", "created_time": "2026-12-15T09:00:00+0000"}]}), patch.object(m, "fetch_fb_post_insights", return_value=new_metrics):
+                    current = m.fetch_fb_posts("2026-12-15", "2026-12-16")[0]
+                self.assertEqual(current["views"], 0)
+                self.assertEqual(current["viewers"], 23)
+                self.assertNotIn("vis", current)
+                self.assertNotIn("alc", current)
+                old = [{"id": "id", "data": "2026-12-15", "vis": 12, "alc": 10}]
+                merged = m.merge_posts(old, [current], "facebook")[0]
+                self.assertEqual((merged["vis"], merged["alc"], merged["views"], merged["viewers"]), (12, 10, 0, 23))
+                with patch.object(m, "fetch_insights", side_effect=[{"reach": 2, "saved": 0}, {"views": 7}]) as probe:
+                    self.assertEqual(m.fetch_ig_media_insights("id"), {"reach": 2, "saved": 0, "views": 7})
+                    self.assertEqual(probe.call_args_list[0].args[1], ("reach", "saved"))
+
     def test_confirmed_zero_and_invalid_values(self):
         for m in self.modules:
             self.assertTrue(m.confirmed_count(0))
@@ -1331,3 +1352,4 @@ except m.CollectionError as error:
 
 if __name__ == "__main__":
     unittest.main()
+

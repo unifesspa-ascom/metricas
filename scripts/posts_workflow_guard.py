@@ -23,7 +23,7 @@ from urllib.parse import parse_qs, urlsplit
 from zoneinfo import ZoneInfo
 
 TARGET = "dados/posts.json"
-NUMERIC = {"vis", "views", "alc", "eng", "reac", "curt", "com", "comp", "salv"}
+NUMERIC = {"vis", "views", "viewers", "alc", "eng", "reac", "curt", "com", "comp", "salv"}
 TEXT = {"tipo", "txt", "url"}
 PROTECTED = (TARGET, "scripts/update_posts.py", "scripts/backfill_posts.py",
              "scripts/posts_workflow_guard.py", "scripts/meta_graph_config.py", ".github/workflows/update-metrics.yml",

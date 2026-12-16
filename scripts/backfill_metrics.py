@@ -68,10 +68,7 @@ FB_METRICS = {
     "visitas":        "page_views_total",
 }
 
-FB_METRICS_FALLBACK = {
-    "page_total_media_view_unique": "page_impressions_unique",
-    "page_media_view":              "page_impressions",
-}
+FB_METRICS_FALLBACK = {}  # No substitution of retired impressions for media views.
 
 # Métricas IG com suporte a period=day em v21 — série diária via "values"
 # impressions, profile_views, website_clicks e follower_count foram removidas:
