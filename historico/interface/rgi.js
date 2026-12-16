@@ -1,7 +1,7 @@
 (function(root){
 'use strict';
 const names={facebook:'Facebook',instagram:'Instagram'},formats={image:'Imagem',carousel:'Carrossel',reel:'Reel',video:'Vídeo',album:'Álbum',link:'Link',text:'Texto',story:'Story',unknown:'Não informado'};
-const sources={historico:'Planilha consolidada',metricool:'Metricool · feed e reels',meta_stories:'Meta · stories observados'};
+const sources={historico:'Planilha consolidada',metricool:'Metricool · feed e reels',meta_stories:'Meta · stories observados',metricool_stories:'Metricool · stories complementares'};
 const fmt=n=>n.toLocaleString('pt-BR'),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const date=v=>v?new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short'}).format(new Date(v.length===10?v+'T12:00:00-03:00':v)):'n/d';
 function validate(item){

@@ -9,6 +9,7 @@ import datetime as dt
 import json
 import pathlib
 import re
+from stories_snapshot import compile_stories
 
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 GROUPS={'facebook':'facebook','instagram-posts':'instagram','instagram-stories':'instagram'}
@@ -54,22 +55,19 @@ def compile_all(root=ROOT):
                 if not start.isoformat()<=row['date']<=end.isoformat(): raise ValueError('Data fora do snapshot')
                 record(row,group,'metricool')
         coverage[y].append({'trimestre':q,'fonte':'metricool','situacao':'parcial','inicio':str(start),'fim':str(end),'coleta':str(collection),'grupos':['facebook','instagram-posts']})
-    inventory=read(root/'dados/stories.json')
-    if inventory['schema_version']!=1 or inventory['source']['provider']!='meta_graph_api': raise ValueError('Inventário Meta incompatível')
-    dates=collections.defaultdict(list)
-    for id,story in inventory['stories'].items():
-        date=dt.date.fromisoformat(story['publication_date_brt'])
-        q=quarter(date)
-        if f'{date.year} Q{q}' in consolidated: continue
-        record({'date':str(date),'year':date.year,'quarter':q,'network':'instagram','group':'instagram-stories','format':'story','id':str(story['id'])},'instagram-stories','meta_stories')
-        dates[date.year,q].append(str(date))
-    last=inventory['runs'][-1] if inventory['runs'] else {}
-    for (y,q),days in dates.items():
-        coverage[y].append({'trimestre':q,'fonte':'meta_stories','situacao':'observado','primeiro_registro':min(days),'ultimo_registro':max(days),'coleta':last.get('finished_at'),'estado_coleta':last.get('status'),'grupos':['instagram-stories']})
+    for snapshot in compile_stories(root):
+        y,q=snapshot['ano'],snapshot['trimestre']
+        dates=collections.defaultdict(list)
+        for row in snapshot['records']:
+            source=row['provenance']['source']
+            record(row,'instagram-stories',source)
+            dates[source].append(row['date'])
+        for source,days in dates.items():
+            coverage[y].append({'trimestre':q,'fonte':source,'situacao':'observado','primeiro_registro':min(days),'ultimo_registro':max(days),'coleta':snapshot['meta_coleta'] if source=='meta_stories' else snapshot['metricool_coleta'],'estado_coleta':snapshot['meta_estado'] if source=='meta_stories' else 'parcial','grupos':['instagram-stories']})
     summaries=[]
     for y in sorted(coverage):
         rows=[dict(trimestre=q,rede=net,formato=fmt,fonte=source,quantidade=n) for (year,q,net,fmt,source),n in sorted(counts.items()) if year==y]
-        summaries.append({'schema_version':1,'ano':y,'registros':rows,'cobertura':sorted(coverage[y],key=lambda x:(x['trimestre'],x['fonte'])),'metodologia':'Contagem de IDs distintos por rede e data de publicação. Histórico consolidado tem precedência. Metricool: feed e reels, sem stories. Meta: stories observados, sem garantia de cobertura integral. Não equivale automaticamente ao indicador IN.PDI.82.'})
+        summaries.append({'schema_version':1,'ano':y,'registros':rows,'cobertura':sorted(coverage[y],key=lambda x:(x['trimestre'],x['fonte'])),'metodologia':'Contagem de IDs distintos por rede e data de publicação. Histórico consolidado tem precedência. Metricool: feed e reels; stories complementares conciliados pelo Business ID da Meta. Stories observados, sem garantia de cobertura integral. Não equivale automaticamente ao indicador IN.PDI.82.'})
     return summaries
 def sql(summaries):
     rows=[]
