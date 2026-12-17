@@ -1,0 +1,12 @@
+#account-metrics[hidden]{display:none!important}
+#account-metrics{margin:26px 0;font-family:Montserrat,sans-serif}
+#account-metrics .account-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:12px}
+#account-metrics .stat-card{min-width:0}
+#account-metrics .stat-value{margin:8px 0}
+#account-metrics .stat-caption{overflow-wrap:anywhere}
+#account-metrics .account-reels{margin-top:20px;padding:16px;background:#fff;border:1px solid #dce1e5;border-radius:10px}
+#account-metrics summary{cursor:pointer;font-weight:600}
+#account-metrics .account-scroll{overflow:auto}
+#account-metrics .account-table{width:100%;border-collapse:collapse;text-align:left;font-size:.85rem}
+#account-metrics .account-table th,#account-metrics .account-table td{padding:10px;border-bottom:1px solid #dce1e5;white-space:nowrap}
+@media print{#account-metrics{display:none!important}}

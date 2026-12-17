@@ -146,3 +146,22 @@ A opção `--sql` gera SQL de atualização, não executa o banco.
   das métricas de conta e de stories, seguidores ganhos/perdidos, abandono
   de reels e publicações colaborativas. Não há garantia de cobertura integral
   nem de operação sem dependências externas.
+
+## Recuperação histórica de métricas de conta — 17/12/2026
+
+A seção **Evolução da conta**, no panorama de cada rede, segue ano, trimestre e mês selecionados. O snapshot `historico/data/account-recovery-2024-2026.json` conserva os resultados de Supermetrics e Metricool por fonte, campo e data; não altera a base consolidada de publicações ou o RGI.
+
+| Série recuperada | Cobertura observada |
+|---|---|
+| Total de seguidores Facebook (Supermetrics) | 730 dias, 17/12/2024–16/12/2026 |
+| Visualizações de conteúdo, visualizadores e visualizações da página Facebook (Supermetrics) | 77 dias, 01/10–16/12/2026 |
+| Visualizações de conteúdo, alcance e contas engajadas Instagram (Supermetrics) | 77 dias, 01/10–16/12/2026 |
+| Novos seguidores Instagram (Supermetrics) | 30 dias, 17/11–16/12/2026 |
+| Total de seguidores Instagram (Metricool) | 32 dias, 13/11–15/12/2026 |
+| Ganhos e perdas Instagram (Metricool) | 75 dias cada, 01/10–14/12/2026 |
+| Ganhos e perdas Facebook (Metricool) | 46 e 52 dias com valor, respectivamente |
+| Abandono e tempo médio assistido de reels (Supermetrics) | 13 reels de 88 linhas consultadas, IDs Meta confirmados |
+
+São fotografias parciais, não estimativas de valores faltantes. A série de ganhos Instagram concordou em 28 dias sobrepostos nas duas fontes. O Supermetrics não retornou totais históricos de seguidores Instagram; a observação pontual atual não pode ser replicada em datas antigas. As séries de total Meta, Metricool e Supermetrics não são somadas nem concatenadas para calcular variações. Ganhos e perdas usam Metricool; o saldo usa somente as datas em que ambos foram informados. Alcance e contas engajadas permanecem dados diários preservados, não são somados para simular alcance único trimestral. O campo de visualizações do Instagram `profile_views` é de conteúdo, não visitas ao perfil. A tabela de reels não representa todos os reels nem permite deduzir retenção dos demais.
+
+A Meta direta continua em `dados/contas.json`, com data real de captura. O painel aceita a carga diária complementar `historico/data/metricool-account-YYYY-qN.json` (schema_version 1, source Metricool, start/end/collected_on e records.facebook/instagram, arrays de data civil e campos FBEV17/47/48 ou IGEV01/43/44). Campos ausentes não substituem valores válidos anteriores. Em cada trimestre, a recuperação Supermetrics tem precedência para o total histórico Facebook onde há observações; o total mais recente da Meta é exibido separadamente. A recuperação Supermetrics é pontual, não uma garantia de acesso contínuo. O PDF e o RGI ainda mantêm seus contratos originais; as novas observações não são automaticamente incorporadas aos relatórios formais.

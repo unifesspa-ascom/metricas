@@ -16,3 +16,9 @@
 - Coleta de conta antiga: respostas vazias, datas diferentes, contadores inválidos e falhas não devem gerar zeros. Históricos de stories não são reconstruídos do endpoint de feed. Resumos legados consolidados preservados. A rotina permanece somente observação, arquivo de conta legado datado de 11/11/2026; reativação exige validação da janela diária e de contratos Meta.
 - Q4 bruto Metricool: Instagram 86/86 views; 85/86 shares; 73 valores zero de impressões entre 86 registros (sem confirmação de significado, não reclassificar automaticamente). Facebook 28/28 visualizações e visualizadores recuperados via correspondência Meta, preservando registros e fontes. Auditoria diária somente leitura no resumo do workflow.
 - Exportações e análise sugerida distinguem métrica ausente, zero informado e soma parcial. Comparativo identifica inventário parcial. Próxima etapa: validar as métricas de conta atuais, incluindo seguidores ganhos/perdidos.
+
+
+## Recuperação de séries — 17/12/2026
+- Coleta pontual Supermetrics: 730 dias de seguidores Facebook desde 17/12/2024; 77 dias de métricas de conta por rede no Q4/2026; 13 reels com abandono e tempo médio assistido. Metricool retornou ganhos e perdas Instagram em 75 dias, inclusive anteriores à primeira conexão conhecida. Não há total histórico Instagram anterior a 13/11 nesta recuperação.
+- A nova seção Evolução da conta usa séries separadas, cobre filtros de período e distingue ausência de zero, com testes de virada para 2027. Mantém a coleta diária Meta de totais e aceita snapshots trimestrais Metricool por rede. Veja o README para esquema e limitações.
+- Pendentes: confirmar execução contínua e disponibilidade futura da coleta complementar, verificar publicações colaborativas, validar restauração de backup e definir inclusão das novas métricas nos relatórios PDF/RGI.
