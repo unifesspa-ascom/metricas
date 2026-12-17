@@ -22,3 +22,22 @@
 - Coleta pontual Supermetrics: 730 dias de seguidores Facebook desde 17/12/2024; 77 dias de métricas de conta por rede no Q4/2026; 13 reels com abandono e tempo médio assistido. Metricool retornou ganhos e perdas Instagram em 75 dias, inclusive anteriores à primeira conexão conhecida. Não há total histórico Instagram anterior a 13/11 nesta recuperação.
 - A nova seção Evolução da conta usa séries separadas, cobre filtros de período e distingue ausência de zero, com testes de virada para 2027. Mantém a coleta diária Meta de totais e aceita snapshots trimestrais Metricool por rede. Veja o README para esquema e limitações.
 - Pendentes: confirmar execução contínua e disponibilidade futura da coleta complementar, verificar publicações colaborativas, validar restauração de backup e definir inclusão das novas métricas nos relatórios PDF/RGI.
+
+
+## Ampliação do acervo Instagram e colaborações — 17/12/2026
+
+O Supermetrics será usado para recuperação pontual enquanto houver acesso, **não é uma dependência diária de 2027**. O arquivo de recuperação contém agora:
+
+- 729 observações diárias de alcance do Instagram (18/12/2024–16/12/2026; alcance não aditivo).
+- 484 observações utilizáveis de visualizações de conteúdo (20/08/2025–16/12/2026) e 199 de contas engajadas (01/06–16/12/2026). Zeros anteriores marcados como não validados, preservados em campos separados: não comprovam ausência de atividade. Métricas de alcance e contas engajadas não devem ser somadas.
+- 348 dias de ganhos e perdas de seguidores Metricool (01/01–14/12/2026), com 32 dias de totais históricos como antes. Zeros artificiais isolados no último dia das consultas antigas não foram promovidos a observações. Também foram preservadas 405 observações de visualizações da conta Metricool, separadas das do Supermetrics devido ao escopo.
+- 143 reels com taxa de abandono e tempo assistido, 130 adicionais nos períodos anteriores ao Q4. IDs dos registros novos são os informados na fonte; o acervo consolidado não foi substituído.
+
+**Colaborações:** conector Instagram CL do Metricool (IGCL01/03/05/08/09/10–15), observado em 17/12/2026. 74 publicações em setembro (Q3), 96 no Q4 até 16/12; Q1 e Q2 retornaram nenhuma linha, não prova de ausência. Os 96 IDs/shortcodes do Q4 não coincidiram com os inventários de feed/reels Metricool, Meta direta ou Supermetrics consultados. O campo Supermetrics media_collaborators retornou vazio para 88 linhas no Q4, não serve para recuperar posts de terceiros onde a Unifesspa é colaboradora. A seção separada aceita snapshots trimestrais historico/data/metricool-collabs-YYYY-qN.json, schema_version 1, source Metricool, connector CL, collected_on, start/end, records de id/date/url/collaborator/type/metrics. Contadores compartilhados jamais agregados com os próprios; ausência de views permanece null. Não contar como RGI sem definição institucional do indicador. Sem conexão ou histórico confirmado, não tratar lista vazia como zero real.
+
+Referências oficiais:
+- https://help.metricool.com/pt/metricas-de-colaboracoes-do-instagram-9dhlt
+- https://help.metricool.com/why-views-are-missing-for-instagram-collaborative-posts-zcij2
+- https://docs.supermetrics.com/v1/docs/good-to-know-about-instagram-insights
+
+A consulta de colaborações é uma recuperação pontual; a seção está preparada para receber arquivos futuros, mas a rotina contínua ainda depende de validação da coleta. As séries recuperadas são acessíveis no panorama; não alteram PDFs, RGI, publicações próprias nem as tabelas Supabase.

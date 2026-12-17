@@ -20,3 +20,21 @@ test('recovery preserves 730 distinct FB observations',()=>{
  const rows=d.datasets.find(x=>x.id==='sm-fb-followers').records;
  assert.equal(rows.length,730);assert.equal(new Set(rows.map(x=>x.date)).size,730);
 });
+
+const {collabRows}=require('../historico/interface/accounts.js');
+test('expanded Instagram series preserves actual daily values and old unavailable totals',()=>{
+ const s=summarise(d,null,'instagram',range(2026,1));
+ assert.equal(s.gains.days,90);assert.equal(s.losses.days,90);assert.equal(s.history.value,null);
+ assert.equal(d.datasets.find(x=>x.id==='sm-ig-account').records.length,729);
+ assert.equal(summarise(d,null,'instagram',range(2025,1)).views.value,null);
+ assert.equal(d.reels.records.length,143);
+});
+test('collaboration inventory is independent and quarter filters apply',()=>{
+ const q4=require('../historico/data/metricool-collabs-2026-q4.json');
+ const rows=collabRows(q4,range(2026,4));
+ assert.equal(rows.length,96);assert.equal(new Set(rows.map(x=>x.id)).size,96);
+ assert.ok(rows.some(x=>x.metrics.views===null));
+ assert.equal(collabRows(q4,range(2027,1)).length,0);
+ assert.equal(collabRows({...q4,records:[...q4.records,q4.records[0]]},range(2026,4)).length,96);
+ assert.equal(collabRows(require('../historico/data/metricool-collabs-2026-q3.json'),range(2026,3)).length,74);
+});
