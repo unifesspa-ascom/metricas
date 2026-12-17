@@ -1,0 +1,31 @@
+#strategic-analysis[hidden]{display:none!important}
+#strategic-analysis{margin:30px 0;scroll-margin-top:20px}
+#strategic-analysis h2{font-size:1.25rem;margin:0 0 10px}
+#strategic-analysis .account-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:12px}
+#strategic-analysis .stat-card{min-width:0}
+#strategic-analysis .stat-caption{overflow-wrap:anywhere}
+.strategy-detail,.strategy-daily,.strategy-demography{margin:15px 0;padding:16px;background:white;border:1px solid #dce1e5;border-radius:10px}
+.strategy-detail summary{cursor:pointer;font-weight:600}
+.strategy-scroll{overflow:auto}
+.strategy-scroll table{width:100%;border-collapse:collapse;text-align:left;font-size:.85rem}
+.strategy-scroll th,.strategy-scroll td{padding:10px;border-bottom:1px solid #dce1e5;white-space:nowrap}
+.strategy-daily-bars{height:100px;display:flex;align-items:flex-end;gap:2px;border-bottom:1px solid #b8c8ca;margin:12px 0}
+.strategy-day{flex:1;background:#147b75;border-radius:2px 2px 0 0}
+.strategy-demography-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:30px}
+.strategy-bar-row{display:grid;grid-template-columns:104px 1fr 62px;align-items:center;gap:8px;margin:9px 0;font-size:.85rem}
+.strategy-bar{height:10px;border-radius:4px;background:#e6efee;overflow:hidden}
+.strategy-bar-fill{display:block;height:100%;background:#147b75;border-radius:4px}
+.strategy-report{margin:20px 0;padding:20px;background:#fff;color:#182b3a}
+.strategy-report h2,.strategy-report h3{break-after:avoid}
+.strategy-report .strategy-scroll td,.strategy-report .strategy-scroll th{white-space:normal}
+.side-navigation button.side-link{font:inherit;text-align:left;background:none;border:0;cursor:pointer;width:100%}
+@media print{
+ #strategic-analysis{display:none!important}
+ .strategy-report{margin:0 0 8mm;padding:0;break-before:page;page-break-before:always}
+ .strategy-report h2{font-size:13pt}
+ .strategy-report h3{font-size:11pt}
+ .strategy-report .strategy-scroll{overflow:visible}
+ .strategy-report .strategy-scroll table{font-size:8.5pt}
+ .strategy-report .strategy-scroll th,.strategy-report .strategy-scroll td{padding:6px;break-inside:avoid}
+ .strategy-report .method-note{font-size:8pt}
+}
