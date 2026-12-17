@@ -6,14 +6,21 @@
 <link rel="icon" href="historico/assets/unifesspa.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="historico/style.css"><link rel="stylesheet" href="historico/interface/usability.css"><link rel="stylesheet" href="historico/interface/painel.css?v=2"><link rel="stylesheet" href="historico/interface/rgi.css?v=1">
+<link rel="stylesheet" href="historico/style.css"><link rel="stylesheet" href="historico/interface/usability.css"><link rel="stylesheet" href="historico/interface/painel.css?v=3"><link rel="stylesheet" href="historico/interface/rgi.css?v=1">
 <script defer src="historico/interface/rgi-config.js?v=1"></script><script defer src="historico/interface/rgi.js?v=missing-data-audit"></script>
 </head>
 <body class="metrics-shell rgi-shell">
 <a class="skip" href="#content">Pular para os indicadores</a>
-<header class="top"><div class="wrap"><div class="top-in"><div class="brand"><img src="historico/assets/unifesspa.png" alt="Unifesspa — Assessoria de Comunicação"><h1>Métricas das redes sociais</h1></div></div>
-<nav class="side-navigation" aria-label="Navegação do painel"><div class="side-label">Redes sociais</div><a class="side-link" href="index.html">Facebook</a><a class="side-link" href="index.html?rede=instagram">Instagram</a><div class="side-label side-label-tools">Prestação de contas</div><a class="side-link" aria-current="page" href="rgi.html">Indicador RGI</a></nav>
-</div></header>
+<header class="top"><div class="wrap"><div class="top-in"><div class="brand">
+          <img src="historico/assets/ascom.png" alt="Unifesspa — ASCOM">
+          <div><h1>Métricas das redes sociais</h1><p>Desempenho dos perfis oficiais da Unifesspa</p></div>
+        </div></div>
+    </div>
+  </header>
+  <aside class="sidebar">
+    <nav class="side-navigation" aria-label="Navegação do painel">
+      <div class="side-label">Navegação</div><a class="side-link" href="index.html">Facebook</a><a class="side-link" href="index.html?rede=instagram">Instagram</a><hr><a class="side-link" aria-current="page" href="rgi.html">Indicador RGI</a></nav>
+  </aside>
 <main class="wrap" id="content">
 <section class="rgi-head"><div><h2>Indicador RGI</h2><p>IN.PDI.82 · Ações de comunicação integrada</p></div><div class="rgi-tools"><label for="rgi-year">Exercício <select id="rgi-year" disabled><option>Carregando</option></select></label><button id="rgi-export" class="button" disabled>Exportar dados (.csv)</button><button id="rgi-print" class="button primary" disabled>Salvar relatório PDF</button></div></section>
 <div class="rgi-status" id="rgi-status" role="status">Carregando dados do Supabase…</div>

@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap">
-  <link rel="stylesheet" href="historico/interface/painel.css?v=1">
+  <link rel="stylesheet" href="historico/interface/painel.css?v=3">
   <link rel="stylesheet" href="historico/interface/account-metrics.css?v=2">
   <link rel="stylesheet" href="historico/interface/strategy.css?v=1">
   <script src="historico/interface/strategy.js?v=1" defer></script>
@@ -30,19 +30,24 @@
   <header class="top">
     <div class="wrap">
       <div class="top-in">
-        <div class="brand"><img src="historico/assets/unifesspa.png" alt="Unifesspa — Assessoria de Comunicação"><h1>Métricas das redes sociais</h1></div>
+        <div class="brand">
+          <img src="historico/assets/ascom.png" alt="Unifesspa — ASCOM">
+          <div><h1>Métricas das redes sociais</h1><p>Desempenho dos perfis oficiais da Unifesspa</p></div>
+        </div>
         <div class="header-actions"><button class="button" id="btnExport" type="button">Exportar dados</button><button class="button primary" id="btnReport" type="button">Gerar relatório PDF</button></div>
       </div>
-      <nav class="side-navigation" aria-label="Navegação do painel">
-        <div class="side-label">Análise das redes</div>
+    </div>
+  </header>
+  <aside class="sidebar">
+    <nav class="side-navigation" aria-label="Navegação do painel">
+      <div class="side-label">Navegação</div>
         <div class="tabs" role="tablist" aria-label="Rede social" aria-orientation="vertical" id="tabs"></div>
         <a class="side-link" href="#strategic-analysis">Análise estratégica</a>
-        <div class="side-label side-label-tools">Prestação de contas</div>
+        <hr>
         <button class="side-link" id="btnReportNav" type="button">Relatórios das redes</button>
         <a class="side-link" href="rgi.html">Indicador RGI</a>
       </nav>
-    </div>
-  </header>
+  </aside>
   <main class="wrap">
     <section class="page-heading"><h2 id="page-title">Panorama do período</h2></section>
     <section class="period-controls" aria-label="Seleção de ano e período"><label for="year-select">Ano <select id="year-select"></select></label><label for="period-select">Trimestre <select id="period-select"></select></label><label for="month-select">Mês <select id="month-select"></select></label></section>
