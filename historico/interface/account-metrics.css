@@ -10,3 +10,7 @@
 #account-metrics .account-table{width:100%;border-collapse:collapse;text-align:left;font-size:.85rem}
 #account-metrics .account-table th,#account-metrics .account-table td{padding:10px;border-bottom:1px solid #dce1e5;white-space:nowrap}
 @media print{#account-metrics{display:none!important}}
+
+#account-metrics .account-collabs{margin-top:25px}
+#account-metrics .account-collabs h2{font-size:1.15rem;margin:0 0 8px}
+#account-metrics .account-collabs .account-reels{margin-top:10px}

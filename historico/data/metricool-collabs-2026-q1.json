@@ -1,0 +1,1 @@
+{"schema_version":1,"source":"Metricool","connector":"CL","collected_on":"2026-12-17","start":"2026-01-01","end":"2026-03-31","records":[],"coverage":"observed_only","note":"Counters shared across participants; empty views for photo/carousel are unavailable, not zero. Separate inventory; not added to feed or RGI."}

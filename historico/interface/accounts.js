@@ -30,7 +30,17 @@ function summarise(recovery,direct,net,period,ongoing){
  const reels=fb?[]:(recovery?.reels?.records||[]).filter(r=>r.date>=period.start&&r.date<=period.end);
  return {history:describe(history,key,sm.length?'Supermetrics':'Metricool'),direct:describe(snapshot,'value','Meta Graph API'),gains:aggregate(gains,fields[1]),losses:aggregate(losses,fields[2]),balance:{value:both.length?both.reduce((sum,r)=>sum+r[fields[1]]-r[fields[2]],0):null,days:both.length},views:aggregate(dates(account,viewsKey,period),viewsKey),visits,reels};
 }
-if(typeof module!=='undefined'&&module.exports){module.exports={summarise,range};return;}
+function collabRows(doc,period){
+ if(doc?.schema_version!==1||doc.source!=='Metricool'||doc.connector!=='CL'||!Array.isArray(doc.records))return [];
+ const ids=new Set(),links=new Set(),rows=[];
+ for(const r of doc.records){
+  const link=typeof r.url==='string'?r.url.match(/^https:\/\/www\.instagram\.com\/(?:p|reel)\/([A-Za-z0-9_-]+)\/?$/):null;
+  if(!link||typeof r.id!=='string'||!/^\d+$/.test(r.id)||!/^\d{4}-\d{2}-\d{2}$/.test(r.date)||r.date<period.start||r.date>period.end||ids.has(r.id)||links.has(link[1]))continue;
+  ids.add(r.id);links.add(link[1]);rows.push(r);
+ }
+ return rows.sort((a,b)=>b.date.localeCompare(a.date));
+}
+if(typeof module!=='undefined'&&module.exports){module.exports={summarise,range,collabRows};return;}
 const fmt=v=>v===null?'n/d':new Intl.NumberFormat('pt-BR').format(v);
 const date=v=>v?v.split('-').reverse().join('/'):'';
 const el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n;};
@@ -43,7 +53,7 @@ function mount(){
   const run=++token,net=document.body.dataset.network,year=Number(document.getElementById('year-select')?.value),q=Number(document.getElementById('period-select')?.value),month=Number(document.getElementById('month-select')?.value)||null;
   if(document.body.dataset.view!=='overview'||!['facebook','instagram'].includes(net)||!year||q<1||q>4){target.hidden=true;return;}
   const key=year+'-q'+q;if(!quarters.has(key))quarters.set(key,fetchJSON('historico/data/metricool-account-'+key+'.json'));
-  const [[recovery,direct],ongoing]=await Promise.all([base,quarters.get(key)]);if(run!==token)return;
+  const [[recovery,direct],ongoing,collabs]=await Promise.all([base,quarters.get(key),net==='instagram'?fetchJSON('historico/data/metricool-collabs-'+key+'.json'):null]);if(run!==token)return;
   const s=summarise(recovery,direct,net,range(year,q,month),ongoing);
   const head=el('div','section-top');head.append(el('h2','','Evolução da conta'));
   const cards=el('div','account-grid');
@@ -62,6 +72,26 @@ function mount(){
    for(const name of ['Publicado em','ID Meta','Taxa de abandono','Tempo médio assistido'])tr.append(el('th','',name));thead.append(tr);table.append(thead);
    const tb=el('tbody');for(const r of s.reels){const row=el('tr');for(const v of [date(r.date),r.id,r.skip_rate==null?'n/d':fmt(r.skip_rate)+'%',r.average_watch_time_reported||'n/d'])row.append(el('td','',v));tb.append(row);}table.append(tb);
    const scroll=el('div','account-scroll');scroll.append(table);details.append(el('p','method-note','Supermetrics · somente reels com métrica recuperada; tempo no formato retornado pela fonte. Não representa todos os reels.'),scroll);target.append(details);
+  }
+  if(net==='instagram'){
+   const rows=collabRows(collabs,range(year,q,month));
+   const section=el('section','account-collabs');section.append(el('h2','','Publicações colaborativas'));
+   const info=el('p','method-note',rows.length?rows.length+' publicações observadas · Metricool · dados separados do feed e RGI. Contadores compartilhados; não somar aos posts próprios.':'Nenhum registro disponível para a seleção. Isso não comprova ausência de colaborações.');
+   section.append(info);
+   if(rows.length){
+    const details=el('details','account-reels');details.append(el('summary','','Consultar publicações e métricas'));
+    const table=el('table','account-table'),thead=el('thead'),tr=el('tr');
+    for(const label of ['Data','Perfil','Tipo','Visualizações','Curtidas','Comentários','Reposts','Salvamentos','Compartilhamentos','Publicação'])tr.append(el('th','',label));thead.append(tr);table.append(thead);
+    const body=el('tbody');for(const r of rows){
+     const row=el('tr'),metrics=r.metrics||{};
+     const kinds={POST_CAROUSEL:'Carrossel',POST_IMAGE:'Imagem',REEL:'Reel',POST_VIDEO:'Vídeo'};
+     const values=[date(r.date),r.collaborator||'n/d',kinds[r.type]||r.type||'n/d',...['views','likes','comments','reposts','saved','shares'].map(k=>fmt(valid(metrics[k])?metrics[k]:null))];
+     for(const value of values)row.append(el('td','',value));
+     const td=el('td'),link=el('a','','Abrir');link.href=r.url;link.target='_blank';link.rel='noopener noreferrer';td.append(link);row.append(td);body.append(row);
+    }
+    table.append(body);const scroll=el('div','account-scroll');scroll.append(table);details.append(scroll);section.append(details);
+   }
+   target.append(section);
   }
   target.hidden=false;
  }
