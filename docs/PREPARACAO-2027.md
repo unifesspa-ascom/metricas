@@ -40,4 +40,4 @@ Referências oficiais:
 - https://help.metricool.com/why-views-are-missing-for-instagram-collaborative-posts-zcij2
 - https://docs.supermetrics.com/v1/docs/good-to-know-about-instagram-insights
 
-A consulta de colaborações é uma recuperação pontual; a seção está preparada para receber arquivos futuros, mas a rotina contínua ainda depende de validação da coleta. As séries recuperadas são acessíveis no panorama; não alteram PDFs, RGI, publicações próprias nem as tabelas Supabase.
+A recuperação inicial de colaborações foi pontual. A automação diária externa das 08h recebeu a etapa 7 independente para capturar colaborações trimestrais via Metricool (CL), inclusive a virada de trimestre. A consulta de 03–16/12/2026 retornou os mesmos 14 IDs da consulta ampla de Q4. A primeira execução agendada ainda precisa ser verificada. O Supermetrics não integra a automação contínua. As séries recuperadas são acessíveis no panorama; não alteram PDFs, RGI, publicações próprias nem as tabelas Supabase.
