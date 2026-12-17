@@ -183,3 +183,22 @@ Referências oficiais:
 - https://docs.supermetrics.com/v1/docs/good-to-know-about-instagram-insights
 
 A recuperação inicial de colaborações foi pontual. A automação diária externa das 08h recebeu a etapa 7 independente para capturar colaborações trimestrais via Metricool (CL), inclusive a virada de trimestre. A consulta de 03–16/12/2026 retornou os mesmos 14 IDs da consulta ampla de Q4. A primeira execução agendada ainda precisa ser verificada. O Supermetrics não integra a automação contínua. As séries recuperadas são acessíveis no panorama; não alteram PDFs, RGI, publicações próprias nem as tabelas Supabase.
+
+## Análise estratégica e relatórios complementares — 17/12/2026
+
+O painel tem três funções independentes: análise das redes (panorama, evolução, público, análise estratégica, colaborações), gerador de relatórios PDF das redes, e indicador RGI (aba própria e sincronização Supabase). A seção Análise estratégica respeita o trimestre ou mês escolhido; o gerador anexa um resumo de métricas observadas do período selecionado, sem modificar as contagens originais do relatório ou o RGI. Nos relatórios anuais, o anexo usa somente trimestres consolidados incluídos pelo relatório base.
+
+Snapshot `historico/data/metricool-strategy-YYYY-qN.json`, schema_version 1, source Metricool, collected_on/start/end, coverage observed_only, records: igDaily (IGEV05,06), fbDaily (FBEV03,46,49), igPost (IGPO29), igReels (IGRE24,25,27,28,29,30), fbPost (FBPO09,26–31), hashtags (IGHT03–06). Métricas são registradas por ID de campo, em séries independentes; views de conta não são somadas às de publicações; alcances diários não são somados. Cliques/reações/seguidores atribuídos são observações acumuladas por publicação e não equivalem a ganhos totais da conta. Taxas de reels correspondem a registros individuais, não são somadas nem estimadas; unidade do tempo médio permanece como valor retornado enquanto não estiver confirmada no conector. IGRE27 não teve valor nos testes. Hashtags são uma fotografia trimestral de publicações de feed, não causalidade ou soma por hashtag; não aparecem no filtro mensal. A fotografia demográfica `metricool-demographics-YYYY-MM.json` (records age/gender/count e collected_on) distingue gênero não informado e usa a soma dos grupos disponíveis, não o total oficial de seguidores; não é retroprojetada e não compõe o PDF histórico.
+
+| Consultas 2026 | Q1 | Q2 | Q3 | Q4 parcial |
+|---|---:|---:|---:|---:|
+| Dias com visualizações Instagram | 90 | 91 | 92 | 76 |
+| Dias com visualizações Facebook | 90 | 91 | 92 | 76 |
+| Posts Instagram com coleta complementar | 0 | 14 | 66 | 73 |
+| Reels Instagram com coleta complementar | 0 | 5 | 13 | 13 |
+| Posts Facebook com coleta complementar | 0 | 0 | 27 | 28 |
+| Hashtags observadas | 0 | 26 | 184 | 187 |
+
+Zero nesta tabela de cobertura significa nenhuma linha recuperada, não ausência de atividade. A fonte devolveu alguns zeros isolados da última data das consultas antigas; campos sem nenhuma observação positiva foram mantidos indisponíveis. O total de 42.019 na fotografia demográfica de 17/12/2026 é a base dos grupos retornados. Preservamos Meta e Supermetrics como séries distintas; não há dependência cotidiana do Supermetrics. A etapa 8 da automação Metricool às 08h foi configurada para atualizar snapshots trimestrais e mensais, preservando dados anteriores; a primeira execução efetiva precisa ser verificada. Os conectores PF/AC, métricas de Facebook reels, idioma e benchmarking não tiveram dados nos testes: não foram incluídos como indicadores ativos. O benchmarking exige selecionar e cadastrar perfis comparáveis. Referência para hashtags/visualizações: https://help.metricool.com/pt/metricas-do-instagram-ght51.
+
+Testes específicos: `node --test tests/test_strategy.cjs tests/test_account_recovery.cjs` (9 testes). O teste histórico completo precisa da base consolidada presente no checkout; validação visual do PDF e implantação GitHub Pages pendentes.
