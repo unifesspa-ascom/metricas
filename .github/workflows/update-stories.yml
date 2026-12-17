@@ -2,9 +2,9 @@ name: Observar stories do Instagram
 
 on:
   workflow_dispatch:
-  # Ativar somente apos aprovacao. Brasilia: UTC-3 (America/Sao_Paulo).
+  # Brasilia: UTC-3 (America/Sao_Paulo). Rotina aprovada; cotas e atrasos devem ser monitorados.
   schedule:
-    - cron: '17 0,6,12,18 * * *'  # BRT: 21h17, 03h17, 09h17, 15h17.
+    - cron: '17 0,3,6,9,12,15,18,21 * * *'  # BRT: a cada 3h; captura observada, não garantida.
 
 permissions: {}
 
