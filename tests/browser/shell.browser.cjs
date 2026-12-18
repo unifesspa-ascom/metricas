@@ -116,6 +116,7 @@ test('celular: menu recolhido por padrão, botão com aria-expanded, Enter/Espa�
   await page.click('#nav-toggle'); await page.click('[href="#strategic-analysis"]'); assert.equal((await st()).hidden, true);
   // ao alargar a janela, o menu volta fixo e sem botão
   await page.setViewportSize({width: 1200, height: 800});
+  await page.waitForFunction(() => !document.getElementById('app-nav').hidden); // o evento matchMedia é assíncrono
   assert.deepEqual(await st(), {exp: 'false', hidden: false, vis: true});
   assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('nav-toggle')).display), 'none');
   await context.close();
