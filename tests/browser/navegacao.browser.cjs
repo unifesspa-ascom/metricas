@@ -66,7 +66,7 @@ test('Status → Facebook, Instagram e RGI', {skip}, async () => {
   await page.click('#app-nav-inner a:has-text("Instagram")'); await page.waitForSelector('.stat-card');
   assert.equal(await page.getAttribute('#tab-instagram', 'aria-selected'), 'true'); await context.close();
   ({context, page} = await abrir('status.html'));
-  await page.click('#app-nav-inner a:has-text("Indicador RGI")'); await page.waitForSelector('[data-pagina=rgi], .rgi-hero, h2');
+  await page.click('#app-nav-inner a:has-text("Indicador RGI")'); await page.waitForURL(/rgi\.html$/); await page.waitForLoadState('networkidle');
   assert.match(page.url(), /rgi\.html$/);
   assert.ok((await page.$eval('#app-nav-inner [aria-current=page]', e => e.textContent.trim())).startsWith('Indicador RGI')); await context.close();
 });

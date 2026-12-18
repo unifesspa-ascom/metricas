@@ -18,7 +18,7 @@
 .rgi-table-wrap{overflow:auto}
 .rgi-table{border-collapse:collapse;width:100%;font-size:12px;text-align:left}
 .rgi-table th,.rgi-table td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
-.rgi-table thead th{background:#f2f4f3;font-weight:700;white-space:nowrap}
+.rgi-table thead th{background:#f2f4f3;color:#586a5e;font-weight:700;white-space:nowrap}
 .rgi-table .number{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .rgi-table tbody th{font-weight:650}
 .rgi-table tr:last-child>*{border-bottom:0}
