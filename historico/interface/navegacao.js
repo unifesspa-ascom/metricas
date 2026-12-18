@@ -14,7 +14,7 @@ const GRUPOS=[
 // paginas: em quais páginas do painel o destino funciona (index = painel de métricas; rgi = Indicador RGI).
 const DESTINOS=[
  {id:'visao-geral',grupo:'navegacao',rotulo:'Visão geral',icone:'grade',pronto:false,etapa:'E3'},
- {id:'facebook',grupo:'redes',rotulo:'Facebook',icone:'facebook',pronto:true,tipo:'rede',rede:'facebook',href:'index.html',paginas:['index','rgi']},
+ {id:'facebook',grupo:'redes',rotulo:'Facebook',icone:'facebook',pronto:true,tipo:'rede',rede:'facebook',href:'index.html?rede=facebook',paginas:['index','rgi']},
  {id:'instagram',grupo:'redes',rotulo:'Instagram',icone:'instagram',pronto:true,tipo:'rede',rede:'instagram',href:'index.html?rede=instagram',paginas:['index','rgi']},
  {id:'analise',grupo:'estrategia',rotulo:'Análise estratégica',icone:'grafico',pronto:true,tipo:'link',href:'#strategic-analysis',paginas:['index']},
  {id:'relatorios',grupo:'contas',rotulo:'Relatórios',icone:'relatorio',pronto:true,tipo:'acao',botao:'btnReportNav',paginas:['index']},

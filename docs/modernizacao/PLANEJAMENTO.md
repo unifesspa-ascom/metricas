@@ -295,7 +295,7 @@ Cada etapa = um PR separado, com suítes (Node, Python, navegador) antes/depois,
 
 ## 22. Diretrizes aprovadas após a revisão independente (registro; nada disto foi implementado além da E1)
 
-**Autorização vigente:** exclusivamente a **E1**. A E2 só começa com nova autorização.
+**Autorização vigente:** E1 concluída e publicada; **E2 em revisão** (`docs/modernizacao/E2-FILTROS.md`). A próxima etapa só começa com nova autorização.
 
 ### 22.1 Nova ordem das etapas
 E0 (concluída) → **E1 Shell** → **E2 Filtros** → **E6 Status das coletas + catálogo** (antecipada) → E3 Visão geral → E4 Redes em abas → E5 Análise estratégica → E7 Relatórios → E8 Fechamento.

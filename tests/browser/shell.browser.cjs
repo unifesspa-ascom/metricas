@@ -170,8 +170,8 @@ test('links atuais preservados: ?rede=instagram, rgi.html, #strategic-analysis e
   ({context, page} = await open(1366, 'rgi.html'));
   assert.equal(await page.getAttribute('#app-nav [aria-current=page]', 'href'), 'rgi.html');
   assert.equal(await page.getAttribute('#app-nav [href="index.html?rede=instagram"]', 'href'), 'index.html?rede=instagram');
-  await page.click('#app-nav [href="index.html"]'); await page.waitForSelector('.stat-card');
-  assert.match(page.url(), /index\.html$/);
+  await page.click('#app-nav [href="index.html?rede=facebook"]'); await page.waitForSelector('.stat-card');
+  assert.match(page.url(), /index\.html(\?.*)?$/); // E2: a URL passa a refletir os filtros (compartilhável)
   await context.close();
 });
 
