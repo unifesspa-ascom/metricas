@@ -9,41 +9,85 @@ const record = (group, metrics, year = 2024, quarter = 1) => ({
 });
 const bundle = (group, records) => ({manifest: {periods: ['2024 Q1']}, [group]: {records}});
 
-test('zero contradicted by other metrics of the same record becomes n/d', () => {
-  const fb = record('facebook', {reactions: 5, comments: 0, shares: 0, clicks: 0, views: 0, impressions: 0});
-  const out = api.flagUncollectedZeros(bundle('facebook', [fb]));
-  assert.equal(out.facebook.records[0].metrics.views, null);
-  assert.equal(out.facebook.records[0].metrics.impressions, null);
-  assert.equal(out.facebook.records[0].metrics.reactions, 5);
-  assert.deepEqual(out.manifest.uncollectedZeros['2024 Q1 facebook'], {views: 1, impressions: 1});
-  assert.equal(fb.metrics.views, 0, 'input is never mutated');
-});
+const reg = api.UNCOLLECTED_REGISTRY;
+const sources = e => e.evidence;
 
-test('legitimate zeros without contradiction are preserved', () => {
-  const fb = record('facebook', {reactions: 0, comments: 0, shares: 0, clicks: 0, views: 0, impressions: 0});
-  const ig = record('instagram-posts', {reach: 0, likes: 0, comments: 0, shares: 0, saved: 0, views: 0});
-  const st = record('instagram-stories', {views: 0, reach: 0, likes: 0, replies: 0, navigation: 0, profile_visits: 0});
-  for (const [group, row] of [['facebook', fb], ['instagram-posts', ig], ['instagram-stories', st]]) {
-    const input = bundle(group, [row]);
-    assert.equal(api.flagUncollectedZeros(input), input, 'same object returned when nothing is flagged');
+test('registry: only entries with cited documentary evidence are active; the rest are pending with a reason', () => {
+  for (const e of reg) {
+    if (e.status === 'comprovado') assert.ok(Array.isArray(e.evidence) && e.evidence.length && e.evidence.every(t => String(t).length > 20), e.id);
+    else { assert.equal(e.status, 'pendente', e.id); assert.ok(e.motivo, e.id); assert.equal(sources(e), undefined); }
   }
 });
 
-test('instagram stories: reach 0 with views > 0 is flagged; positive values are untouched', () => {
-  const st = record('instagram-stories', {views: 120, reach: 0, likes: 3, replies: 0, navigation: 0, profile_visits: 0});
-  const out = api.flagUncollectedZeros(bundle('instagram-stories', [st]))['instagram-stories'];
-  assert.equal(out.records[0].metrics.reach, null);
-  assert.equal(out.records[0].metrics.views, 120);
+test('zero inside a registered period/metric becomes n/d, even when other interactions are zero or positive', () => {
+  const fb = record('facebook', {reactions: 5, comments: 0, shares: 0, clicks: 0, views: 0, impressions: 0}, 2024, 1);
+  const out = api.flagUncollectedZeros(bundle('facebook', [fb]));
+  assert.equal(out.facebook.records[0].metrics.views, null);
+  assert.equal(out.facebook.records[0].metrics.impressions, 0, 'impressions is pending: zero preserved');
+  assert.equal(out.facebook.records[0].metrics.reactions, 5);
+  assert.deepEqual(out.manifest.uncollectedZeros['2024 Q1 facebook'], {views: 1});
+  assert.equal(fb.metrics.views, 0, 'input is never mutated');
+});
+
+test('other interactions are never proof: zero outside the registered periods is preserved', () => {
+  for (const [y, q] of [[2024, 3], [2024, 4], [2025, 1], [2026, 2]]) {
+    const fb = record('facebook', {reactions: 50, comments: 9, shares: 3, clicks: 7, views: 0, impressions: 0}, y, q);
+    const input = bundle('facebook', [fb]);
+    assert.equal(api.flagUncollectedZeros(input), input, y + ' Q' + q);
+  }
+});
+
+test('legitimate zeros and positive values inside the registered period are preserved', () => {
+  const rows = [record('instagram-posts', {reach: 40, likes: 3, comments: 0, shares: 0, saved: 0, views: 0}, 2024, 2),
+                record('instagram-posts', {reach: 40, likes: 3, comments: 0, shares: 0, saved: 0, views: 77}, 2024, 2)];
+  const out = api.flagUncollectedZeros(bundle('instagram-posts', rows))['instagram-posts'];
+  assert.equal(out.records[0].metrics.views, null);
+  assert.equal(out.records[1].metrics.views, 77);
+  assert.equal(out.records[0].metrics.comments, 0);
+  assert.equal(out.records[0].metrics.saved, 0);
+});
+
+test('pending entries (impressions, stories reach, 2024 Q3) are not applied', () => {
+  const st = record('instagram-stories', {views: 0, reach: 0, likes: 3, replies: 0, navigation: 0, profile_visits: 0}, 2024, 3);
+  const input = bundle('instagram-stories', [st]);
+  assert.equal(api.flagUncollectedZeros(input), input);
+  const q1 = record('instagram-stories', {views: 0, reach: 0, likes: 3, replies: 0, navigation: 0, profile_visits: 0}, 2024, 1);
+  const out = api.flagUncollectedZeros(bundle('instagram-stories', [q1]))['instagram-stories'].records[0];
+  assert.equal(out.metrics.views, null);
+  assert.equal(out.metrics.reach, 0, 'stories reach is pending');
+});
+
+test('an injected registry without evidence converts nothing', () => {
+  const fb = record('facebook', {views: 0, reactions: 5}, 2024, 1);
+  const input = bundle('facebook', [fb]);
+  const none = [{id: 'x', group: 'facebook', metric: 'views', periods: ['2024 Q1'], status: 'comprovado', evidence: []}];
+  assert.equal(api.flagUncollectedZeros(input, none), input);
 });
 
 test('flagging is idempotent and keeps record counts', () => {
-  const rows = [record('instagram-posts', {reach: 40, likes: 3, comments: 0, shares: 0, saved: 0, views: 0})];
+  const rows = [record('instagram-posts', {reach: 40, likes: 3, comments: 0, shares: 0, saved: 0, views: 0}, 2024, 1)];
   const once = api.flagUncollectedZeros(bundle('instagram-posts', rows));
   const twice = api.flagUncollectedZeros(once);
   assert.equal(twice.manifest.uncollectedZeros['2024 Q1 instagram-posts'].views, 1);
   assert.equal(twice['instagram-posts'].records.length, 1);
   assert.equal(api.metricSum(twice['instagram-posts'].records, 'views').value, null);
   assert.equal(api.metricSum(twice['instagram-posts'].records, 'count').value, 1);
+});
+
+test('real data: exactly the registered quarters change, nothing else', () => {
+  const dir = path.join(__dirname, '..', 'historico', 'data');
+  const read = n => JSON.parse(fs.readFileSync(path.join(dir, n + '.json'), 'utf8'));
+  const expected = {facebook: {views: ['2024 Q1', '2024 Q2']}, 'instagram-posts': {views: ['2024 Q1', '2024 Q2']}, 'instagram-stories': {views: ['2024 Q1', '2024 Q2']}};
+  for (const [group, metrics] of Object.entries(expected)) {
+    const doc = read(group);
+    const out = api.flagUncollectedZeros({manifest: {}, [group]: doc})[group];
+    doc.records.forEach((r, i) => {
+      for (const [m, v] of Object.entries(r.metrics)) {
+        const inScope = metrics[m]?.includes(r.year + ' Q' + r.quarter) && v === 0;
+        assert.equal(out.records[i].metrics[m], inScope ? null : v, group + ' ' + r.year + 'Q' + r.quarter + ' ' + m);
+      }
+    });
+  }
 });
 
 test('original historical files are not rewritten by this rule (hash from manifest)', () => {

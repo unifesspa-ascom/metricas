@@ -40,6 +40,7 @@ interface principal está em `index.html` e `historico/interface/`; a rota
 - A fonte alternativa é parcial e explicitamente identificada; não é evidência
   de cobertura completa. Dados ausentes são `null`/n/d, não zero. Formatos
   desconhecidos não são adivinhados.
+  Exceção documentada: zeros de visualizações de 2024 Q1–Q2 (Meta ainda não oferecia Views) aparecem como n/d em memória; ver `docs/REVISAO-D1-ZEROS-NAO-COLETADOS.md`. Arquivos originais intactos.
 - Visualizações, impressões, alcance e visualizadores são grandezas distintas.
   Não somar alcance único entre publicações, períodos ou redes. Algumas
   métricas de publicações são cumulativas desde a postagem.
