@@ -10,6 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 import avaliar_cadencia_stories as av  # noqa: E402
+import decidir_publicacao_catalogo as dc  # noqa: E402
 import stories_snapshot as ss  # noqa: E402
 
 T0 = dt.datetime(2026, 12, 20, 0, 0, tzinfo=dt.timezone.utc)
@@ -17,7 +18,23 @@ iso = lambda h: (T0 + dt.timedelta(hours=h)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def run(h, conclusao="success", evento="schedule", status="completed"):
-    return {"created_at": iso(h), "run_started_at": iso(h), "event": evento, "status": status, "conclusion": conclusao}
+    return {"created_at": iso(h), "run_started_at": iso(h), "updated_at": iso(h + 0.02), "event": evento, "status": status, "conclusion": conclusao}
+
+
+def inv(h, status="complete", req=8):
+    return {"id": f"r{h}", "started_at": iso(h + 0.005), "finished_at": iso(h + 0.01), "status": status, "requests_used": req,
+            "request_limit": 100, "issues": []}
+
+
+def ciclo(h, **kw):
+    """Execucao do GitHub + coleta correspondente no inventario."""
+    return run(h, **kw), inv(h)
+
+
+def avaliar_janela(horas_ok, dias=7, extras_gh=(), extras_inv=(), previstas=24):
+    gh = [run(h) for h in horas_ok] + list(extras_gh)
+    iv = [inv(h) for h in horas_ok] + list(extras_inv)
+    return av.analisar_execucoes(gh, T0, T0 + dt.timedelta(days=dias), previstas, iv)
 
 
 class Workflow(unittest.TestCase):
@@ -39,12 +56,13 @@ class Workflow(unittest.TestCase):
         self.assertNotIn("--force", self.TXT)
         self.assertNotIn("push -f", self.TXT)
 
-    def test_unico_workflow_alterado_na_proposta_de_coleta(self):
+    def test_catalogo_reage_a_coleta_de_stories_mas_coalesce_commits(self):
         cat = (ROOT / ".github/workflows/catalogo.yml").read_text(encoding="utf-8")
         bloco = cat.split("workflow_run:")[1].split("types:")[0]
-        self.assertNotIn("Observar stories do Instagram", bloco)   # evita dobrar commits/builds a cada coleta horaria
-        for nome in ("Atualizar Metricas", "Observacoes de conta Meta", "Auditoria cruzada das redes"):
+        for nome in ("Observar stories do Instagram", "Atualizar Metricas", "Observacoes de conta Meta", "Auditoria cruzada das redes"):
             self.assertIn(nome, bloco)
+        self.assertLess(cat.index("decidir_publicacao_catalogo.py"), cat.index("Publicar somente o catalogo"))
+        self.assertIn("github.event.workflow_run.conclusion", cat)
 
     def test_painel_continua_com_limites_6_e_12_horas(self):
         cfg = json.loads((ROOT / "historico/interface/status-config.json").read_text(encoding="utf-8"))
@@ -55,31 +73,89 @@ class Workflow(unittest.TestCase):
 
 class Avaliador(unittest.TestCase):
     def test_cadencia_regular_atende_os_criterios(self):
-        runs = [run(h) for h in range(0, 168)]
-        m = av.analisar_execucoes(runs, T0, T0 + dt.timedelta(days=7), 24)
-        self.assertEqual((m["agendadas"], m["cobertura_agendada"], m["intervalo_maximo_h"], m["falhas"]), (168, 1.0, 1.0, 0))
+        m = avaliar_janela(range(0, 168))
+        self.assertEqual((m["previstas"], m["iniciadas"], m["validas"], m["falhas"]), (168, 168, 168, 0))
+        self.assertEqual((m["cobertura_efetiva"], m["cobertura_agendamento"]), (1.0, 1.0))
+        self.assertLessEqual(m["maior_intervalo_sem_coleta_valida_h"], 1.05)
         crit = {c["criterio"]: c["estado"] for c in av.avaliar(m)}
-        self.assertEqual(crit["cobertura_agendada"], "atende"); self.assertEqual(crit["intervalo_maximo_h"], "atende")
+        self.assertEqual(crit["cobertura_efetiva"], "atende"); self.assertEqual(crit["maior_intervalo_sem_coleta_valida_h"], "atende")
+
+    def test_regressao_138_horarias_seguidas_de_interrupcao_de_30_h(self):
+        """Caso da revisao: 168 previstas, 138 execucoes seguidas e depois 30 h sem coleta."""
+        m = avaliar_janela(range(0, 138))
+        self.assertEqual(m["previstas"], 168)
+        self.assertEqual(m["cobertura_efetiva"], round(138 / 168, 3))
+        self.assertGreaterEqual(m["maior_intervalo_sem_coleta_valida_h"], 29.9)        # da ultima coleta ao fim da janela
+        self.assertEqual(m["intervalos_acima_24h"], 1)
+        crit = {c["criterio"]: c["estado"] for c in av.avaliar(m)}
+        self.assertEqual(crit["maior_intervalo_sem_coleta_valida_h"], "NAO atende")
+        self.assertEqual(crit["intervalos_acima_24h"], "NAO atende")
+        self.assertEqual(crit["cobertura_efetiva"], "atende")        # a cobertura sozinha mascara a interrupcao: por isso ha 2 criterios
+
+    def test_intervalo_entre_coletas_validas_e_borda_inicial(self):
+        m = avaliar_janela([10, 11, 12, 50, 51])
+        self.assertEqual(m["intervalos_acima_24h"], 2)     # inicio->10 h (10 h nao) ; 12->50 = 38 h ; 51->fim
+        self.assertAlmostEqual(m["maior_intervalo_sem_coleta_valida_h"], 168 - 51.01, delta=0.1)
+
+    def test_janela_sem_execucoes_e_um_unico_intervalo(self):
+        m = av.analisar_execucoes([], T0, T0 + dt.timedelta(days=7), 24, [])
+        self.assertEqual((m["validas"], m["iniciadas"], m["cobertura_efetiva"]), (0, 0, 0.0))
+        self.assertEqual(m["maior_intervalo_sem_coleta_valida_h"], 168.0)
+        self.assertEqual(m["intervalos_acima_24h"], 1)
+
+    def test_janela_com_uma_unica_execucao_tem_dois_intervalos_de_borda(self):
+        m = avaliar_janela([84])
+        self.assertEqual(m["validas"], 1)
+        self.assertAlmostEqual(m["maior_intervalo_sem_coleta_valida_h"], 84.0, delta=0.1)
+        self.assertEqual(m["intervalos_acima_24h"], 2)
+
+    def test_falha_cancelamento_e_interrompida_nao_sao_coletas_validas(self):
+        gh = [run(1, "failure"), run(2, "cancelled"), run(3, status="in_progress", conclusao=None), run(4, "timed_out")]
+        m = av.analisar_execucoes(gh, T0, T0 + dt.timedelta(days=1), 24, [])
+        self.assertEqual((m["falhas"], m["cancelamentos"], m["interrompidas"], m["validas"], m["iniciadas"]), (2, 1, 1, 0, 4))
+        self.assertEqual(m["cobertura_agendamento"], round(4 / 24, 3))      # o agendador iniciou 4...
+        self.assertEqual(m["cobertura_efetiva"], 0.0)                         # ...mas nenhuma coleta valida
+        self.assertEqual(m["maior_intervalo_sem_coleta_valida_h"], 24.0)
+
+    def test_success_sem_publicacao_valida_nao_conta_como_coleta(self):
+        m = av.analisar_execucoes([run(1), run(2)], T0, T0 + dt.timedelta(days=1), 24, [inv(1)])
+        self.assertEqual((m["bem_sucedidas"], m["validas"], m["sem_publicacao_valida"]), (2, 1, 1))
+
+    def test_coleta_parcial_nao_e_valida_e_e_contada_a_parte(self):
+        gh = [run(1), run(2), run(3)]
+        iv = [inv(1), inv(2, status="partial"), inv(3, status="failed")]
+        m = av.analisar_execucoes(gh, T0, T0 + dt.timedelta(days=1), 24, iv)
+        self.assertEqual((m["validas"], m["parciais"]), (1, 2))
+        self.assertEqual(m["parciais_taxa"], round(2 / 3, 3))
+
+    def test_execucao_manual_conta_como_valida_mas_nao_como_agendada(self):
+        m = av.analisar_execucoes([run(1, evento="workflow_dispatch")], T0, T0 + dt.timedelta(days=1), 24, [inv(1)])
+        self.assertEqual((m["validas"], m["agendadas_iniciadas"]), (1, 0))
 
     def test_agendador_descartando_execucoes_nao_atende(self):
-        runs = [run(h) for h in range(0, 168, 8)]
-        m = av.analisar_execucoes(runs, T0, T0 + dt.timedelta(days=7), 24)
+        m = avaliar_janela(range(0, 168, 8))
         crit = {c["criterio"]: c["estado"] for c in av.avaliar(m)}
-        self.assertLess(m["cobertura_agendada"], 0.7); self.assertEqual(m["intervalo_maximo_h"], 8)
-        self.assertEqual(crit["cobertura_agendada"], "NAO atende"); self.assertEqual(crit["intervalo_maximo_h"], "NAO atende")
-
-    def test_falha_e_cancelamento_sao_contados_separadamente_e_manual_nao_conta_como_agendado(self):
-        runs = [run(0), run(1, "failure"), run(2, "cancelled"), run(3, evento="workflow_dispatch"), run(4, status="in_progress", conclusao=None)]
-        m = av.analisar_execucoes(runs, T0, T0 + dt.timedelta(days=1), 24)
-        self.assertEqual((m["falhas"], m["cancelamentos"], m["agendadas"], m["execucoes"]), (1, 1, 3, 4))
-
-    def test_intervalo_acima_de_24h_e_detectado(self):
-        m = av.analisar_execucoes([run(0), run(30)], T0, T0 + dt.timedelta(days=3), 24)
-        self.assertEqual((m["intervalos_acima_12h"], m["intervalos_acima_24h"]), (1, 1))
+        self.assertLess(m["cobertura_efetiva"], 0.7); self.assertEqual(crit["cobertura_efetiva"], "NAO atende")
+        self.assertEqual(crit["maior_intervalo_sem_coleta_valida_h"], "NAO atende")
 
     def test_sem_dados_nao_vira_aprovacao(self):
-        crit = {c["criterio"]: c["estado"] for c in av.avaliar({})}
-        self.assertTrue(all(v == "sem dados" for v in crit.values()))
+        crit = av.avaliar({})
+        self.assertTrue(all(c["estado"] == "sem dados" for c in crit))
+        self.assertIn("INCONCLUSIVO", av.relatorio({}, crit))
+
+    def test_relatorio_traz_os_campos_exigidos_e_separa_orcamento_interno_de_limite_da_meta(self):
+        m = avaliar_janela(range(0, 24), dias=1)
+        doc = json.loads((ROOT / "dados/stories.json").read_text(encoding="utf-8"))
+        m.update(av.analisar_inventario(doc, dt.datetime(2026, 1, 1, tzinfo=dt.timezone.utc), dt.datetime(2027, 1, 1, tzinfo=dt.timezone.utc)))
+        m.update(av.crescimento(1000, 4400, 1))
+        txt = av.relatorio(m, av.avaliar(m))
+        for campo in ("Execucoes previstas", "Execucoes iniciadas", "Bem-sucedidas", "efetivamente publicadas", "Falhas", "Cancelamentos",
+                      "Maior intervalo sem coleta valida", "Cobertura efetiva", "Cobertura de agendamento", "Orcamento INTERNO",
+                      "Uso dos limites reais da Meta", "Crescimento", "exclusivos da Meta", "exclusivos do Metricool", "preservado"):
+            self.assertIn(campo, txt, campo)
+        self.assertEqual(m["crescimento_stories_json_kb_dia"], round(3400 / 1024, 1))
+        self.assertIn("indisponivel", m["uso_dos_limites_da_meta"])
+        self.assertNotIn("2400", txt.replace(" ", ""))     # o teto interno diario nao e apresentado como quota da Meta
 
     def test_historico_preservado_detecta_reescrita(self):
         doc = json.loads((ROOT / "dados/stories.json").read_text(encoding="utf-8"))
@@ -97,6 +173,8 @@ class Avaliador(unittest.TestCase):
         m = av.analisar_inventario(doc, dt.datetime(2026, 1, 1, tzinfo=dt.timezone.utc), dt.datetime(2027, 1, 1, tzinfo=dt.timezone.utc))
         self.assertLessEqual(m["snapshots_por_story_execucao"], 1)
         self.assertEqual(m["execucoes_no_orcamento"], 0)
+        self.assertEqual(m["erros_categoria_servico"], 0)
+        self.assertEqual(m["orcamento_interno_por_execucao"], 100)
         self.assertLessEqual(m["latencia_max_h"], 24)
 
 
@@ -151,6 +229,62 @@ class Conciliacao(unittest.TestCase):
         linhas = [{"id": "999", "timestamp_utc": "20261212120000"}, {"id": next(iter(inv["stories"])), "timestamp_utc": "20261212130000"}]
         r = av.conciliar(inv, linhas, dt.datetime(2026, 12, 1, tzinfo=dt.timezone.utc), dt.datetime(2026, 12, 31, tzinfo=dt.timezone.utc))
         self.assertEqual((r["metricool_na_janela"], r["ausentes_no_inventario_meta"], r["ids_ausentes"]), (2, 1, ["999"]))
+
+
+class DecisaoCatalogo(unittest.TestCase):
+    """O catalogo atualiza a evidencia de stories sem um commit/build por coleta horaria e sem atrasar falhas."""
+
+    def cat(self, gerado, conclusao="success", estado="ok", extra=None, bytes_=100, ocorr=()):
+        c = {"gerado_em": gerado, "execucoes": {"obtido_em": gerado, "workflows": {"update-stories.yml": {
+            "estado": estado, "ocorrencias": list(ocorr), "ultima_conclusiva": {"conclusao": conclusao, "em": gerado}}, "outro.yml": {"estado": "ok"}}},
+            "supabase": {"obtido_em": gerado}, "arquivos": [{"caminho": "dados/stories.json", "bytes": bytes_}, {"caminho": "x", "bytes": 1}]}
+        if extra:
+            c.update(extra)
+        return c
+
+    def dec(self, antigo, novo, agora_h, conclusao="success", evento="workflow_run", wf=dc.WORKFLOW_STORIES):
+        agora = dt.datetime(2026, 12, 20, tzinfo=dt.timezone.utc) + dt.timedelta(hours=agora_h)
+        return dc.decidir(antigo, novo, evento, wf, conclusao, agora)
+
+    def test_sucesso_de_rotina_recente_nao_gera_commit(self):
+        ant = self.cat("2026-12-20T00:00:00Z"); nov = self.cat("2026-12-20T01:00:00Z", bytes_=999)
+        self.assertFalse(self.dec(ant, nov, 1)[0])
+
+    def test_sucesso_com_evidencia_velha_publica(self):
+        ant = self.cat("2026-12-20T00:00:00Z"); nov = self.cat("2026-12-20T02:10:00Z")
+        self.assertTrue(self.dec(ant, nov, 2.2)[0])
+
+    def test_falha_cancelamento_e_timeout_publicam_na_hora(self):
+        ant = self.cat("2026-12-20T00:00:00Z")
+        for c in ("failure", "cancelled", "timed_out"):
+            nov = self.cat("2026-12-20T00:10:00Z", conclusao=c, estado="atencao")
+            self.assertTrue(self.dec(ant, nov, 0.2, conclusao=c)[0], c)
+
+    def test_recuperacao_apos_falha_publica_na_hora(self):
+        ant = self.cat("2026-12-20T00:00:00Z", conclusao="failure", estado="atencao")
+        nov = self.cat("2026-12-20T00:30:00Z")
+        self.assertTrue(self.dec(ant, nov, 0.5)[0])
+
+    def test_mudanca_de_estado_ou_ocorrencia_publica(self):
+        ant = self.cat("2026-12-20T00:00:00Z")
+        self.assertTrue(self.dec(ant, self.cat("2026-12-20T00:30:00Z", estado="atrasada"), 0.5)[0])
+        self.assertTrue(self.dec(ant, self.cat("2026-12-20T00:30:00Z", ocorr=["x"]), 0.5)[0])
+
+    def test_mudanca_em_outra_fonte_publica(self):
+        ant = self.cat("2026-12-20T00:00:00Z"); nov = self.cat("2026-12-20T00:30:00Z")
+        nov["arquivos"][1]["bytes"] = 2
+        self.assertTrue(self.dec(ant, nov, 0.5)[0])
+
+    def test_outros_eventos_mantem_o_comportamento_anterior(self):
+        ant = self.cat("2026-12-20T00:00:00Z"); nov = self.cat("2026-12-20T00:10:00Z")
+        self.assertTrue(self.dec(ant, nov, 0.2, evento="schedule")[0])
+        self.assertTrue(self.dec(ant, nov, 0.2, wf="Atualizar Metricas")[0])
+
+    def test_limite_de_idade_fica_abaixo_do_limite_do_painel(self):
+        cfg = json.loads((ROOT / "historico/interface/status-config.json").read_text(encoding="utf-8"))
+        # evidencia de stories no catalogo: ate INTERVALO_H + 1 h de coleta < 6 h (limite 'atualizada' do painel para a classe 3h)
+        self.assertLess(dc.INTERVALO_H + 1 + 1, cfg["limites"]["3h"]["atualizada_horas"])
+
 
 
 if __name__ == "__main__":

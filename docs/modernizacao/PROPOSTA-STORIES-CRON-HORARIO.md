@@ -6,19 +6,28 @@ Branch exclusiva `claude/stories-cron-horario`. Nenhuma mudança no coletor (`sc
 | Arquivo | Mudança |
 |---|---|
 | `.github/workflows/update-stories.yml` | somente o cron: `17 0,3,6,9,12,15,18,21 * * *` → **`17 * * * *`** (24 execuções/dia, minuto 17, longe do início da hora) + comentário |
-| `.github/workflows/catalogo.yml` | retira "Observar stories do Instagram" dos gatilhos `workflow_run` (o catálogo continua regerado a cada 3 h e por outras coletas) — evita dobrar commits e builds do Pages |
+| `.github/workflows/catalogo.yml` + `scripts/decidir_publicacao_catalogo.py` | mantém "Observar stories do Instagram" em `workflow_run`, mas um passo novo **coalesce** os commits (§4a): falha/cancelamento/recuperação publicam na hora; sucessos de rotina, no máximo a cada 2 h |
 | `historico/interface/status-config.json` | `agendamento_por_dia` 8→24 e textos "a cada hora" (só para a nota de cadência; os limites 6 h/12 h não mudam) |
-| `scripts/avaliar_cadencia_stories.py` + testes | avaliador somente-leitura dos critérios (§7) |
+| `scripts/avaliar_cadencia_stories.py` + testes | avaliador somente-leitura (cobertura de agendamento × efetiva, intervalos entre coletas **válidas** incluindo bordas da janela) — §7 |
 
-## 2. Consumo da Graph API (estimativa)
-Medido em 68 execuções reais: requisições por execução = **2 + 2 × (stories ativos observados)**, com mediana 8, média 12,2, máximo 52, orçamento por execução 100 (`REQUEST_BUDGET`, `PAGE_BUDGET=5`). Stories publicados por dia: média 7,6 nos dias com story, máximo 25.
+## 2. Consumo da Graph API: quatro grandezas que não se misturam
+| # | Grandeza | Valor | Origem / confiabilidade |
+|---|---|---|---|
+| a | **Orçamento interno por execução** (`REQUEST_BUDGET=100`, `PAGE_BUDGET=5`) | 100 requisições/execução | Trava de segurança do **nosso** coletor. **Não é cota da Meta.** |
+| b | **Consumo observado** (`requests_used` em `dados/stories.json`, 68 execuções) | por execução: média 12,2, mediana 8, máx. 52; por dia: ~22 (média observada hoje) | Medido. Fórmula: 2 + 2 × (stories ativos). Stories/dia: média 7,6 nos dias com story, máx. 25 |
+| c | **Limites reais concedidos pela Meta** (uso do app / BUC) | **desconhecido** | O coletor **não grava** os cabeçalhos `X-App-Usage` / `X-Business-Use-Case-Usage`; logo **não há dado** para dizer que % do limite real é usado. Conferir no painel do aplicativo na Meta antes de aprovar |
+| d | **Estimativas diárias** (extrapolação, rotuladas como estimativa) | ver tabela | Média/pior dia × nº de execuções |
 
-| Cenário | Execuções/dia | Requisições/dia (média) | Requisições/dia (pior dia, 25 stories) |
+| Cenário (estimativa) | Execuções/dia | Requisições/dia (média) | Requisições/dia (pior dia, 25 stories) |
 |---|---|---|---|
 | Observado hoje (~22% do previsto) | ~1,8 | ~22 | ~94 |
 | Nominal atual (3 h) | 8 | ~140 | 416 |
 | **Proposta (1 h)** | 24 | **~410** | **~1.250** |
-Teto absoluto: 24 × 100 = 2.400/dia. O pior caso estimado é ~3× o nominal atual. **Não verifiquei a cota efetiva do aplicativo na Meta**: conferir no painel do aplicativo (uso de chamadas/BUC) antes de aprovar; se o limite diário para essa conta for inferior a ~1.250 chamadas, reduzir a frequência (ex.: a cada 2 h). O coletor já interrompe ao atingir o orçamento (`execucoes_no_orcamento` é critério de reversão).
+
+- O produto 24 × 100 = 2.400 é só o **máximo teórico do teto interno**; não é cota da Meta nem parâmetro de aprovação (o avaliador deixou de normalizar por ele).
+- O que os dados **permitem** avaliar: se alguma execução bateu o teto interno (`execucoes_no_orcamento`, hoje 0) e se houve erros da categoria `service` (HTTP 429/5xx e códigos 1, 2, 4, 17, 32, 613 — o único sinal indireto de limitação): **0 em 68 execuções**. O que **não** permitem: medir a folga frente ao limite real.
+- Recomendação ao revisor: antes do merge, ler o uso do app no painel da Meta (e, se desejado, uma melhoria separada e pequena para registrar os cabeçalhos de uso — **não incluída aqui**, pois exige mexer no coletor). Se o limite real para esse app for inferior a ~1.250 chamadas/dia, reduzir a frequência (ex.: 2 h).
+- Nenhum token ou credencial é lido, gravado ou exibido pelo avaliador.
 
 ## 3. GitHub Actions: limites e custo
 - O repositório é **público**: minutos de runner padrão gratuitos. Se virasse privado: ~1 min cobrado por execução (22 s arredondados) → ~720 min/mês contra 2.000 gratuitos no plano Free.
@@ -31,6 +40,20 @@ Teto absoluto: 24 × 100 = 2.400/dia. O pior caso estimado é ~3× o nominal atu
 - O workflow já valida: exatamente **1 execução nova** por rodada, histórico anterior idêntico (prefixo), **no máximo 1 snapshot novo por story por execução**, metadados e fingerprint da conta preservados. Nada disso muda: aumentar a frequência só aumenta o número de rodadas, não altera a semântica (cada rodada acrescenta, nunca reescreve).
 - Publicação: um único push comum, sem force; se o remoto mudou arquivos protegidos, bloqueia e preserva o inventário como artefato (7 dias). Mais rodadas ⇒ mais chances de corrida com outros commits do bot, mas a janela é de segundos e o rebase trata corridas em arquivos diferentes.
 - Duplicidade: stories são chaveados por ID; um mesmo story nunca é duplicado, só ganha snapshots.
+
+### 4a. Atualização do catálogo sem multiplicar commits e builds
+Problema: sem `workflow_run`, uma coleta bem-sucedida pode aparecer atrasada no painel (o catálogo só seria regerado a cada 3 h, e o agendador do GitHub também descarta execuções). Com `workflow_run` puro, cada coleta horária geraria um commit + build do Pages (24/dia a mais).
+
+Alternativa adotada: **manter o gatilho e decidir a publicação** (`scripts/decidir_publicacao_catalogo.py`, passo entre "Gerar catálogo" e "Publicar"). Se a decisão for "não publicar", o arquivo local é revertido, o `git diff` fica vazio e **não há commit nem build**.
+| Situação (evento `workflow_run` de stories) | Decisão |
+|---|---|
+| conclusão ≠ success (falha, cancelamento, timeout) | publica **na hora** |
+| mudança de estado/ocorrências do workflow, ou recuperação após não-sucesso | publica na hora |
+| mudança em qualquer outra fonte do catálogo | publica |
+| sucesso de rotina e catálogo anterior com < 2 h | **coalesce** (sem commit) |
+| sucesso de rotina e catálogo anterior com ≥ 2 h | publica |
+| outros eventos (agenda do catálogo, push, outras coletas) | comportamento anterior |
+Efeito: no máximo ~12 commits/dia de catálogo por causa de stories (contra 24); a evidência de stories no painel envelhece no máximo ~2 h (+ intervalo da coleta de 1 h = ~3 h) frente ao limite de 6 h do painel — um sucesso não aparece atrasado; falhas nunca são retardadas (não prejudica a identificação de falhas). Os testes cobrem cada linha da tabela. Alternativa descartada: consulta direta do painel à API do GitHub (60 req/h sem autenticação e dependência nova no cliente).
 
 ## 5. Crescimento dos dados (ponto de atenção)
 `dados/stories.json` tem 444 KB (219 stories, 387 snapshots de ~547 B, 68 execuções de ~478 B). Com observação horária, um story ativo por até 24 h acumula até ~24 snapshots (hoje 1,8 em média):
@@ -51,28 +74,38 @@ Dados reais atuais (conferidos por `tests/test_stories_cadencia.py`):
 - **Limites:** `views` do painel cobre só stories com inventário Meta (219 de 222); "cobertura dos valores (N de M)" já exibe essa lacuna. Os 3 só-Metricool têm 13–16 impressões (baixíssimo alcance).
 - **Sem reescrita histórica:** nada na proposta altera registros existentes.
 
-## 7. Monitoramento por 7 dias e critérios objetivos
-Usar `scripts/avaliar_cadencia_stories.py --inicio <data da mudança> --inventario-anterior <cópia de dados/stories.json do dia 0>` (somente leitura; `GITHUB_TOKEN` de leitura opcional) uma vez ao dia, e no 7º dia para a decisão. Marcos: D0 (cópia do inventário e baseline), D1, D3, D7.
+## 7. Monitoramento por 7 dias (experimento controlado) e critérios objetivos
+Usar `scripts/avaliar_cadencia_stories.py --inicio <data do merge> --inventario-anterior <cópia de dados/stories.json do dia 0>` (somente leitura; `GITHUB_TOKEN` de leitura opcional) uma vez ao dia e no 7º dia. Marcos: D0 (cópia do inventário e baseline), D1, D3, D7.
 
-| Critério | Regra de aprovação | Baseline 3 h (12/11–18/12) |
-|---|---|---|
-| Cobertura: execuções agendadas concluídas / previstas (24/dia) | ≥ 70% | 22% |
-| Maior intervalo entre execuções | ≤ 6 h | 28,9 h |
-| Intervalo p95 | ≤ 3 h | 23,5 h |
-| Intervalos > 12 h / > 24 h | 0 / 0 | 37 / 3 |
-| Falhas de execução | 0 | 0 |
-| Atraso p90 publicação → 1ª observação | ≤ 6 h | 15,2 h |
-| Maior atraso até a 1ª observação | ≤ 12 h (duro: < 24 h) | 19,4 h |
-| Stories do Metricool ausentes do inventário Meta | ≤ 1,4% e nenhum atribuível a lacuna | 1,4% (3/215) |
-| Requisições/dia (p95) ÷ orçamento diário (2.400) | ≤ 50% | 2,4% |
-| Execuções que bateram o orçamento por execução | 0 | 0 |
-| Histórico preservado (runs/snapshots anteriores idênticos) | verdadeiro | n/a |
-| Snapshots por story por execução | ≤ 1 | 1 |
-Acompanhamento adicional (informativo): cancelamentos (esperados em pequeno número), crescimento de `stories.json` (KB/dia), builds do Pages/dia, quantidade de alertas do painel (stories Meta deve sair de "atraso").
-**Aprovar:** todos os critérios atendidos no 7º dia. **Reverter** (voltar o cron para 3 h) se: ≥ 2 falhas em 24 h, qualquer intervalo > 24 h, histórico não preservado ou consumo p95 > 80% do orçamento. **Ajustar** (ex.: 2 h) se a cobertura ficar entre 40% e 70% ou o crescimento do arquivo passar de ~150 KB/dia.
+**Definições.** *Coleta válida* = execução `success` do GitHub **pareada** com uma execução `complete` no inventário (pareamento por horário de início). Execuções canceladas, interrompidas, com falha, `success` sem publicação no inventário e coletas parciais **não** são coletas válidas. *Cobertura de agendamento* = execuções iniciadas pelo agendador ÷ previstas (diz o que o GitHub entregou). *Cobertura efetiva* = horas previstas com ao menos uma coleta válida ÷ previstas (diz o que o painel recebeu). Intervalos sem coleta válida são medidos **incluindo as bordas**: início da janela → 1ª coleta válida, entre coletas válidas, última válida → fim da janela; janela sem execuções = um único intervalo do tamanho da janela; com uma única execução = dois intervalos de borda.
+
+**Relatório (gerado pelo avaliador):** execuções previstas, iniciadas, bem-sucedidas, efetivamente publicadas (válidas), parciais, concluídas sem publicação, falhas, cancelamentos/interrompidas; maior intervalo sem coleta válida; cobertura efetiva e de agendamento; consumo da API (observado por execução e por dia; orçamento interno; uso dos limites reais da Meta = indisponível); crescimento de `stories.json` (bytes antes/depois e KB/dia); novos IDs exclusivos da Meta e exclusivos do Metricool; preservação integral do histórico anterior; veredito.
+
+| Critério | Regra | Decisivo | Baseline 3 h (12/11–18/12) |
+|---|---|---|---|
+| Cobertura **efetiva** | ≥ 70% | sim | ~22% (agendamento) |
+| Cobertura de agendamento | ≥ 70% | informativo | 22% |
+| Maior intervalo sem coleta válida | ≤ 6 h | sim | 28,9 h |
+| Intervalos sem coleta válida > 12 h / > 24 h | 0 / 0 | sim | 37 / 3 |
+| Intervalo p95 | ≤ 3 h | informativo | 23,5 h |
+| Falhas de execução | 0 | sim | 0 |
+| Cancelamentos/interrompidas | ≤ 3 | informativo | 0 |
+| `success` sem publicação válida | 0 | sim | 0 |
+| Coletas parciais ÷ publicadas | ≤ 10% | informativo | 5,9% |
+| Erros Graph categoria `service` | 0 | sim | 0 |
+| Execuções que bateram o orçamento **interno** | 0 | sim | 0 |
+| Atraso p90 publicação → 1ª observação | ≤ 6 h | informativo | 15,2 h |
+| Maior atraso até a 1ª observação | ≤ 12 h (duro < 24 h) | sim | 19,4 h |
+| Metricool ausentes do inventário Meta | ≤ 1,4% | informativo | 1,4% |
+| Crescimento de `stories.json` | ≤ 150 KB/dia | informativo | ~0 |
+| Histórico preservado / snapshots por story por execução | verdadeiro / ≤ 1 | sim | n/a / 1 |
+
+**Aprovar:** todos os critérios decisivos atendidos nos 7 dias corridos.
+**Ajustar** (ex.: cron de 2 h): cobertura efetiva entre 50% e 70%, crescimento de `stories.json` acima de ~150 KB/dia ou um intervalo isolado > 12 h.
+**Reverter** (voltar o cron para `17 0,3,6,9,12,15,18,21 * * *`): ≥ 2 falhas em 24 h; qualquer intervalo sem coleta válida > 24 h; histórico não preservado; mais de 1 snapshot por story por execução; erros `service` em 2 execuções seguidas; ou aviso de limite da Meta.
 
 ## 8. Riscos e pendências para decisão
-1. Cota real da Graph API (verificar no painel da Meta).
+1. Limites reais da Graph API concedidos à Meta para o app: **não mensuráveis com os dados atuais** (verificar no painel da Meta).
 2. O agendador do GitHub continua sem garantia; a melhora é probabilística. Se a cobertura ficar < 40%, a alternativa (fora do escopo autorizado) seria um disparador externo.
 3. Crescimento do arquivo e do histórico Git (ver §5).
 4. A mudança só entra em vigor após o merge (e o cron lê o workflow da branch padrão).
