@@ -79,7 +79,7 @@ def report(data):
         "### Qualidade da coleta de stories",
         f"- Última execução: **{last.get('status')}** (listagem: {last.get('listing_status')}, insights: {last.get('insights_status')}).",
         f"- Versão da Graph API na última execução: **{last.get('api_version')}**; versões presentes no inventário: {', '.join(versions) or 'n/d'}.",
-        f"- Cabeçalho `source.api_version` (contrato inicial do arquivo): {data.get('source', {}).get('api_version')}.",
+        f"- Cabeçalho `source.api_version` (legado) / `api_version_initial`: {data.get('source', {}).get('api_version')} / {data.get('source', {}).get('api_version_initial', 'n/d (arquivo anterior à migração)')}. A versão efetiva de cada coleta está em `runs[].api_version`.",
         f"- Execuções consecutivas sem coleta completa: **{streak}**.",
         f"- Stories com visualizações confirmadas: {views}/{total}; com alcance confirmado: {reach}/{total}. "
         "Uma coleta incompleta não substitui valores confirmados.",

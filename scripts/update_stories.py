@@ -246,6 +246,7 @@ def parse_metric(payload, metric):
 def empty_document():
     return {"schema_version": 1,
             "source": {"provider": "meta_graph_api", "api_version": API_VERSION,
+                       "api_version_initial": API_VERSION,
                        "inventory_endpoint": "/{ig-user-id}/stories", "account_fingerprint": None},
             "timezone": LOCAL_ZONE, "stories": {}, "runs": []}
 
@@ -275,6 +276,10 @@ def validate_document(data, zone):
             raise ValueError()
         source = data["source"]
         if source.get("provider") != "meta_graph_api" or source.get("inventory_endpoint") != "/{ig-user-id}/stories" or not valid_version(source.get("api_version")):
+            raise ValueError()
+        # `api_version_initial` (opcional, arquivos anteriores à migração não o têm) registra a versão do contrato
+        # inicial do arquivo; a versão efetiva de cada coleta/métrica está em runs[].api_version e metrics[].api_version.
+        if "api_version_initial" in source and source["api_version_initial"] != source["api_version"]:
             raise ValueError()
         fingerprint = source.get("account_fingerprint")
         if fingerprint is not None and (not isinstance(fingerprint, str) or re.fullmatch(r"[0-9a-f]{64}", fingerprint) is None):
