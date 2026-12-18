@@ -1,32 +1,21 @@
-# Revisão da D1 — zeros não coletados (N/D)
+# D1 — zeros não coletados (N/D): histórico e retirada
 
-Substitui a regra anterior (`2214caf`), que convertia zero em n/d por **contradição interna** do registro
-(outras interações > 0) em **qualquer** ano/trimestre. Esse critério foi removido.
+## Situação atual: retirada
+Com o recorte temporal institucional (somente dados a partir de 1º/jan/2025), os zeros que a D1 tratava
+(visualizações de 2024 Q1–Q2 em Facebook, Instagram feed e stories) deixaram de ser exibidos. A função
+`flagUncollectedZeros`, o registro `UNCOLLECTED_REGISTRY` e seus testes foram removidos; os dados de
+2024 continuam intactos nos arquivos de `historico/data/`.
 
-## Regra atual
-`flagUncollectedZeros` só converte um zero em n/d (em memória; arquivos históricos intactos) quando
-**grupo + métrica + trimestre** constam como `comprovado` em `UNCOLLECTED_REGISTRY` (`historico/interface/app.js`),
-com evidência documental citada. Outras interações positivas **não** são prova. Zero fora do registro, ou em
-entradas `pendente`, permanece zero. Valores positivos nunca são alterados.
+## O que a revisão da D1 (commit `9fc5bbe`) havia estabelecido
+- A regra por contradição interna (outras interações > 0) foi descartada: não prova ausência de coleta.
+- Só havia conversão para n/d em (grupo, métrica, trimestre) com evidência documental citada:
+  visualizações em 2024 Q1–Q2 (Meta: "Introducing Views to simplify content"), 100% dos registros do trimestre
+  com zero. Entradas sem comprovação ficaram pendentes (impressões do Facebook, alcance de stories 2024,
+  visualizações 2024 Q3).
+- Impacto medido: 6 indicadores por trimestre (visualizações de 2024 Q1 e Q2 nas três bases); 489 de 495 idênticos.
 
-## Entradas
-| id | grupo | métrica | períodos | status |
-|---|---|---|---|---|
-| fb-views-2024-q1-q2 | Facebook | views | 2024 Q1–Q2 | comprovado |
-| igp-views-2024-q1-q2 | Instagram feed | views | 2024 Q1–Q2 | comprovado |
-| igs-views-2024-q1-q2 | Instagram stories | views | 2024 Q1–Q2 | comprovado |
-| fb-views-2024-q3 | Facebook | views | 2024 Q3 | pendente (112 zeros, mas há registros com valor > 0) |
-| igs-views-2024-q3 | Stories | views | 2024 Q3 | pendente (trimestre atravessa a adoção do Views) |
-| fb-impressions-all | Facebook | impressions | todos | pendente (sem documentação de não coleta na planilha) |
-| igs-reach-2024 | Stories | reach | 2024 Q1–Q4 | pendente (alcance sempre existiu; zero pode ser legítimo) |
-
-Evidência das entradas comprovadas: Meta, "Introducing Views to simplify content"
-(https://creators.facebook.com/blog/introducing-views-to-simplify-content) — Views substituiu Impressions/Plays
-(Instagram e, depois, Facebook, ambos em 2024; datas exatas não verificadas na página). Nos dados, nesses
-trimestres **100% dos registros** têm views = 0, e valores positivos aparecem só a partir de IG 2024 Q3 / FB 2024 Q4.
-
-## O que NÃO foi possível validar
-A documentação da Meta prova que a métrica não existia na plataforma no período; **não** prova como a planilha
-oficial foi preenchida (ela não está no repositório; README diz que zero é valor informado). Pede-se à Ascom
-confirmar as entradas `comprovado` e a origem das `pendente`. Para promover uma entrada pendente basta
-mudar `status` e citar `evidence` — sem isso, nada é convertido (há teste).
+## Pendente de validação institucional
+A documentação da Meta prova a indisponibilidade da métrica na plataforma, mas **não a forma como a planilha
+oficial foi preenchida**. A confirmação da origem das planilhas históricas depende da Ascom. Em 2025 em diante
+permanecem como informadas na planilha as impressões do Facebook (zero em todos os registros); se a Ascom confirmar que são campos não coletados, uma regra restrita a
+período e métrica poderá ser reintroduzida.

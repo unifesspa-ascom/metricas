@@ -100,15 +100,51 @@ test('filtros: Facebook 2025 1º trimestre mostra 153 postagens (consolidado) e 
   await context.close();
 });
 
-test('D1: visualizações do Facebook de 2024 (zeros não coletados) aparecem como n/d, sem apagar postagens', {skip}, async () => {
-  const {context, page} = await open([1366, 768]);
-  await page.selectOption('#year-select', '2024');
-  await page.selectOption('#period-select', '1');
-  await page.waitForFunction(() => document.querySelector('.stat-value')?.textContent.trim() === '79');
-  const c = await cards(page);
-  assert.equal(c.Postagens, '79');
-  assert.equal(c['Visualizações'], 'n/d');
-  assert.match(await page.textContent('#period-status'), /sem coleta comprovada/);
+test('recorte: 2024 não aparece nos seletores, comparativos, relatórios e exportações', {skip}, async () => {
+  const {context, page, errors} = await open([1366, 768]);
+  const years = await page.$$eval('#year-select option', o => o.map(x => x.value));
+  assert.ok(years.length > 0 && years.every(y => Number(y) >= 2025), years.join(','));
+  assert.ok(years.includes('2025'));
+  await page.selectOption('#year-select', '2025');
+  await page.waitForSelector('.historical-comparison');
+  const comparison = await page.$$eval('.historical-comparison .year-column h3', h => h.map(x => x.textContent.trim()));
+  assert.ok(comparison.length > 0 && !comparison.includes('2024'), comparison.join(','));
+  for (const [button, select] of [['#btnExport', '#export-year'], ['#btnReport', '#report-year']]) {
+    await page.click(button);
+    await page.waitForSelector(select, {state: 'visible', timeout: 15000});
+    const dialogYears = await page.$$eval(select + ' option', o => o.map(x => x.value));
+    assert.ok(dialogYears.length > 0 && dialogYears.every(y => Number(y) >= 2025), button + ' ' + dialogYears.join(','));
+    await page.keyboard.press('Escape');
+  }
+  // Títulos de postagens de 2025 podem citar "2024" no texto; verificamos apenas os controles e o comparativo.
+  const chrome = await page.$$eval('#period-status, .historical-comparison, select', e => e.map(x => x.textContent).join(' '));
+  assert.doesNotMatch(chrome, /\b2024\b/);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('recorte: parâmetros de URL não permitem consultar 2024', {skip}, async () => {
+  for (const q of ['?ano=2024', '?year=2024&quarter=1&periodo=2024Q1', '?rede=instagram&ano=2024&trimestre=2#2024']) {
+    const {context, page} = await open([1366, 768], 'index.html' + q);
+    assert.notEqual(await page.inputValue('#year-select'), '2024', q);
+    assert.ok((await page.$$eval('#year-select option', o => o.map(x => x.value))).every(y => Number(y) >= 2025), q);
+    assert.doesNotMatch(await page.textContent('#period-status'), /2024/, q);
+    await context.close();
+  }
+});
+
+test('recorte: Indicador RGI não oferece 2024 e mantém exercícios futuros', {skip}, async () => {
+  const resumo = ano => ({ano, sincronizado_em: '2026-12-01T00:00:00Z', resumo: {schema_version: 1, ano, registros: [{trimestre: 1, rede: 'facebook', formato: 'image', fonte: 'historico', quantidade: 3}], cobertura: []}});
+  const context = await browser.newContext({viewport: {width: 1366, height: 768}});
+  const page = await context.newPage();
+  const requests = [];
+  await page.route(/supabase\.co/, route => { requests.push(route.request().url()); return route.fulfill({status: 200, contentType: 'application/json', headers: {'access-control-allow-origin': '*'}, body: JSON.stringify([resumo(2028), resumo(2027), resumo(2025), resumo(2024)])}); });
+  await page.route(/fonts\.(googleapis|gstatic)\.com/, route => route.abort());
+  await page.goto(base + 'rgi.html', {waitUntil: 'networkidle'});
+  await page.waitForFunction(() => !document.querySelector('#rgi-year').disabled);
+  const years = await page.$$eval('#rgi-year option', o => o.map(x => x.value));
+  assert.deepEqual(years, ['2028', '2027', '2025']);
+  assert.ok(requests.some(u => /ano=gte\.2025/.test(u)));
   await context.close();
 });
 

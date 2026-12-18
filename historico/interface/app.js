@@ -138,51 +138,6 @@ function addFacebookViewsSupplement(bundle,snapshot){
  });
  return {...bundle,facebook:{...bundle.facebook,records},manifest:{...bundle.manifest,facebookViewsSupplement:{key,views,viewers,collectedOn:snapshot.collected_on,end:snapshot.end}}};
 }
-// Zeros só viram n/d quando o grupo, a métrica E o trimestre constam do registro abaixo, cada
-// entrada com evidência documental citada. Outras interações positivas no mesmo registro NÃO são
-// prova de ausência de coleta e não são usadas. Fora do escopo (ou em entradas "pendente"),
-// zero continua sendo zero. Em memória apenas: os arquivos históricos permanecem intactos.
-// Limite declarado: a documentação da Meta prova a indisponibilidade da métrica na plataforma
-// no período, mas a origem exata da planilha não está no repositório (confirmação da Ascom pendente).
-const META_VIEWS_DOC='Meta · "Introducing Views to simplify content" (https://creators.facebook.com/blog/introducing-views-to-simplify-content): Views passou a ser a métrica primária substituindo Impressions/Plays — Instagram a partir do 3º trim./2024, Facebook a partir do 4º trim./2024 (datas exatas a confirmar na página)';
-const UNCOLLECTED_REGISTRY=[
- {id:'fb-views-2024-q1-q2',group:'facebook',metric:'views',periods:['2024 Q1','2024 Q2'],status:'comprovado',evidence:[META_VIEWS_DOC]},
- {id:'igp-views-2024-q1-q2',group:'instagram-posts',metric:'views',periods:['2024 Q1','2024 Q2'],status:'comprovado',evidence:[META_VIEWS_DOC]},
- {id:'igs-views-2024-q1-q2',group:'instagram-stories',metric:'views',periods:['2024 Q1','2024 Q2'],status:'comprovado',evidence:[META_VIEWS_DOC]},
- {id:'fb-views-2024-q3',group:'facebook',metric:'views',periods:['2024 Q3'],status:'pendente',motivo:'o trimestre contém registros com visualizações > 0 (métrica coletada para parte das postagens); sem documentação que cubra o trimestre inteiro'},
- {id:'igs-views-2024-q3',group:'instagram-stories',metric:'views',periods:['2024 Q3'],status:'pendente',motivo:'trimestre atravessa a data de adoção do Views no Instagram'},
- {id:'fb-impressions-all',group:'facebook',metric:'impressions',periods:['*'],status:'pendente',motivo:'coluna zerada em todos os registros e trimestres, mas não há documentação de que a planilha não coletava; a Meta só descontinuou impressions na API em nov/2025 — confirmar com a Ascom'},
- {id:'igs-reach-2024',group:'instagram-stories',metric:'reach',periods:['2024 Q1','2024 Q2','2024 Q3','2024 Q4'],status:'pendente',motivo:'alcance sempre existiu na plataforma; zero pode ser dado legítimo ou falha de coleta — sem documentação'}
-];
-function flagUncollectedZeros(bundle,registry=UNCOLLECTED_REGISTRY){
- const flagged={};
- const out={...bundle};
- const active=registry.filter(e=>e.status==='comprovado'&&Array.isArray(e.evidence)&&e.evidence.length&&Array.isArray(e.periods));
- for(const group of new Set(active.map(e=>e.group))){
-  const doc=bundle[group];
-  if(!Array.isArray(doc?.records))continue;
-  const entries=active.filter(e=>e.group===group);
-  let changed=false;
-  const records=doc.records.map(r=>{
-   let next=null;
-   for(const e of entries){
-    if(r.metrics?.[e.metric]!==0)continue;
-    if(!e.periods.includes(r.year+' Q'+r.quarter))continue;
-    next??={...r,metrics:{...r.metrics},metric_sources:{...r.metric_sources}};
-    next.metrics[e.metric]=null;
-    next.metric_sources[e.metric]='Sem coleta comprovada · '+e.id+' (registro de ausência de coleta)';
-    const key=r.year+' Q'+r.quarter+' '+group,entry=flagged[key]??(flagged[key]={});
-    entry[e.metric]=(entry[e.metric]||0)+1;
-   }
-   if(next)changed=true;
-   return next??r;
-  });
-  if(changed)out[group]={...doc,records};
- }
- const uncollectedZeros={...bundle.manifest?.uncollectedZeros};
- for(const [key,fields] of Object.entries(flagged))uncollectedZeros[key]={...uncollectedZeros[key],...fields};
- return Object.keys(flagged).length?{...out,manifest:{...bundle.manifest,uncollectedZeros}}:bundle;
-}
 function quarterSource(state,manifest){
  return manifest.metricoolQuarters?.[Number(state.year)+' Q'+Number(state.quarter)]??(Number(state.year)===2026&&Number(state.quarter)===4?manifest.metricoolQuarter:null);
 }
@@ -245,11 +200,11 @@ function coverageNote(state,manifest){
   if(story)notes.push('Stories do Instagram · Meta e Metricool, sem duplicidades por ID · '+fmt(story.count)+' registros observados no trimestre, de '+dateBR(story.first)+' a '+dateBR(story.last)+'. Cobertura parcial; lacunas não representam zero. Sincronização: '+dateBR(story.synced?.slice(0,10))+'.');
   else if(feed||fallbacks.length||manifest.storyLoadFailed)notes.push('Stories adicionais indisponíveis neste recorte; nenhuma ausência foi tratada como zero.');
  }
- {const key=Number(state.year)+' Q'+Number(state.quarter),nets=state.network==='both'?['facebook','instagram']:[state.network];const total=Object.entries(manifest.uncollectedZeros||{}).filter(([k])=>k.startsWith(key+' ')&&nets.includes(k.endsWith('facebook')?'facebook':'instagram')).reduce((n,[,f])=>n+Math.max(...Object.values(f)),0);if(total)notes.push('Visualizações de '+fmt(total)+' registros sem coleta comprovada neste trimestre: a Meta ainda não oferecia a métrica Views no período (registro documentado em UNCOLLECTED_REGISTRY); o zero da planilha é exibido como n/d. Zeros fora desse registro permanecem zeros. O arquivo histórico original não foi alterado.');}
+
  return notes.join(' ');
 }
 function civilToday(now=new Date()){const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now);return ['year','month','day'].map(k=>parts.find(p=>p.type===k).value).join('-');}
-function navigationPeriods(manifest,now=new Date()){const today=civilToday(now),current=today.slice(0,4)+' Q'+Math.ceil(Number(today.slice(5,7))/3);return [...new Set([...manifest.periods,current])].sort();}
+function navigationPeriods(manifest,now=new Date()){const today=civilToday(now),current=today.slice(0,4)+' Q'+Math.ceil(Number(today.slice(5,7))/3);return [...new Set([...manifest.periods,current])].filter(FEATURES.inScope).sort();}
 function periodState(state,manifest,now=new Date()){const today=civilToday(now),year=Number(state.year),quarter=Number(state.quarter),start=new Date(Date.UTC(year,(quarter-1)*3,1)).toISOString().slice(0,10),end=new Date(Date.UTC(year,quarter*3,0)).toISOString().slice(0,10);return {start,end,today,status:today<start?'future':today>end?'historical':'current',hasSourcePeriod:manifest.periods.includes(year+' Q'+quarter),lastCollectionAt:null};}
 function yearSelection(state,year,periods){const qs=periods.filter(p=>p.startsWith(year+' Q')).map(p=>p.split(' Q')[1]);return {...state,year:String(year),quarter:qs.includes(state.quarter)?state.quarter:qs.at(-1)};}
 const NETWORK_OPTIONS=[['facebook','Facebook'],['instagram','Instagram'],['all','Consolidado']];
@@ -393,7 +348,7 @@ function mount(){
   if(data['instagram-stories'])return;
   if(!instagramLoad){
    instagramLoad=loadDocuments(['instagram-posts','instagram-stories']).then(async documents=>{
-    const bundle=flagUncollectedZeros(validateBundle({...data,...documents},['instagram-posts','instagram-stories']));
+    const bundle=FEATURES.applyTemporalCut(validateBundle({...data,...documents},['instagram-posts','instagram-stories']));
     data=quarterSnapshots.reduce((out,snapshot)=>addMetricoolQuarter(out,{...snapshot,records:{...snapshot.records,facebook:[]}}),bundle);
     try{if(metaInventory)data=addMetaFeedFallback(data,metaInventory,'instagram-posts');}catch(error){console.warn(error);}
     if(typeof RGI_SUPABASE_URL!=='undefined'){
@@ -488,7 +443,7 @@ function mount(){
  const metaViewsLoad=fetch(historicalAsset('../../dados/posts.json'),{cache:'no-cache',signal:AbortSignal.timeout(12000)}).then(r=>{if(!r.ok)throw Error('Coleta de publicações Meta indisponível');return r.json();}).catch(()=>null);
  const facebookStoryLoad=typeof RGI_SUPABASE_URL==='undefined'?Promise.resolve([]):fetch(RGI_SUPABASE_URL+'/rest/v1/metricas_facebook_stories_resumos?select=ano,trimestre,resumo,sincronizado_em&order=ano,trimestre',{headers:{apikey:RGI_SUPABASE_KEY},cache:'no-store',signal:AbortSignal.timeout(12000)}).then(r=>{if(!r.ok)throw Error('Stories Facebook indisponíveis');return r.json();}).catch(()=>null);
  Promise.all([loadDocuments(['manifest','summary','validation','facebook']),snapshotLoad,facebookStoryLoad,supplementLoad,metaViewsLoad]).then(([documents,snapshots,fbStories,supplement,metaViews])=>{
-  data=flagUncollectedZeros(validateBundle(documents,['facebook']));
+  data=FEATURES.applyTemporalCut(validateBundle(documents,['facebook']));
   for(const candidate of snapshots.filter(Boolean)){
    try{
     const emptyInstagram={records:[]};
@@ -508,6 +463,6 @@ function mount(){
   if(typeof location!=='undefined'&&new URLSearchParams(location.search).get('rede')==='instagram')selectNetwork('instagram');
  }).catch(error=>{$('content').innerHTML='<div class="panel empty"><strong>Não foi possível carregar a base histórica</strong>'+esc(error.message)+'. Sirva esta pasta por HTTP, conforme o README.</div>';});
 }
-return {GROUPS,flagUncollectedZeros,UNCOLLECTED_REGISTRY,addMetricoolQuarter,addMetaFeedFallback,addFacebookMetaViews,addFacebookViewsSupplement,addStoryObservations,addFacebookStoryObservations,coverageNote,valid,fmt,esc,safeURL,selectRecords,metricSum,ranking,monthly,distribution,commonQuarters,comparison,summaryCSV,validationNotes,validationBadge,validateBundle,civilToday,navigationPeriods,periodState,yearSelection,networkTabsHTML,periodStatusHTML,initialPeriod,periodOptions,uniqueRecords,isCollab,filterContent,metricValue,quarterMonthly,niceAxis,percentChange,individualMetricsHTML,reportMetric,reportModel,reportLabel,reportBars,reportMonthly,reportHighlights,reportDocument,historicalAsset,reportPoints,reportAxisLabel,mount};
+return {GROUPS,addMetricoolQuarter,addMetaFeedFallback,addFacebookMetaViews,addFacebookViewsSupplement,addStoryObservations,addFacebookStoryObservations,coverageNote,valid,fmt,esc,safeURL,selectRecords,metricSum,ranking,monthly,distribution,commonQuarters,comparison,summaryCSV,validationNotes,validationBadge,validateBundle,civilToday,navigationPeriods,periodState,yearSelection,networkTabsHTML,periodStatusHTML,initialPeriod,periodOptions,uniqueRecords,isCollab,filterContent,metricValue,quarterMonthly,niceAxis,percentChange,individualMetricsHTML,reportMetric,reportModel,reportLabel,reportBars,reportMonthly,reportHighlights,reportDocument,historicalAsset,reportPoints,reportAxisLabel,mount};
 });
 
