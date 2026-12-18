@@ -35,7 +35,7 @@ function addMetricoolQuarter(bundle,snapshot){
  const start=typeof snapshot.start==='string'?snapshot.start.match(/^(\d{4})-(01|04|07|10)-01$/):null;
  if(!start||snapshot.schema_version!==1||snapshot.source!=='Metricool'||!/^\d{4}-\d{2}-\d{2}$/.test(snapshot.end||'')||!/^\d{4}-\d{2}-\d{2}$/.test(snapshot.collected_on||''))throw Error('Carga do Metricool inválida.');
  const year=Number(start[1]),quarter=Math.ceil(Number(start[2])/3),key=year+' Q'+quarter,quarterEnd=new Date(Date.UTC(year,quarter*3,0)).toISOString().slice(0,10);
- if(key<'2026 Q4'||snapshot.end<snapshot.start||snapshot.end>quarterEnd||snapshot.end>snapshot.collected_on)throw Error('Período do Metricool inválido.');
+ if((bundle.manifest.historicalPeriods??bundle.manifest.periods).includes(key)||snapshot.end<snapshot.start||snapshot.end>quarterEnd||snapshot.end>snapshot.collected_on)throw Error('Período do Metricool inválido.');
  const documents={};
  for(const group of ['facebook','instagram-posts']){
   const records=snapshot.records[group],historical=bundle[group],seen=new Set(historical.records.map(r=>r.id));
@@ -107,11 +107,20 @@ function addFacebookMetaViews(bundle,collector){
  });
  return {...bundle,facebook:{...bundle.facebook,records},manifest:{...bundle.manifest,facebookMetaViewQuarters:quarters}};
 }
+// O período do suplemento vem do próprio arquivo: início no primeiro dia de um trimestre,
+// fim dentro do mesmo trimestre e coleta não anterior ao fim. Sem datas fixas no código.
+function supplementPeriod(snapshot){
+ const m=typeof snapshot?.start==='string'?snapshot.start.match(/^(\d{4})-(01|04|07|10)-01$/):null;
+ if(!m||!/^\d{4}-\d{2}-\d{2}$/.test(snapshot.end||'')||!/^\d{4}-\d{2}-\d{2}$/.test(snapshot.collected_on||''))return null;
+ const year=Number(m[1]),quarter=Math.ceil(Number(m[2])/3),quarterEnd=new Date(Date.UTC(year,quarter*3,0)).toISOString().slice(0,10);
+ if(snapshot.end<snapshot.start||snapshot.end>quarterEnd||snapshot.collected_on<snapshot.end)return null;
+ return {year,quarter,key:year+' Q'+quarter};
+}
 // Supplemental, lifetime post counters. Exact ID AND date match only; never
 // insert inventory, change historical quarters, or replace confirmed metrics.
 function addFacebookViewsSupplement(bundle,snapshot){
- if(snapshot?.schema_version!==1||snapshot.source!=='Supermetrics Facebook Insights'||snapshot.start!=='2026-10-01'||snapshot.end!=='2026-12-15'||snapshot.collected_on!=='2026-12-16'||snapshot.metric_ids?.views!=='post_media_views'||snapshot.metric_ids?.viewers!=='post_total_media_views_unique'||!Array.isArray(snapshot.records))throw Error('Suplemento de visualizações inválido.');
- const key='2026 Q4',consolidated=bundle.manifest.historicalPeriods??bundle.manifest.periods;
+ if(snapshot?.schema_version!==1||snapshot.source!=='Supermetrics Facebook Insights'||!supplementPeriod(snapshot)||snapshot.metric_ids?.views!=='post_media_views'||snapshot.metric_ids?.viewers!=='post_total_media_views_unique'||!Array.isArray(snapshot.records))throw Error('Suplemento de visualizações inválido.');
+ const period=supplementPeriod(snapshot),key=period.key,consolidated=bundle.manifest.historicalPeriods??bundle.manifest.periods;
  if(consolidated.includes(key)||!bundle.manifest.metricoolQuarters?.[key])return bundle;
  const byId=new Map();
  for(const r of snapshot.records){
@@ -120,11 +129,11 @@ function addFacebookViewsSupplement(bundle,snapshot){
  }
  let views=0,viewers=0;
  const records=bundle.facebook.records.map(r=>{
-  if(r.year!==2026||r.quarter!==4||r.network!=='facebook'||r.format==='story')return r;
+  if(r.year!==period.year||r.quarter!==period.quarter||r.network!=='facebook'||r.format==='story')return r;
   const match=byId.get(r.id);
   if(!match||match.date!==r.date)return r;
   const metrics={...r.metrics},metric_sources={...r.metric_sources};
-  for(const k of ['views','viewers'])if(!valid(metrics[k])){metrics[k]=match[k];metric_sources[k]='Supermetrics Facebook Insights · 16/12/2026';if(k==='views')views++;else viewers++;}
+  for(const k of ['views','viewers'])if(!valid(metrics[k])){metrics[k]=match[k];metric_sources[k]='Supermetrics Facebook Insights · '+dateBR(snapshot.collected_on);if(k==='views')views++;else viewers++;}
   return {...r,metrics,metric_sources};
  });
  return {...bundle,facebook:{...bundle.facebook,records},manifest:{...bundle.manifest,facebookViewsSupplement:{key,views,viewers,collectedOn:snapshot.collected_on,end:snapshot.end}}};
