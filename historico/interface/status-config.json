@@ -14,6 +14,12 @@
    "atencao_horas": 12
   }
  },
+ "consumo_api": {
+  "_doc": "Limites OPERACIONAIS PREVENTIVOS internos de monitoramento do consumo da Graph API (percentual do uso informado pela Meta nos cabecalhos). NAO sao limites oficiais da Meta.",
+  "atencao_percentual": 50,
+  "critico_percentual": 80,
+  "desatualizada_horas": 6
+ },
  "catalogo": {
   "arquivo": "historico/data/catalogo.json",
   "validade_horas": 72

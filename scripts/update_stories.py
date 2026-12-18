@@ -31,6 +31,7 @@ from pathlib import Path as _ConfigPath
 # Also support importlib loads by workflow guards and offline tests.
 sys.path.insert(0, str(_ConfigPath(__file__).resolve().parent))
 from meta_graph_config import graph_config, valid_version
+import graph_usage
 
 API_VERSION, BASE_URL = graph_config()
 DEFAULT_PAGE_ID = "447748898661292"
@@ -150,6 +151,7 @@ class Client:
         self.max_requests = max_requests
         self.used = 0
         self.stopped = False
+        self.usage = graph_usage.UsageAggregator(utc_now)   # so le cabecalhos de respostas ja feitas; nunca falha a coleta
 
     def get(self, path, params):
         if self.used >= self.max_requests:
@@ -162,6 +164,7 @@ class Client:
                                   params={**params, "access_token": self._token},
                                   timeout=TIMEOUT, allow_redirects=False) as response:
                 status = safe_number(response.status_code, http=True)
+                self.usage.observe(getattr(response, "headers", None))
                 try:
                     payload = response.json()
                 except ValueError:
@@ -558,6 +561,12 @@ def collect(data, client, page_id, zone, max_pages):
     run["finished_at"] = utc_now()
     run["requests_used"] = client.used
     run["issues"] = list(issues.records.values())
+    try:    # monitoramento de consumo: campo aditivo; ausencia ou falha = N/D e a coleta valida segue
+        usage = getattr(client, "usage", None)
+        if usage is not None:
+            run["meta_usage"] = usage.summary()
+    except Exception:
+        run.pop("meta_usage", None)
     result["runs"].append(run)
     validate_document(result, zone)
     return result, run
