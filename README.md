@@ -136,6 +136,9 @@ A opção `--sql` gera SQL de atualização, não executa o banco.
 
 ## Estado em 16/12/2026
 
+> Registro datado: os números desta seção descrevem a coleta de 16/12/2026 e não são atualizados
+> automaticamente. Para o estado atual, consulte o painel e o resumo diário dos workflows.
+
 - Q4/2026 parcial: 28 publicações Facebook da lista Metricool conciliadas
   com visualizações e visualizadores diretos Meta (15.978 visualizações
   na coleta verificada; valor sujeito a atualização).
