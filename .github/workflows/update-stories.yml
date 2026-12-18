@@ -155,6 +155,10 @@ jobs:
           print('JSON e historico validados. Nenhum identificador ou resposta bruta exibido.')
           PY
 
+      - name: Relatar qualidade da coleta e alertar coleta parcial (somente leitura)
+        if: ${{ always() && steps.validate.outcome == 'success' }}
+        run: python -B -X utf8 scripts/stories_alert.py dados/stories.json
+
       - name: Publicar somente o inventario validado
         id: publish
         env:
