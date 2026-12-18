@@ -115,7 +115,7 @@ def relatorio_coleta(nome, dados):
         runs = dados.get("runs")
         if isinstance(runs, list) and runs and isinstance(runs[-1], dict):
             r = runs[-1]
-            return {k: r.get(k) for k in ("status", "listing_status", "insights_status") if k in r}
+            return {k: r.get(k) for k in ("status", "listing_status", "pagination_status", "insights_status") if k in r}
     return None
 
 

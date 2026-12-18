@@ -15,6 +15,8 @@ on:
       - 'historico/interface/status-config.json'
       - 'scripts/gerar_catalogo.py'
       - '!historico/data/catalogo.json'
+  # A coleta horaria de stories dispara a regeneracao, mas scripts/decidir_publicacao_catalogo.py coalesce commits:
+  # falhas/cancelamentos/recuperacoes publicam na hora; sucessos de rotina, no maximo a cada 2 h.
   workflow_run:
     workflows:
       - 'Atualizar Metricas'
@@ -50,6 +52,12 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: python -B -X utf8 scripts/gerar_catalogo.py
+      - name: Decidir publicacao (coalescer coletas horarias de stories)
+        env:
+          EVENTO: ${{ github.event_name }}
+          WORKFLOW_ORIGEM: ${{ github.event.workflow_run.name }}
+          CONCLUSAO_ORIGEM: ${{ github.event.workflow_run.conclusion }}
+        run: python -B scripts/decidir_publicacao_catalogo.py --evento "$EVENTO" --workflow "$WORKFLOW_ORIGEM" --conclusao "$CONCLUSAO_ORIGEM"
       - name: Publicar somente o catalogo
         id: publicar
         run: |

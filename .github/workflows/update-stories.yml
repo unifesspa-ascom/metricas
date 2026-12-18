@@ -3,8 +3,10 @@ name: Observar stories do Instagram
 on:
   workflow_dispatch:
   # Brasilia: UTC-3 (America/Sao_Paulo). Rotina aprovada; cotas e atrasos devem ser monitorados.
+  # PROPOSTA (em revisao): de 8 execucoes/dia (a cada 3 h) para 24/dia (a cada hora), mantendo o minuto :17
+  # (longe do inicio da hora, quando o agendador do GitHub tem mais carga). Ver docs/modernizacao/PROPOSTA-STORIES-CRON-HORARIO.md.
   schedule:
-    - cron: '17 0,3,6,9,12,15,18,21 * * *'  # BRT: a cada 3h; captura observada, não garantida.
+    - cron: '17 * * * *'  # a cada hora, no minuto 17; captura observada, nao garantida (o GitHub pode atrasar ou descartar).
 
 permissions: {}
 
