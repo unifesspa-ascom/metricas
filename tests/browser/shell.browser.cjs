@@ -121,6 +121,36 @@ test('celular: menu recolhido por padrão, botão com aria-expanded, Enter/Espa�
   await context.close();
 });
 
+test('celular: ao escolher Facebook/Instagram pelo teclado, o foco vai ao título da página após o menu se fechar; Esc devolve o foco ao botão', {skip}, async () => {
+  for (const [alvo, titulo, aba] of [['instagram', 'Instagram', '#tab-instagram'], ['facebook', 'Facebook', '#tab-facebook']]) {
+    const {context, page} = await open(390, alvo === 'instagram' ? 'index.html' : 'index.html?rede=instagram');
+    await page.focus('#nav-toggle'); await page.keyboard.press('Enter');
+    await page.focus(aba); await page.keyboard.press('Enter');
+    await page.waitForFunction(t => document.body.dataset.network === t, alvo);
+    await page.waitForFunction(() => document.getElementById('app-nav').hidden);
+    await page.waitForTimeout(300);
+    const f = await page.evaluate(() => ({id: document.activeElement.id, txt: document.activeElement.textContent.trim(), tag: document.activeElement.tagName}));
+    assert.deepEqual(f, {id: 'page-title', txt: titulo, tag: 'H2'}, 'foco no título de ' + titulo);
+    assert.equal(await page.getAttribute('#nav-toggle', 'aria-expanded'), 'false');
+    // Esc continua devolvendo o foco ao botão do menu
+    await page.focus('#nav-toggle'); await page.keyboard.press('Enter'); await page.keyboard.press('Escape');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'nav-toggle');
+    await context.close();
+  }
+});
+
+test('celular: foco no título também funciona com a seleção por clique/toque e no desktop o foco permanece na aba', {skip}, async () => {
+  let {context, page} = await open(390, 'index.html');
+  await page.click('#nav-toggle'); await page.click('#tab-instagram');
+  await page.waitForFunction(() => document.body.dataset.network === 'instagram'); await page.waitForTimeout(300);
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'page-title');
+  await context.close();
+  ({context, page} = await open(1366, 'index.html'));
+  await page.click('#tab-instagram'); await page.waitForFunction(() => document.body.dataset.network === 'instagram'); await page.waitForTimeout(300);
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'tab-instagram');
+  await context.close();
+});
+
 test('celular: alvos do menu com pelo menos 44px de altura e botão de menu com nome acessível', {skip}, async () => {
   const {context, page} = await open(320, 'index.html');
   const b = await page.evaluate(() => { const r = document.getElementById('nav-toggle').getBoundingClientRect(); return [r.width, r.height, document.getElementById('nav-toggle').getAttribute('aria-label')]; });

@@ -388,7 +388,7 @@ function mount(){
    Object.assign(state,{view:'overview',network,rankMetric:rankings[network],rankFormat:'all',
     scope:'all',format:'all',collab:false,metric:network==='instagram'||facebookStorySource(state,data.manifest)?'count':'views',search:'',limit:5});
    render();
-   $('tab-'+network).focus();
+   if($('app-nav')?.hidden&&globalThis.NAVEGACAO)NAVEGACAO.focarTitulo(document);else $('tab-'+network).focus();
   };
   if(network==='instagram')loadForAction(activate);
   else activate();

@@ -65,17 +65,19 @@ function menuRecolhivel(win,doc){
  let aberto=false;
  function definir(v,devolverFoco){aberto=v;aplicar(v);if(v&&mq.matches){const primeiro=nav.querySelector('[tabindex="0"],a[href],button:not([tabindex="-1"])');if(primeiro)primeiro.focus();}if(!v&&devolverFoco)botao.focus();}
  botao.addEventListener('click',()=>definir(!aberto));
- nav.addEventListener('click',e=>{if(mq.matches&&e.target.closest('a,button'))definir(false);});
+ nav.addEventListener('click',e=>{if(!mq.matches||!e.target.closest('a,button'))return;definir(false);if(e.target.closest('[role=tab]'))focarTitulo(doc);});
  doc.addEventListener('keydown',e=>{if(e.key==='Escape'&&mq.matches&&aberto){const dentro=nav.contains(doc.activeElement)||doc.activeElement===botao;definir(false,dentro);}});
  const mudou=()=>{aberto=false;aplicar(false);};
  if(mq.addEventListener)mq.addEventListener('change',mudou);else mq.addListener(mudou);
  aplicar(false);doc.documentElement.classList.add('nav-js');
  return {definir};
 }
+// Após escolher uma rede no menu móvel (que se recolhe), o foco vai ao título principal da página selecionada.
+function focarTitulo(doc){const h=doc.getElementById('page-title')||doc.querySelector('main h1, main h2');if(!h)return false;if(!h.hasAttribute('tabindex'))h.setAttribute('tabindex','-1');h.focus();return doc.activeElement===h;}
 function iniciar(win,doc){
  const pagina=doc.body.dataset.pagina||'index';
  montar(doc,pagina);menuRecolhivel(win,doc);
 }
 if(typeof document!=='undefined'&&typeof window!=='undefined')iniciar(window,document);
-return {GRUPOS,DESTINOS,ICONES,BREAKPOINT,visiveis,agrupados,html,iconeRede,montar,menuRecolhivel};
+return {focarTitulo,GRUPOS,DESTINOS,ICONES,BREAKPOINT,visiveis,agrupados,html,iconeRede,montar,menuRecolhivel};
 });

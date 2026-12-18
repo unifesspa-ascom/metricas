@@ -50,11 +50,11 @@ test('páginas: botão de menu acessível, aside .app-nav, scripts e CSS com o t
     for (const name of ['shell.css', 'painel.css', 'navegacao.js']) {
       const u = [...h.matchAll(/(?:src|href)="([^"]*)"/g)].map(m => m[1]).filter(x => x.split('?')[0].endsWith(name));
       assert.equal(u.length, 1, f + ' ' + name);
-      assert.ok(u[0].endsWith('?v=' + TOKEN), f + ' ' + u[0]);
+      assert.ok(u[0].endsWith('?v=' + (name === 'navegacao.js' ? 'e1-foco' : TOKEN)), f + ' ' + u[0]);
     }
   }
   const idx = read('index.html');
-  assert.ok(/interface\/app\.js\?v=e1-shell/.test(idx));
+  assert.ok(/interface\/app\.js\?v=e1-foco/.test(idx));
   assert.ok(idx.indexOf('navegacao.js') < idx.indexOf('interface/app.js'), 'navegacao.js precisa carregar antes de app.js (cria #tabs)');
   assert.ok(/strategy\.css\?v=e1-shell/.test(idx) && /rgi\.css\?v=e1-shell/.test(read('rgi.html')));
 });
