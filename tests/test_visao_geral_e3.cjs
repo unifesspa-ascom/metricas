@@ -125,7 +125,7 @@ test('Stories do Instagram em linha separada; Facebook só mostra stories observ
  assert.equal(ind(m,'instagram','publicacoes').valor,2,'feed não inclui stories');
  assert.equal(ig.stories.publicacoes,1);assert.equal(ig.stories.visualizacoes,900);
  assert.equal(ind(m,'facebook','publicacoes').valor,2,'story do Facebook fora do feed');
- assert.equal(f.stories.publicacoes,1);assert.match(f.stories.titulo,/observados/);
+ assert.equal(f.stories.publicacoes,1);assert.match(f.stories.detalhe,/Observados pelo Metricool/);   // E3 r2: título único "Stories" + detalhe da fonte
  assert.equal(M({ano:2025,tri:1}).redes[0].stories,null,'sem stories observados, sem linha');
  assert.ok(M({ano:2025,tri:1}).redes[1].stories,'Instagram sempre exibe a linha de stories (n/d quando ausente)');
  assert.equal(M({ano:2025,tri:1}).redes[1].stories.publicacoes,null);
@@ -196,18 +196,20 @@ test('destaques por publicação do feed (sem stories), com cobertura e sem conc
  assert.equal(m.redes[0].destaques.views.valor,400);assert.equal(m.redes[1].destaques.views.valor,7000);
  assert.equal(m.redes[1].destaques.interacoes.valor,240);
  const nd=M({ano:2025,tri:2});assert.equal(nd.redes[0].destaques.views,null);
- assert.match(VG.html(nd,deps),/n\/d · sem publicações com valor informado/);
+ assert.match(VG.html(nd,deps),/n\/d: nenhuma publicação com valor informado neste período/);   // E3 r2: texto reescrito
 });
 
 test('HTML: texto D7, metodologia expansível, cores/ícone da rede, gráficos acessíveis, escape de conteúdo',()=>{
  const m=M({}),h=VG.html(m,deps);
  assert.ok(h.includes('Os indicadores apresentam os resultados de cada rede social no período selecionado. Os dados podem ter diferentes datas de atualização. Valores indisponíveis são identificados por n/d.'));
- assert.match(h,/<details class="vg-metodologia"[^>]*><summary>Metodologia detalhada<\/summary>/);
+ assert.match(h,/<details class="vg-como" id="vg-como-ler"><summary>Como ler esta página<\/summary>/);   // E3 r2: bloco único recolhível, fechado
+ assert.ok(!/<details class="vg-como"[^>]*\bopen\b/.test(h),'Como ler começa fechado');
+ for(const t of ['Origem dos dados','Diferenças entre as redes','Cobertura dos valores','Períodos parciais','>n/d<','Critérios de comparação','Limitações e recorte'])assert.ok(h.includes(t),t);
  assert.match(h,/--vg-cor:#4975bd/);assert.match(h,/--vg-cor:#126c4b/);
  assert.equal((h.match(/role="img"/g)||[]).length,4);assert.equal((h.match(/Ver dados do gráfico/g)||[]).length,4);
  assert.ok(!h.includes('<img src=x'),'título hostil escapado');assert.match(h,/&lt;img src=x/);
  assert.match(h,/href="https:\/\/www\.facebook\.com\/unifesspaoficial\/posts\/abc"[^>]*rel="noopener noreferrer"/);
- assert.match(h,/Situação das coletas/);assert.match(h,/href="status.html"/);
+ assert.match(h,/aria-label="Situação das coletas"/);assert.match(h,/href="status.html"/);
  for(const nome of ['Seguidores','Publicações','Visualizações','Interações'])assert.ok(h.includes('>'+nome+'<'));
  assert.ok(!/vg-card-title">(Alcance|Interações por mil)|por mil visualizações/i.test(h),'sem alcance somado nem fórmulas novas (D5)');
 });
@@ -217,7 +219,7 @@ test('faixa de status: usa o resumo do E6, falha de uma rede não oculta as dema
  const m=VG.montarModelo({...base,status:st},E({}),HOJE,deps),h=VG.html(m,deps);
  assert.match(h,/5 de 7 fontes atualizadas · 1 com atenção · 1 com falha/);
  assert.match(h,/data-coleta="falha"/);assert.match(h,/Falha na coleta/);assert.match(h,/Coleta atualizada/);
- const semCat=VG.html(M({}),deps);assert.match(semCat,/Situação das coletas:<\/strong> indisponível/);assert.match(semCat,/Status da coleta indisponível/);
+ const semCat=VG.html(M({}),deps);assert.match(semCat,/Coletas:<\/strong> situação indisponível/);assert.match(semCat,/Status da coleta indisponível/);
 });
 
 test('recorte institucional: anos anteriores a 2025 e valores inválidos não geram modelo',()=>{
@@ -229,4 +231,59 @@ test('recorte institucional: anos anteriores a 2025 e valores inválidos não ge
 test('o módulo é puro: não toca DOM, rede nem relógio',()=>{
  const src=require('node:fs').readFileSync(require.resolve('../historico/interface/visao-geral.js'),'utf8');
  for(const proibido of [/\bdocument\./,/\bwindow\./,/\bfetch\(/,/Date\.now/,/new Date\(\)/,/XMLHttpRequest/,/localStorage|sessionStorage/])assert.ok(!proibido.test(src),String(proibido));
+});
+
+// ---------- E3 r2: linguagem institucional, destaques, stories indisponíveis, gráficos ----------
+test('r2: rótulos institucionais dos formatos (valores originais preservados nos dados)',()=>{
+ assert.equal(VG.rotuloFormato('instagram','carousel','FEED_CAROUSEL_ALBUM'),'Carrossel');
+ assert.equal(VG.rotuloFormato('facebook','image','photo'),'Foto');
+ assert.equal(VG.rotuloFormato('instagram','image','FEED_IMAGE'),'Imagem');
+ assert.equal(VG.rotuloFormato('facebook','album','album'),'Álbum');
+ assert.equal(VG.rotuloFormato('facebook','video','video'),'Vídeo');
+ assert.equal(VG.rotuloFormato('instagram','reel','Reel'),'Reel');
+ assert.equal(VG.rotuloFormato('facebook','','PHOTO'),'Foto');
+ assert.equal(VG.rotuloFormato('x','desconhecido','ZZ_QQ'),'','código desconhecido nunca é exibido');
+ const r=fb.find(x=>x.format==='story');assert.equal(r.format,'story','dados originais intactos');
+});
+test('r2: destaque sem título usa texto institucional (formato + data), sem códigos',()=>{
+ const sem=[row('facebook','2026-08-12',{reactions:1,comments:0,shares:0,views:900},{format:'album',resto:{title:''}}),row('facebook','2026-08-13',{reactions:1,comments:0,shares:0,views:10}),row('facebook','2026-08-14',{reactions:1,comments:0,shares:0,views:20})];
+ const m=VG.montarModelo({...base,facebook:sem},E({}),HOJE,deps),d=m.redes[0].destaques.views;
+ assert.equal(d.titulo,'Álbum de 12/08/2026 (legenda indisponível)');assert.equal(d.formato,'Álbum');
+ const h=VG.html(m,{...deps});assert.ok(!/\balbum\b/.test(h.replace(/Álbum/g,'')),'sem código bruto');
+});
+test('r2: destaque só é indicado com cobertura suficiente (≥ 50% das publicações com valor)',()=>{
+ const f=[row('facebook','2026-08-01',{reactions:1,comments:0,shares:0,views:100}),row('facebook','2026-08-02',{reactions:1,comments:0,shares:0,views:null}),row('facebook','2026-08-03',{reactions:1,comments:0,shares:0,views:null}),row('facebook','2026-08-04',{reactions:1,comments:0,shares:0,views:null})];
+ const m=VG.montarModelo({...base,facebook:f},E({}),HOJE,deps);
+ assert.equal(m.redes[0].destaques.views.insuficiente,true);
+ assert.match(VG.html(m,deps),/Cobertura insuficiente para indicar um destaque \(1 de 4 publicações com valor\)/);
+ assert.equal(m.redes[0].destaques.interacoes.insuficiente,false);
+ assert.match(VG.html(m,deps),/Considera somente publicações do feed/);
+});
+test('r2: stories com fonte indisponível aparecem como indisponíveis (n/d), nunca como zero',()=>{
+ const m=VG.montarModelo({...base,storiesIndisponiveis:{facebook:true,instagram:true},instagramStories:[]},E({ano:2025,tri:1}),HOJE,deps);
+ assert.equal(m.redes[1].stories.indisponivel,true);assert.equal(m.redes[1].stories.publicacoes,null);
+ assert.equal(m.redes[0].stories.indisponivel,true);
+ assert.match(VG.html(m,deps),/Fonte de stories indisponível no momento \(n\/d, não é zero\)/);
+});
+test('r2: gráfico — zero informado vira barra mínima com valor 0; n/d e futuro não são zero; largura real sem encolher',()=>{
+ const pts=[{rotulo:'jan/26',eixo:'jan',valor:0,conhecidos:2,total:2},{rotulo:'fev/26',eixo:'fev',valor:null,futuro:false},{rotulo:'mar/26',eixo:'mar',valor:null,futuro:true},{rotulo:'abr/26',eixo:'abr',valor:40,parcial:true,conhecidos:1,total:2}];
+ const svg=VG.graficoSVG(pts,'#123456','Teste',app.esc,420);
+ assert.match(svg,/width="420" height="\d+" viewBox="0 0 420 /);
+ assert.equal((svg.match(/<rect /g)||[]).length,2,'barras só onde há valor (inclui o zero)');
+ assert.match(svg,/>0<\/text>/);assert.match(svg,/>n\/d<\/text>/);assert.match(svg,/>—<\/text>/);
+ assert.match(svg,/stroke-dasharray/);assert.doesNotMatch(svg,/<polyline|<path d="M/);
+ assert.match(svg,/sem registros na base \(não é zero\)/);assert.match(svg,/período futuro/);assert.match(svg,/dado parcial/);
+ assert.match(VG.graficoSVG(pts,'#000','t',app.esc,50),/width="280"/,'largura mínima');
+});
+test('r2: "Como ler" contém todas as explicações exigidas e começa fechado',()=>{
+ const h=VG.html(M({}),deps);
+ assert.match(h,/<details class="vg-como" id="vg-como-ler">/);
+ for(const t of ['Origem dos dados','Diferenças entre as redes','Cobertura dos valores','Períodos parciais','Critérios de comparação','Limitações e recorte','n/d indica informação indisponível'])assert.ok(h.includes(t),t);
+});
+test('r2: rótulos curtos de comparação por tipo de período (E2 preservada)',()=>{
+ assert.equal(PERIODOS.rotuloComparacao('anterior','trimestre'),'Trimestre anterior');
+ assert.equal(PERIODOS.rotuloComparacao('ano-anterior','trimestre'),'Mesmo trimestre do ano anterior');
+ assert.equal(PERIODOS.rotuloComparacao('anterior','mes'),'Mês anterior');assert.equal(PERIODOS.rotuloComparacao('ano-anterior','mes'),'Mesmo mês do ano anterior');
+ assert.equal(PERIODOS.rotuloComparacao('anterior','ano'),'Ano anterior');assert.equal(PERIODOS.rotuloComparacao('nenhuma','ano'),'Sem comparação');
+ assert.equal(PERIODOS.NOMES_MODO.anterior,'Período imediatamente anterior','nomes longos da E2 permanecem disponíveis');
 });

@@ -17,6 +17,19 @@ const REDES=[
 ];
 const MESES_CURTOS=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 const TEXTO_COMO_LER='Os indicadores apresentam os resultados de cada rede social no período selecionado. Os dados podem ter diferentes datas de atualização. Valores indisponíveis são identificados por n/d.';
+/* Rótulos institucionais dos formatos (os valores originais permanecem nos arquivos de dados). */
+const FORMATOS={image:'Imagem',carousel:'Carrossel',reel:'Reel',video:'Vídeo',album:'Álbum',link:'Link',text:'Texto',story:'Story'};
+const FORMATOS_BRUTOS={FEED_CAROUSEL_ALBUM:'Carrossel',CAROUSEL_ALBUM:'Carrossel',FEED_IMAGE:'Imagem',IMAGE:'Imagem',PHOTO:'Foto',ALBUM:'Álbum',VIDEO:'Vídeo',FEED_VIDEO:'Vídeo',REEL:'Reel',REELS:'Reel',LINK:'Link',STATUS:'Texto',TEXT:'Texto',STORY:'Story',STORIES:'Story'};
+function rotuloFormato(rede,formato,bruto){
+ const f=String(formato||'').toLowerCase();
+ if(rede==='facebook'&&f==='image')return 'Foto';
+ if(FORMATOS[f])return FORMATOS[f];
+ const b=String(bruto||'').trim(),k=b.toUpperCase().replace(/[\s-]+/g,'_');
+ if(FORMATOS_BRUTOS[k])return FORMATOS_BRUTOS[k];
+ return '';
+}
+/* Destaques só são indicados quando ao menos metade das publicações do feed tem o valor da métrica (e há pelo menos 3). */
+const COBERTURA_MIN_DESTAQUE=0.5,MIN_PUBLICACOES_DESTAQUE=3;
 const NAO_DISPONIVEL={value:null,known:0,total:0,partial:true};
 
 const dataBR=v=>/^\d{4}-\d{2}-\d{2}/.test(v||'')?v.slice(0,10).split('-').reverse().join('/'):'n/d';
@@ -57,13 +70,13 @@ function baldes(p,hoje){
   return Array.from({length:total},(_,i)=>{const d=p.ano+'-'+dois(p.mes)+'-'+dois(i+1);return {chave:d,rotulo:String(i+1),prefixo:d,futuro:d>hoje};});
  }
  const meses=p.tipo==='ano'?Array.from({length:12},(_,i)=>i+1):[0,1,2].map(i=>(p.trimestre-1)*3+i+1);
- return meses.map(m=>{const k=p.ano+'-'+dois(m);return {chave:k,rotulo:MESES_CURTOS[m-1]+'/'+String(p.ano).slice(2),prefixo:k,futuro:k+'-01'>hoje};});
+ return meses.map(m=>{const k=p.ano+'-'+dois(m);return {chave:k,rotulo:MESES_CURTOS[m-1]+'/'+String(p.ano).slice(2),eixo:p.tipo==='ano'?MESES_CURTOS[m-1]:MESES_CURTOS[m-1]+'/'+String(p.ano).slice(2),prefixo:k,futuro:k+'-01'>hoje};});
 }
 function serie(rows,metrica,p,hoje,temFonte,deps){
  return baldes(p,hoje).map(b=>{
   const sel=temFonte?rows.filter(r=>r.date.slice(0,b.prefixo.length)===b.prefixo):[];
   const res=sel.length?deps.metricSum(sel,metrica):NAO_DISPONIVEL;
-  return {chave:b.chave,rotulo:b.rotulo,futuro:b.futuro,valor:res.value,conhecidos:res.known,total:res.total,parcial:Boolean(res.partial&&res.value!==null)};
+  return {chave:b.chave,rotulo:b.rotulo,eixo:b.eixo||b.rotulo,futuro:b.futuro,valor:res.value,conhecidos:res.known,total:res.total,parcial:Boolean(res.partial&&res.value!==null)};
  });
 }
 
@@ -74,11 +87,14 @@ function variacaoTexto(v){
  return {estado:v.estado,texto:'Sem variação percentual',motivo:v.motivo||'',pct:null,abs:v.abs??null};
 }
 
-function destaque(rows,metrica,deps){
+function destaque(rows,metrica,deps,rede){
  const r=deps.ranking(rows,metrica,1);
  const top=r.rows[0];
- if(!top)return null;
- return {titulo:trunca(top.title,110)||'(sem título informado)',data:top.date,formato:top.source_format||top.format||'',valor:deps.metricValue(top,metrica),url:deps.safeURL?(deps.safeURL(top.url)?top.url:''):'',elegiveis:r.eligible,total:r.total};
+ if(!top)return {vazio:true,elegiveis:0,total:r.total||rows.length};
+ const formato=rotuloFormato(rede,top.format,top.source_format);
+ const insuficiente=r.total>0&&(r.eligible<MIN_PUBLICACOES_DESTAQUE&&r.total>=MIN_PUBLICACOES_DESTAQUE||r.eligible/r.total<COBERTURA_MIN_DESTAQUE);
+ const titulo=trunca(top.title,110);
+ return {titulo:titulo||((formato||'Publicação')+' de '+dataBR(top.date)+' (legenda indisponível)'),semTitulo:!titulo,data:top.date,formato,valor:deps.metricValue(top,metrica),url:deps.safeURL?(deps.safeURL(top.url)?top.url:''):'',elegiveis:r.eligible,total:r.total,insuficiente};
 }
 
 function statusDaRede(status,rede){
@@ -129,16 +145,19 @@ function montarModelo(ent,estado,hoje,deps){
     variacao:null,
     nota:segOk?'Último valor observado no período, em '+dataBR(seg.last)+(seg.source?' · '+seg.source:''):'Sem observação de seguidores neste período'},
    {id:'publicacoes',titulo:'Publicações',valor:pub.value,cobertura:cob(pub),variacao:comparar('count',pub),
-    nota:R.id==='instagram'?'Feed e reels · IDs únicos':'Feed e reels · IDs únicos'},
+    nota:'Feed e reels · IDs únicos'},
    {id:'visualizacoes',titulo:'Visualizações',valor:vis.value,cobertura:cob(vis),variacao:comparar('views',vis),nota:'Acumuladas por publicação do feed'},
    {id:'interacoes',titulo:'Interações',valor:inter.value,cobertura:cob(inter),variacao:comparar('interactions',inter),
     nota:R.id==='facebook'?'Reações + comentários + compartilhamentos':'Curtidas + comentários + compartilhamentos + salvamentos'}
   ];
   const st=linhas?linhas.stories:[];
   const sPub=conhecido(st,'count',tem,deps),sVis=conhecido(st,'views',tem,deps);
-  const mostrarStories=R.id==='instagram'||st.length>0;
+  const falhaStories=Boolean(ent.storiesIndisponiveis&&ent.storiesIndisponiveis[R.id]);
+  const mostrarStories=R.id==='instagram'||st.length>0||falhaStories;
   const stories=mostrarStories?{
-   titulo:R.id==='instagram'?'Stories (separados do feed)':'Stories observados (separados do feed; cobertura parcial)',
+   titulo:'Stories',
+   detalhe:R.id==='instagram'?'Separados do feed; fonte e cobertura próprias.':'Observados pelo Metricool; separados do feed, sem visualizações disponíveis.',
+   indisponivel:falhaStories&&!st.length,
    publicacoes:sPub.value,publicacoesCobertura:cob(sPub),visualizacoes:sVis.value,visualizacoesCobertura:cob(sVis)}:null;
   const sPublic=serie(feed,'count',p,hoje,tem,deps),sViews=serie(feed,'views',p,hoje,tem,deps);
   const conhecidosViews=sViews.filter(x=>valido(x.valor));
@@ -149,7 +168,7 @@ function montarModelo(ent,estado,hoje,deps){
    indicadores,stories,
    comparacao:{ok:res.ok,codigo:res.codigo,motivo:res.motivo||'',base:res.ok?PERIODOS.rotulo(res.base):(res.base&&PERIODOS.valido(res.base)?PERIODOS.rotulo(res.base):null),mudancaFonte:mudou},
    series:{publicacoes:sPublic,visualizacoes:sViews},
-   destaques:{views:tem&&feed.length?destaque(feed,'views',deps):null,interacoes:tem&&feed.length?destaque(feed,'interactions',deps):null,melhorMes},
+   destaques:{views:tem&&feed.length?destaque(feed,'views',deps,R.id):null,interacoes:tem&&feed.length?destaque(feed,'interactions',deps,R.id):null,melhorMes,somenteFeed:true},
    coleta:statusDaRede(ent.status,R.id)};
  });
  const global=redes.every(r=>!r.comparacao.ok)?redes.find(r=>r.comparacao.motivo)?.comparacao||null:null;
@@ -163,28 +182,40 @@ const IC={
  instagram:'<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17.5 6.5h.01"/></svg>'
 };
 function nf(v){return valido(v)?v.toLocaleString('pt-BR'):'n/d';}
-function compactar(v){return v>=1e6?(v/1e6).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mi':v>=1000?(v/1000).toLocaleString('pt-BR',{maximumFractionDigits:0})+' mil':nf(v);}
+function compactar(v){return v>=1e6?(v/1e6).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mi':v>=1000?(v/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mil':nf(v);}
+const MOTIVOS_CURTOS={'atual-em-andamento':'período em andamento','atual-futuro':'o período ainda não começou','atual-sem-dados':'sem dados no período','atual-incompleto':'período sem todos os trimestres','base-antes-do-recorte':'a base seria anterior a 2025 (fora do recorte)','base-sem-dados':'sem dados no período de comparação','base-incompleta':'período de comparação incompleto','fonte-indisponivel':'fonte de dados indisponível','atual-invalido':'período inválido'};
 
-function graficoSVG(pontos,cor,titulo,esc,unidade){
- const W=360,H=170,L=44,R=10,T=14,B=26,pw=W-L-R,ph=H-T-B;
+/* Gráfico de barras em escala 1:1: `largura` é a largura real (px) disponível, de modo que os textos não encolham. */
+function graficoSVG(pontos,cor,titulo,esc,largura){
+ const W=Math.max(280,Math.min(760,Math.round(Number(largura)||500))),H=214,L=50,R=10,T=24,B=30,pw=W-L-R,ph=H-T-B;
  const pico=Math.max(0,...pontos.map(x=>valido(x.valor)?x.valor:0));
  const passo=(()=>{if(pico<=0)return 1;const raw=pico/3,pot=10**Math.floor(Math.log10(raw));return Math.max(1,[1,2,5,10].map(m=>m*pot).find(m=>m>=raw));})();
- const topo=passo*3,y=v=>T+ph-v/topo*ph,n=pontos.length,bw=Math.max(2,Math.min(34,pw/n*.62));
+ const topo=passo*3,y=v=>T+ph-v/topo*ph,n=pontos.length,bw=Math.max(3,Math.min(40,pw/n*.62));
+ const rotuloLargo=pontos.some(x=>String(x.eixo||x.rotulo).length>3);
+ const cadaRotulo=n<=12?(rotuloLargo&&pw/n<46?2:1):5;
  let grade='',barras='',rotulos='';
- for(let i=0;i<=3;i++){const yy=y(i*passo);grade+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+yy.toFixed(1)+'" y2="'+yy.toFixed(1)+'" stroke="#dce1e5"/><text x="'+(L-6)+'" y="'+(yy+4).toFixed(1)+'" text-anchor="end" font-size="10" fill="#59666d">'+compactar(i*passo)+'</text>';}
- const mostrar=i=>n<=12||i===0||i===n-1||(i+1)%5===0;
+ for(let i=0;i<=3;i++){const yy=y(i*passo);grade+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+yy.toFixed(1)+'" y2="'+yy.toFixed(1)+'" stroke="#d3d9dd"/><text x="'+(L-6)+'" y="'+(yy+4).toFixed(1)+'" text-anchor="end" font-size="12" fill="#3f4b52">'+compactar(i*passo)+'</text>';}
+ let temParcial=false,temNd=false,temFuturo=false;
  pontos.forEach((pt,i)=>{
   const cx=L+pw*(i+.5)/n,x=cx-bw/2;
-  if(mostrar(i))rotulos+='<text x="'+cx.toFixed(1)+'" y="'+(H-8)+'" text-anchor="middle" font-size="10" fill="#59666d">'+esc(pt.rotulo)+'</text>';
+  const mostrar=n<=12?(i%cadaRotulo===0||i===n-1&&cadaRotulo===1):(i===0||i===n-1||(i+1)%cadaRotulo===0);
+  if(mostrar)rotulos+='<text x="'+cx.toFixed(1)+'" y="'+(H-9)+'" text-anchor="middle" font-size="12" fill="#3f4b52">'+esc(pt.eixo||pt.rotulo)+'</text>';
   if(valido(pt.valor)){
+   if(pt.parcial)temParcial=true;
    const h=pt.valor===0?2:Math.max(2,y(0)-y(pt.valor));
-   barras+='<rect x="'+x.toFixed(1)+'" y="'+(y(0)-h).toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+h.toFixed(1)+'" rx="2" fill="'+cor+'"'+(pt.parcial?' fill-opacity=".6"':'')+'/>';
-  }else if(n<=12){
-   barras+='<text x="'+cx.toFixed(1)+'" y="'+(y(0)-6).toFixed(1)+'" text-anchor="middle" font-size="9" fill="#67747a">'+(pt.futuro?'—':'n/d')+'</text>';
+   barras+='<rect x="'+x.toFixed(1)+'" y="'+(y(0)-h).toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+h.toFixed(1)+'" rx="2" fill="'+cor+'"'+(pt.parcial?' fill-opacity=".55" stroke="'+cor+'" stroke-dasharray="3 2"':'')+'/>';
+   if(n<=12&&pw/n>=34)barras+='<text x="'+cx.toFixed(1)+'" y="'+(y(0)-h-5).toFixed(1)+'" text-anchor="middle" font-size="11" font-weight="600" fill="#1f2a30">'+compactar(pt.valor)+'</text>';
+  }else{
+   if(pt.futuro)temFuturo=true;else temNd=true;
+   if(n<=12)barras+='<text x="'+cx.toFixed(1)+'" y="'+(y(0)-6).toFixed(1)+'" text-anchor="middle" font-size="11" fill="#4f5b62">'+(pt.futuro?'—':'n/d')+'</text>';
   }
  });
- const resumo=titulo+': '+pontos.filter(x=>valido(x.valor)).length+' de '+n+(n===12||n===3?' meses':' dias')+' com valor informado; eixo iniciado em zero.';
- return '<svg class="vg-chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+esc(resumo)+'">'+grade+barras+rotulos+'</svg>';
+ const resumo=titulo+': '+pontos.filter(x=>valido(x.valor)).length+' de '+n+(n<=12?' meses':' dias')+' com valor informado; eixo iniciado em zero.';
+ const legenda=[];
+ if(temNd)legenda.push('<span><b>n/d</b> sem registros na base (não é zero)</span>');
+ if(temFuturo)legenda.push('<span><b>—</b> período futuro</span>');
+ if(temParcial)legenda.push('<span><b>barra tracejada</b> dado parcial</span>');
+ return '<svg class="vg-chart" width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+esc(resumo)+'">'+grade+barras+rotulos+'</svg>'+(legenda.length?'<p class="vg-legenda">'+legenda.join('')+'</p>':'');
 }
 function tabelaSerie(pontos,titulo,esc){
  return '<details class="vg-data"><summary>Ver dados do gráfico</summary><div class="vg-table-wrap" tabindex="0" role="region" aria-label="Dados: '+esc(titulo)+'"><table><caption class="sr-only">'+esc(titulo)+'</caption><thead><tr><th scope="col">'+(pontos.length>12?'Dia':'Mês')+'</th><th scope="col" class="num">Valor</th><th scope="col">Cobertura</th></tr></thead><tbody>'+
@@ -201,64 +232,78 @@ function cartaoIndicador(ind,esc,comparar){
  }
  return '<article class="vg-card" data-indicador="'+ind.id+'"><h4 class="vg-card-title">'+esc(ind.titulo)+'</h4><p class="vg-value" data-valor="'+(ind.valor===null?'':ind.valor)+'">'+nf(ind.valor)+'</p><p class="vg-note">'+esc(ind.nota)+cob+'</p>'+variacao+'</article>';
 }
-function blocoRede(r,m,esc){
+function blocoStories(st,esc){
+ if(!st)return '';
+ const parc=(v,c)=>c.parcial&&v!==null?' <span class="vg-partial">parcial '+nf(c.conhecidos)+'/'+nf(c.total)+'</span>':'';
+ if(st.indisponivel)return '<div class="vg-stories" data-bloco="stories"><h4>'+esc(st.titulo)+'</h4><p class="vg-nd">Fonte de stories indisponível no momento (n/d, não é zero).</p></div>';
+ return '<div class="vg-stories" data-bloco="stories"><h4>'+esc(st.titulo)+'</h4><dl><div><dt>Stories publicados</dt><dd>'+nf(st.publicacoes)+parc(st.publicacoes,st.publicacoesCobertura)+'</dd></div><div><dt>Visualizações dos stories</dt><dd>'+nf(st.visualizacoes)+parc(st.visualizacoes,st.visualizacoesCobertura)+'</dd></div></dl><p class="vg-stories-nota">'+esc(st.detalhe)+'</p></div>';
+}
+function itemDestaque(rotulo,d,unid,esc){
+ const k='<span class="vg-dest-k">'+esc(rotulo)+'</span>';
+ if(!d||d.vazio)return '<li>'+k+'<span class="vg-dest-t vg-nd">n/d: nenhuma publicação com valor informado neste período.</span></li>';
+ const base='Base: '+nf(d.elegiveis)+' de '+nf(d.total)+' publicações com valor';
+ if(d.insuficiente)return '<li>'+k+'<span class="vg-dest-t vg-nd">Cobertura insuficiente para indicar um destaque ('+esc(base.replace('Base: ',''))+').</span></li>';
+ const link=d.url?'<a href="'+esc(d.url)+'" rel="noopener noreferrer" target="_blank">'+esc(d.titulo)+'<span class="sr-only"> (abre a publicação original em nova aba)</span></a>':esc(d.titulo);
+ return '<li>'+k+'<span class="vg-dest-t">'+link+'</span><span class="vg-dest-m">'+dataBR(d.data)+(d.formato?' · '+esc(d.formato):'')+' · <strong>'+nf(d.valor)+' '+unid+'</strong></span><span class="vg-dest-base'+(d.elegiveis<d.total?' vg-partial':'')+'">'+esc(base)+(d.elegiveis<d.total?' (cobertura parcial)':'')+'</span></li>';
+}
+function blocoRede(r,m,esc,larg){
  const comparar=m.comparar!=='nenhuma'&&r.comparacao.ok;
  const coletaTxt={ok:'Coleta atualizada',atencao:'Coleta com atenção',falha:'Falha na coleta',indisponivel:'Status da coleta indisponível'}[r.coleta.estado]||'Status da coleta indisponível';
- const stories=r.stories?'<div class="vg-stories" data-bloco="stories"><h4>'+esc(r.stories.titulo)+'</h4><dl><div><dt>Stories publicados</dt><dd>'+nf(r.stories.publicacoes)+(r.stories.publicacoesCobertura.parcial&&r.stories.publicacoes!==null?' <span class="vg-partial">parcial '+nf(r.stories.publicacoesCobertura.conhecidos)+'/'+nf(r.stories.publicacoesCobertura.total)+'</span>':'')+'</dd></div><div><dt>Visualizações dos stories</dt><dd>'+nf(r.stories.visualizacoes)+(r.stories.visualizacoesCobertura.parcial&&r.stories.visualizacoes!==null?' <span class="vg-partial">parcial '+nf(r.stories.visualizacoesCobertura.conhecidos)+'/'+nf(r.stories.visualizacoesCobertura.total)+'</span>':'')+'</dd></div></dl></div>':'';
- const g1=r.series.publicacoes,g2=r.series.visualizacoes;
+ const g1=r.series.publicacoes,g2=r.series.visualizacoes,dia=g1.length>12,un=dia?'dia':'mês';
  const dest=r.destaques;
- const item=(rotulo,d,unid)=>d?'<li><span class="vg-dest-k">'+esc(rotulo)+'</span><span class="vg-dest-t">'+(d.url?'<a href="'+esc(d.url)+'" rel="noopener noreferrer" target="_blank">'+esc(d.titulo)+'</a>':esc(d.titulo))+'</span><span class="vg-dest-m">'+dataBR(d.data)+(d.formato?' · '+esc(d.formato):'')+' · <strong>'+nf(d.valor)+' '+unid+'</strong></span></li>':'<li><span class="vg-dest-k">'+esc(rotulo)+'</span><span class="vg-dest-t">n/d · sem publicações com valor informado</span></li>';
- const mm=dest.melhorMes?'<li><span class="vg-dest-k">Mês com mais visualizações</span><span class="vg-dest-t">'+esc(dest.melhorMes.rotulo)+'</span><span class="vg-dest-m"><strong>'+nf(dest.melhorMes.valor)+' visualizações</strong>'+(dest.melhorMes.parcial?' · parcial':'')+'</span></li>':'';
+ const mm=dest.melhorMes?'<li><span class="vg-dest-k">Mês com mais visualizações</span><span class="vg-dest-t">'+esc(dest.melhorMes.rotulo)+'</span><span class="vg-dest-m"><strong>'+nf(dest.melhorMes.valor)+' visualizações</strong>'+(dest.melhorMes.parcial?' · mês com dados parciais':'')+'</span></li>':'';
+ const fig=(g,rot,tit)=>'<figure class="vg-fig"><figcaption>'+rot+' por '+un+'</figcaption>'+graficoSVG(g,r.cor,r.nome+' · '+tit+' por '+un,esc,larg)+tabelaSerie(g,r.nome+' · '+tit+' por '+un,esc)+'</figure>';
  return '<section class="vg-rede" data-rede="'+r.id+'" aria-labelledby="vg-h-'+r.id+'" style="--vg-cor:'+r.cor+'">'+
   '<header class="vg-rede-head"><h3 id="vg-h-'+r.id+'">'+IC[r.id]+'<span>'+esc(r.nome)+'</span></h3><p class="vg-coleta" data-coleta="'+esc(r.coleta.estado)+'">'+esc(coletaTxt)+'</p></header>'+
   (r.aviso?'<p class="vg-aviso" role="note">'+esc(r.aviso)+'</p>':'')+
-  '<div class="vg-cards">'+r.indicadores.map(i=>cartaoIndicador(i,esc,comparar)).join('')+'</div>'+stories+
-  '<div class="vg-graficos"><figure class="vg-fig"><figcaption>Publicações por '+(g1.length>12?'dia':'mês')+'</figcaption>'+graficoSVG(g1,r.cor,r.nome+' · publicações por '+(g1.length>12?'dia':'mês'),esc)+tabelaSerie(g1,r.nome+' · publicações por '+(g1.length>12?'dia':'mês'),esc)+'</figure>'+
-  '<figure class="vg-fig"><figcaption>Visualizações por '+(g2.length>12?'dia':'mês')+'</figcaption>'+graficoSVG(g2,r.cor,r.nome+' · visualizações por '+(g2.length>12?'dia':'mês'),esc)+tabelaSerie(g2,r.nome+' · visualizações por '+(g2.length>12?'dia':'mês'),esc)+'</figure></div>'+
-  '<div class="vg-destaques"><h4>Destaques do período</h4><ul>'+item('Mais visualizações',dest.views,'visualizações')+item('Mais interações',dest.interacoes,'interações')+mm+'</ul></div>'+
+  '<div class="vg-cards">'+r.indicadores.map(i=>cartaoIndicador(i,esc,comparar)).join('')+'</div>'+blocoStories(r.stories,esc)+
+  '<div class="vg-graficos">'+fig(g1,'Publicações','publicações')+fig(g2,'Visualizações','visualizações')+'</div>'+
+  '<div class="vg-destaques"><h4>Destaques do período</h4><p class="vg-dest-escopo">Considera somente publicações do feed (feed e reels); stories não entram.</p><ul>'+itemDestaque('Mais visualizações',dest.views,'visualizações',esc)+itemDestaque('Mais interações',dest.interacoes,'interações',esc)+mm+'</ul></div>'+
   '<p class="vg-link-rede"><a href="index.html?rede='+r.id+'" data-ir-rede="'+r.id+'">Ver detalhes do '+esc(r.nome)+'</a></p>'+
  '</section>';
 }
 function faixaStatus(s,esc){
- if(!s||s.estado==='indisponivel')return '<aside class="vg-status" data-estado="indisponivel" aria-label="Situação das coletas"><p><strong>Situação das coletas:</strong> indisponível no momento. <a href="status.html">Abrir Status das coletas</a></p></aside>';
+ if(!s||s.estado==='indisponivel')return '<aside class="vg-status" data-estado="indisponivel" aria-label="Situação das coletas"><p><strong>Coletas:</strong> situação indisponível no momento. <a href="status.html">Status das coletas</a></p></aside>';
  const partes=[nf(s.atualizadas)+' de '+nf(s.total)+' fontes atualizadas'];
  if(s.atencao)partes.push(nf(s.atencao)+' com atenção');
  if(s.falha)partes.push(nf(s.falha)+' com falha');
  if(s.semInformacao)partes.push(nf(s.semInformacao)+' sem informação');
  if(s.alertaGeral)partes.push('monitoramento do catálogo requer atenção');
- return '<aside class="vg-status" data-estado="'+esc(s.estado)+'" aria-label="Situação das coletas"><p><strong>Situação das coletas:</strong> '+esc(partes.join(' · '))+'.'+(s.geradoEm?' '+esc(s.geradoEm):'')+' <a href="status.html">Abrir Status das coletas</a></p></aside>';
+ return '<aside class="vg-status" data-estado="'+esc(s.estado)+'" aria-label="Situação das coletas"><p><strong>Coletas:</strong> '+esc(partes.join(' · '))+'.'+(s.geradoEm?' <span class="vg-status-quando">'+esc(s.geradoEm)+'</span>':'')+' <a href="status.html">Status das coletas</a></p></aside>';
 }
-function metodologia(m,esc){
- return '<details class="vg-metodologia" id="vg-metodologia"><summary>Metodologia detalhada</summary><div>'+
- '<ul>'+
- '<li><strong>Redes separadas.</strong> Facebook e Instagram nunca são somados. Visualizações, interações e seguidores de redes diferentes têm naturezas e regras de coleta distintas.</li>'+
- '<li><strong>Publicações, Visualizações e Interações</strong> são contagens por publicação do feed (Facebook: feed e reels; Instagram: posts e reels), identificadas por ID único e agrupadas pela data de publicação. Os valores são os mesmos exibidos na página de cada rede para o mesmo período.</li>'+
- '<li><strong>Interações</strong> = reações + comentários + compartilhamentos (Facebook) ou curtidas + comentários + compartilhamentos + salvamentos (Instagram). São contagens absolutas, não taxas. Se algum componente não for informado para uma publicação, ela fica fora da soma e a cobertura (N de M) é indicada.</li>'+
- '<li><strong>Seguidores</strong> é o último valor observado dentro do período selecionado, com a data de referência. Se não houve observação no período, aparece n/d: o número atual nunca é usado para preencher períodos antigos. Seguidores são um estoque da conta, não uma soma de pessoas únicas.</li>'+
- '<li><strong>Stories</strong> aparecem em linha separada, com a fonte e a cobertura próprias. Não são somados ao feed.</li>'+
- '<li><strong>Alcance</strong> não é somável entre publicações nem entre redes e, por isso, não é exibido aqui.</li>'+
- '<li><strong>n/d não é zero.</strong> n/d indica informação indisponível; zero é um valor informado pela fonte.</li>'+
- '<li><strong>Quatro informações diferentes.</strong> Tempo decorrido do período (calendário), cobertura dos valores (N de M publicações com valor), completude do inventário (não verificada) e atualização da coleta (Status das coletas) não se confundem.</li>'+
- '<li><strong>Períodos em andamento</strong> são identificados como parciais e não recebem variação percentual. A comparação padrão é com o período imediatamente anterior equivalente, apenas quando os dois estão encerrados e comparáveis; você pode escolher outra comparação ou nenhuma.</li>'+
- '<li><strong>Maturação dos dados:</strong> nenhum critério de maturação (por exemplo, 30 dias) está aplicado. Está desativado e documentado para calibração futura.</li>'+
- '<li><strong>Recorte institucional:</strong> somente dados a partir de 01/01/2025.</li>'+
- '<li>As variações descrevem diferença numérica entre períodos. Não classificam o resultado como melhora ou piora.</li>'+
- '</ul></div></details>';
+function comoLer(esc){
+ const sec=(t,txt)=>'<section><h3>'+t+'</h3><p>'+txt+'</p></section>';
+ return '<details class="vg-como" id="vg-como-ler"><summary>Como ler esta página</summary><div class="vg-como-corpo">'+
+  '<p>'+esc(TEXTO_COMO_LER)+'</p>'+
+  sec('Origem dos dados','Publicações, visualizações e interações vêm das fontes históricas e das coletas do painel (Metricool e Meta Graph API), identificadas por ID único e agrupadas pela data de publicação. Seguidores vêm do histórico de observações da conta. Os valores são os mesmos exibidos na página de cada rede para o mesmo período.')+
+  sec('Diferenças entre as redes','Facebook e Instagram nunca são somados: visualizações, interações e seguidores têm naturezas e regras de coleta distintas. Interações = reações + comentários + compartilhamentos (Facebook) ou curtidas + comentários + compartilhamentos + salvamentos (Instagram); são contagens absolutas, não taxas. Alcance não é somável entre publicações nem entre redes e não é exibido aqui.')+
+  sec('Cobertura dos valores','Quando algum componente não é informado para uma publicação, ela fica fora da soma e a cobertura (N de M) é indicada como “parcial”. Cobertura dos valores, tempo decorrido do período, completude do inventário (não verificada) e atualização da coleta (Status das coletas) são informações diferentes e não se confundem.')+
+  sec('Seguidores','É o último valor observado dentro do período, com a data de referência. Sem observação no período, aparece n/d: o número atual nunca preenche períodos antigos. Seguidores são um estoque da conta, não uma soma de pessoas únicas.')+
+  sec('Stories','Aparecem em linha separada, com fonte e cobertura próprias, e não são somados ao feed nem entram nos destaques. As fontes de Meta e Metricool não são somadas para o mesmo story.')+
+  sec('Períodos parciais','Períodos em andamento são identificados como parciais e não recebem variação percentual. O tempo transcorrido é o do calendário e não indica a cobertura dos valores nem a completude das publicações.')+
+  sec('n/d','n/d indica informação indisponível ou sem registros na base; zero é um valor informado pela fonte. Meses sem registros aparecem como n/d nos gráficos e nunca são ligados nem preenchidos.')+
+  sec('Critérios de comparação','A comparação padrão é com o período imediatamente anterior equivalente, somente quando os dois estão encerrados e comparáveis; você pode escolher outra comparação ou nenhuma. As variações descrevem diferença numérica e não classificam o resultado como melhora ou piora. Seguidores são exibidos sem variação.')+
+  sec('Destaques','São calculados só sobre o feed, pelo maior valor de visualizações ou de interações entre as publicações com valor informado. Quando menos da metade das publicações tem o valor, o destaque não é indicado.')+
+  sec('Limitações e recorte','Nenhum critério de maturação dos dados (por exemplo, 30 dias) está aplicado; ele está desativado e documentado para calibração futura. Somente dados a partir de 01/01/2025 são considerados.')+
+ '</div></details>';
 }
 function html(m,deps){
  const esc=deps.esc;
  if(m.invalido)return '<div class="vg" data-vista="visao-geral"><p class="vg-aviso" role="note">'+esc(m.motivo)+'</p></div>';
  const p=m.periodo;
  const situ=p.futuro?'Período futuro':p.emAndamento?'Em andamento · dados parciais':'Período encerrado';
- const cabecalho='<section class="vg-periodo" aria-label="Período" data-situacao="'+p.situacao+'"><p><strong>'+esc(p.rotulo)+'</strong> · '+dataBR(p.inicio)+' a '+dataBR(p.fim)+'</p><p class="vg-badge" data-situacao="'+p.situacao+'">'+esc(situ)+'</p>'+(p.emAndamento?'<p class="vg-sub">Tempo transcorrido: '+p.diasDecorridos+' de '+p.diasTotais+' dias do período (calendário; não indica a cobertura dos valores nem a completude das publicações).</p>':'')+'</section>';
+ const periodo='<p class="vg-periodo" data-situacao="'+p.situacao+'"><strong>'+esc(p.rotulo)+'</strong> <span class="vg-datas">'+dataBR(p.inicio)+' a '+dataBR(p.fim)+'</span> <span class="vg-badge" data-situacao="'+p.situacao+'">'+esc(situ)+'</span>'+(p.emAndamento?' <span class="vg-sub">Tempo transcorrido: '+p.diasDecorridos+' de '+p.diasTotais+' dias</span>':'')+' <a class="vg-como-link" href="#vg-como-ler" data-abrir-como-ler>Como ler esta página</a></p>';
+ const nomeModo=deps.rotuloComparacao?deps.rotuloComparacao(m.comparar,p.tipo):(deps.nomeModo?deps.nomeModo(m.comparar):m.comparar);
+ const motivo=m.comparacaoGlobal?(MOTIVOS_CURTOS[m.comparacaoGlobal.codigo]||m.comparacaoGlobal.motivo):'sem período de comparação válido';
  const cmp=m.comparar==='nenhuma'?'<p class="vg-cmp" data-comparacao="nenhuma">Comparação: nenhuma selecionada.</p>'
-  :m.redes.some(r=>r.comparacao.ok)?'<p class="vg-cmp" data-comparacao="ok">Comparação: '+esc(deps.nomeModo?deps.nomeModo(m.comparar):m.comparar)+' · base: '+esc(m.redes.find(r=>r.comparacao.ok).comparacao.base)+'. As variações descrevem diferença numérica e não indicam melhora ou piora. Seguidores (estoque da conta) são exibidos sem variação.</p>'
-  :'<p class="vg-cmp vg-cmp-bloqueada" data-comparacao="bloqueada" role="note"><strong>Comparação indisponível.</strong> '+esc(m.comparacaoGlobal?m.comparacaoGlobal.motivo:'Sem período de comparação válido.')+'</p>';
+  :m.redes.some(r=>r.comparacao.ok)?'<p class="vg-cmp" data-comparacao="ok">Comparação: <strong>'+esc(nomeModo)+'</strong> · base: '+esc(m.redes.find(r=>r.comparacao.ok).comparacao.base)+'. Diferença numérica; não indica melhora ou piora.</p>'
+  :'<p class="vg-cmp vg-cmp-bloqueada" data-comparacao="bloqueada" role="note" title="'+esc(m.comparacaoGlobal?m.comparacaoGlobal.motivo:'')+'"><strong>Comparação indisponível:</strong> '+esc(motivo)+'.</p>';
+ const larg=deps.larguraGrafico||500;
  return '<div class="vg" data-vista="visao-geral" data-periodo="'+esc(p.rotuloCurto)+'" data-comparar="'+esc(m.comparar)+'">'+
-  '<div class="vg-como"><h2 class="vg-h2" id="vg-como-ler">Como ler</h2><p>'+esc(m.comoLer)+'</p>'+metodologia(m,esc)+'</div>'+
-  cabecalho+cmp+faixaStatus(m.status,esc)+
-  '<div class="vg-redes">'+m.redes.map(r=>blocoRede(r,m,esc)).join('')+'</div></div>';
+  '<section class="vg-resumo" aria-label="Resumo do período">'+periodo+'<div class="vg-resumo-linha">'+cmp+faixaStatus(m.status,esc)+'</div></section>'+
+  '<div class="vg-redes">'+m.redes.map(r=>blocoRede(r,m,esc,larg)).join('')+'</div>'+
+  comoLer(esc)+'</div>';
 }
 
-return {MATURACAO_DIAS,REDES,TEXTO_COMO_LER,montarModelo,html,graficoSVG,baldes,serie,periodoDe,estadoApp,dataBR};
+return {MATURACAO_DIAS,COBERTURA_MIN_DESTAQUE,REDES,TEXTO_COMO_LER,FORMATOS,rotuloFormato,montarModelo,html,graficoSVG,baldes,serie,periodoDe,estadoApp,dataBR};
 });

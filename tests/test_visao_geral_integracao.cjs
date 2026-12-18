@@ -10,7 +10,10 @@ test('index.html carrega visao-geral.js antes do app.js e todos os arquivos alte
   const h = read('index.html');
   assert.ok(h.indexOf('interface/visao-geral.js') > 0 && h.indexOf('interface/visao-geral.js') < h.indexOf('interface/app.js'), 'visao-geral.js antes do app.js');
   assert.ok(h.indexOf('interface/periodos.js') < h.indexOf('interface/visao-geral.js'), 'periodos.js antes de visao-geral.js');
-  for (const f of ['visao-geral.js', 'visao-geral.css', 'app.js', 'navegacao.js', 'accounts.js'])
+  // E3 r2: arquivos alterados na segunda rodada usam o token e3-r2; navegacao.js e accounts.js seguem com o da primeira rodada.
+  for (const f of ['visao-geral.js', 'visao-geral.css', 'app.js', 'filtros.css', 'periodos.js'])
+    assert.match(h, new RegExp('interface/' + f.replace('.', '\\.') + '\\?v=e3-r2'), f);
+  for (const f of ['navegacao.js', 'accounts.js'])
     assert.match(h, new RegExp('interface/' + f.replace('.', '\\.') + '\\?v=' + TOKEN), f);
   for (const p of ['rgi.html', 'status.html']) assert.match(read(p), new RegExp('interface/navegacao\\.js\\?v=' + TOKEN), p);
   assert.ok(fs.existsSync(path.join(__dirname, '..', 'historico/interface/visao-geral.css')));

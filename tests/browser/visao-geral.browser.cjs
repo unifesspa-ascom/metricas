@@ -226,18 +226,18 @@ test('maturação desativada: nenhum período é marcado como imaturo e a metodo
   const {context, page} = await abrir('index.html?vista=visao-geral&ano=2026&tipo=mes&tri=4&mes=12'); await pronta(page);
   assert.equal(await page.evaluate(() => VISAO_GERAL.MATURACAO_DIAS), null);
   assert.ok(!/matura[çc][ãa]o.*(aplicad[oa] aos|pendente)/i.test(await page.textContent('.vg-badge')));
-  await page.click('#vg-metodologia summary');
-  assert.match(await page.textContent('#vg-metodologia'), /nenhum critério de maturação/i);
+  await page.click('#vg-como-ler summary');   // E3 r2: bloco único "Como ler", recolhível
+  assert.match(await page.textContent('#vg-como-ler'), /nenhum critério de maturação/i);
   await context.close();
 });
 
 // ---------- texto, estrutura e honestidade ----------
 test('"Como ler": texto institucional e metodologia detalhada expansível; sem soma entre redes; stories separados', {skip}, async () => {
   const {context, page} = await abrir('index.html?vista=visao-geral&ano=2026&tipo=trimestre&tri=3'); await pronta(page);
-  assert.equal((await page.textContent('.vg-como p')).trim(), 'Os indicadores apresentam os resultados de cada rede social no período selecionado. Os dados podem ter diferentes datas de atualização. Valores indisponíveis são identificados por n/d.');
-  assert.equal(await page.$eval('#vg-metodologia', d => d.open), false);
-  await page.click('#vg-metodologia summary'); assert.equal(await page.$eval('#vg-metodologia', d => d.open), true);
-  assert.match(await page.textContent('#vg-metodologia'), /Redes separadas/);
+  assert.equal((await page.textContent('.vg-como-corpo > p')).trim(), 'Os indicadores apresentam os resultados de cada rede social no período selecionado. Os dados podem ter diferentes datas de atualização. Valores indisponíveis são identificados por n/d.');
+  assert.equal(await page.$eval('#vg-como-ler', d => d.open), false, 'Como ler começa fechado');
+  await page.click('#vg-como-ler summary'); assert.equal(await page.$eval('#vg-como-ler', d => d.open), true);
+  assert.match(await page.textContent('#vg-como-ler'), /nunca são somados/);
   assert.equal(await page.$$eval('.vg-rede .vg-stories', e => e.length) >= 1, true);
   assert.equal(await page.$$eval('.vg-card-title', e => e.filter(x => /Total|Consolidado|Alcance/i.test(x.textContent)).length), 0);
   assert.equal(await page.$eval('.vg-rede[data-rede=facebook]', e => getComputedStyle(e).borderTopColor), 'rgb(73, 117, 189)');
@@ -310,9 +310,9 @@ for (const w of [1920, 1366, 768, 390]) {
 
 test('teclado: Tab alcança metodologia, links das redes e dados dos gráficos com foco visível', {skip}, async () => {
   const {context, page} = await abrir('index.html?vista=visao-geral&ano=2026&tipo=trimestre&tri=3'); await pronta(page);
-  await page.focus('#vg-metodologia summary');
+  await page.focus('#vg-como-ler summary');
   assert.notEqual(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle), 'none');
-  await page.keyboard.press('Enter'); assert.equal(await page.$eval('#vg-metodologia', d => d.open), true);
+  await page.keyboard.press('Enter'); assert.equal(await page.$eval('#vg-como-ler', d => d.open), true);
   await page.focus('.vg-link-rede a'); assert.notEqual(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle), 'none');
   await context.close();
 });
