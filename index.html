@@ -14,22 +14,25 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap">
-  <link rel="stylesheet" href="historico/interface/painel.css?v=3">
+  <link rel="stylesheet" href="historico/interface/painel.css?v=e1-shell">
   <link rel="stylesheet" href="historico/interface/account-metrics.css?v=2">
-  <link rel="stylesheet" href="historico/interface/strategy.css?v=1">
+  <link rel="stylesheet" href="historico/interface/strategy.css?v=e1-shell">
+  <link rel="stylesheet" href="historico/interface/shell.css?v=e1-shell">
+  <script src="historico/interface/navegacao.js?v=e1-foco" defer></script>
   <script src="historico/interface/strategy.js?v=recorte-2025" defer></script>
   <script src="historico/interface/accounts.js?v=recorte-2025" defer></script>
   <script src="historico/interface/audience.js?v=3" defer></script>
   <script src="historico/interface/features.js?v=recorte-2025" defer></script>
   <script src="historico/interface/exports.js?v=recorte-2025" defer></script>
   <script src="historico/interface/rgi-config.js" defer></script>
-  <script src="historico/interface/app.js?v=recorte-2025" data-data-root="../data/" data-assets-root="../assets/" defer></script>
+  <script src="historico/interface/app.js?v=e1-foco" data-data-root="../data/" data-assets-root="../assets/" defer></script>
 </head>
-<body class="metrics-shell">
+<body class="metrics-shell" data-pagina="index">
   <a class="skip" href="#content">Pular para o painel</a>
   <header class="top">
     <div class="wrap">
       <div class="top-in">
+        <button class="nav-toggle" id="nav-toggle" type="button" aria-controls="app-nav" aria-expanded="false" aria-label="Menu de navegação"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Menu</span></button>
         <div class="brand">
           <img src="historico/assets/ascom.png" alt="Unifesspa — ASCOM">
           <div><h1>Métricas das redes sociais</h1><p>Desempenho dos perfis oficiais da Unifesspa</p></div>
@@ -38,16 +41,7 @@
       </div>
     </div>
   </header>
-  <aside class="sidebar">
-    <nav class="side-navigation" aria-label="Navegação do painel">
-      <div class="side-label">Navegação</div>
-        <div class="tabs" role="tablist" aria-label="Rede social" aria-orientation="vertical" id="tabs"></div>
-        <a class="side-link" href="#strategic-analysis">Análise estratégica</a>
-        <hr>
-        <button class="side-link" id="btnReportNav" type="button">Relatórios das redes</button>
-        <a class="side-link" href="rgi.html">Indicador RGI</a>
-      </nav>
-  </aside>
+  <aside class="app-nav noprint" id="app-nav" aria-label="Menu principal"><div class="app-nav-inner" id="app-nav-inner"></div></aside>
   <main class="wrap">
     <section class="page-heading"><h2 id="page-title">Panorama do período</h2></section>
     <section class="period-controls" aria-label="Seleção de ano e período"><label for="year-select">Ano <select id="year-select"></select></label><label for="period-select">Trimestre <select id="period-select"></select></label><label for="month-select">Mês <select id="month-select"></select></label></section>

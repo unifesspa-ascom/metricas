@@ -133,6 +133,15 @@ o arquivo, até validação de contrato, completude e preservação das séries.
 O painel principal utiliza os inventários de publicações/stories e snapshots
 Metricool, não este arquivo legado como total atualizado de conta.
 
+## Shell e navegação (E1 da modernização)
+
+Cabeçalho, menu lateral e grade de página seguem a identidade do Clipping ASCOM (`historico/interface/shell.css`),
+com largura fluida e menu recolhível no celular. Os destinos do menu ficam no registro `historico/interface/navegacao.js`
+(sete destinos aprovados; os ainda não implementados — Visão geral e Status das coletas — permanecem ocultos).
+Detalhes e reversão: `docs/modernizacao/E1-SHELL.md`; plano completo: `docs/modernizacao/PLANEJAMENTO.md`.
+Testes: `tests/test_shell_e1.cjs` e `tests/browser/shell.browser.cjs` (a verificação com Montserrat carregada usa
+`npm install --no-save @fontsource/montserrat` e é ignorada se o pacote não estiver instalado).
+
 ## Desenvolvimento e testes
 
 Na raiz, sirva o conteúdo por HTTP (não use file://):
