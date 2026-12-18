@@ -450,7 +450,24 @@
    "json_valido": true,
    "nome": "stories.json",
    "precisao": "hora",
-   "registros": 220
+   "registros": 220,
+   "uso_api": {
+    "categorias": {
+     "app": null,
+     "business_use_case": null,
+     "page": null
+    },
+    "cobertura": "nenhuma",
+    "execucoes_com_medicao": 0,
+    "execucoes_janela": 4,
+    "janela_horas": 24,
+    "maior_percentual": null,
+    "nivel": "nd",
+    "respostas_com_cabecalho": 0,
+    "respostas_total": 0,
+    "ultima_execucao": "2026-12-18T17:43:25.704310+00:00",
+    "ultima_medicao": null
+   }
   }
  ],
  "ausentes_esperados": [
@@ -909,7 +926,7 @@
  },
  "execucoes": {
   "disponivel": true,
-  "obtido_em": "2026-12-18T18:27:27Z",
+  "obtido_em": "2026-12-18T19:52:01Z",
   "workflows": {
    "audit-social-sources.yml": {
     "cadencia": {
@@ -1224,11 +1241,11 @@
   }
  },
  "fuso": "America/Sao_Paulo",
- "gerado_em": "2026-12-18T18:27:27Z",
+ "gerado_em": "2026-12-18T19:52:01Z",
  "schema_version": 1,
  "supabase": {
   "disponivel": true,
-  "obtido_em": "2026-12-18T18:27:27Z",
+  "obtido_em": "2026-12-18T19:52:01Z",
   "tabelas": {
    "metricas_facebook_stories_resumos": {
     "linhas": 1,
