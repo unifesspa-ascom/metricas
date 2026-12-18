@@ -36,3 +36,20 @@ jobs:
         run: node --test tests/*.cjs
       - name: Testes Python (coletores, guards, workflows)
         run: python -B -m unittest discover -s tests
+
+  navegador:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Instalar Playwright e axe-core (somente para os testes)
+        run: |
+          npm install --no-save --no-audit --no-fund playwright axe-core
+          npx playwright install --with-deps chromium
+      - name: Testes de navegador (index.html real; Supabase interceptado, sem APIs reais)
+        run: node --test tests/browser/*.cjs
