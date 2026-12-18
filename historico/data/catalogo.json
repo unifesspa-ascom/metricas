@@ -32,6 +32,19 @@
    "coletado_em": null,
    "json_valido": true,
    "nome": "facebook.json",
+   "por_periodo": {
+    "2024 Q1": 79,
+    "2024 Q2": 73,
+    "2024 Q3": 121,
+    "2024 Q4": 112,
+    "2025 Q1": 153,
+    "2025 Q2": 107,
+    "2025 Q3": 113,
+    "2025 Q4": 154,
+    "2026 Q1": 60,
+    "2026 Q2": 84,
+    "2026 Q3": 45
+   },
    "precisao": null,
    "registros": 1101
   },
@@ -42,6 +55,19 @@
    "coletado_em": null,
    "json_valido": true,
    "nome": "instagram-posts.json",
+   "por_periodo": {
+    "2024 Q1": 61,
+    "2024 Q2": 60,
+    "2024 Q3": 118,
+    "2024 Q4": 116,
+    "2025 Q1": 147,
+    "2025 Q2": 183,
+    "2025 Q3": 208,
+    "2025 Q4": 277,
+    "2026 Q1": 199,
+    "2026 Q2": 224,
+    "2026 Q3": 219
+   },
    "precisao": null,
    "registros": 1812
   },
@@ -52,6 +78,19 @@
    "coletado_em": null,
    "json_valido": true,
    "nome": "instagram-stories.json",
+   "por_periodo": {
+    "2024 Q1": 392,
+    "2024 Q2": 378,
+    "2024 Q3": 416,
+    "2024 Q4": 374,
+    "2025 Q1": 815,
+    "2025 Q2": 752,
+    "2025 Q3": 680,
+    "2025 Q4": 818,
+    "2026 Q1": 693,
+    "2026 Q2": 614,
+    "2026 Q3": 425
+   },
    "precisao": null,
    "registros": 6357
   },
@@ -70,6 +109,10 @@
    "caminho": "historico/data/metricool-account-2026-q4.json",
    "campo_data": "collected_on",
    "coletado_em": "2026-12-18",
+   "estrutura": {
+    "problemas": [],
+    "valida": true
+   },
    "json_valido": true,
    "nome": "metricool-account-2026-q4.json",
    "periodo": {
@@ -85,6 +128,10 @@
    "caminho": "historico/data/metricool-audience.json",
    "campo_data": "collectedOn",
    "coletado_em": "2026-12-18",
+   "estrutura": {
+    "problemas": [],
+    "valida": true
+   },
    "json_valido": true,
    "nome": "metricool-audience.json",
    "precisao": "dia",
@@ -95,6 +142,10 @@
    "caminho": "historico/data/metricool-collabs-2026-q1.json",
    "campo_data": "collected_on",
    "coletado_em": "2026-12-17",
+   "estrutura": {
+    "problemas": [],
+    "valida": true
+   },
    "json_valido": true,
    "nome": "metricool-collabs-2026-q1.json",
    "periodo": {
@@ -110,6 +161,10 @@
    "caminho": "historico/data/metricool-collabs-2026-q2.json",
    "campo_data": "collected_on",
    "coletado_em": "2026-12-17",
+   "estrutura": {
+    "problemas": [],
+    "valida": true
+   },
    "json_valido": true,
    "nome": "metricool-collabs-2026-q2.json",
    "periodo": {
@@ -125,6 +180,10 @@
    "caminho": "historico/data/metricool-collabs-2026-q3.json",
    "campo_data": "collected_on",
    "coletado_em": "2026-12-17",
+   "estrutura": {
+    "problemas": [],
+    "valida": true
+   },
    "json_valido": true,
    "nome": "metricool-collabs-2026-q3.json",
    "periodo": {
@@ -140,6 +199,10 @@
    "caminho": "historico/data/metricool-collabs-2026-q4.json",
    "campo_data": "collected_on",
    "coletado_em": "2026-12-18",
+   "estrutura": {
+    "problemas": [],
+    "valida": true
+   },
    "json_valido": true,
    "nome": "metricool-collabs-2026-q4.json",
    "periodo": {
@@ -155,6 +218,10 @@
    "caminho": "historico/data/metricool-demographics-2026-12.json",
    "campo_data": "collected_on",
    "coletado_em": "2026-12-18",
+   "estrutura": {
+    "problemas": [],
+    "valida": true
+   },
    "json_valido": true,
    "nome": "metricool-demographics-2026-12.json",
    "periodo": {
@@ -170,6 +237,10 @@
    "caminho": "historico/data/metricool-facebook-stories-2026-q4.json",
    "campo_data": "collected_on",
    "coletado_em": "2026-12-16",
+   "estrutura": {
+    "problemas": [],
+    "valida": true
+   },
    "json_valido": true,
    "nome": "metricool-facebook-stories-2026-q4.json",
    "periodo": {
@@ -185,6 +256,10 @@
    "caminho": "historico/data/metricool-publicacoes-2026-q4.json",
    "campo_data": "collected_on",
    "coletado_em": "2026-12-18",
+   "estrutura": {
+    "problemas": [],
+    "valida": true
+   },
    "json_valido": true,
    "nome": "metricool-publicacoes-2026-q4.json",
    "periodo": {
@@ -200,6 +275,10 @@
    "caminho": "historico/data/metricool-stories-2026-q4.json",
    "campo_data": "collected_on",
    "coletado_em": "2026-12-18",
+   "estrutura": {
+    "problemas": [],
+    "valida": true
+   },
    "json_valido": true,
    "nome": "metricool-stories-2026-q4.json",
    "periodo": {
@@ -215,6 +294,10 @@
    "caminho": "historico/data/metricool-strategy-2026-q1.json",
    "campo_data": "collected_on",
    "coletado_em": "2026-12-17",
+   "estrutura": {
+    "problemas": [],
+    "valida": true
+   },
    "json_valido": true,
    "nome": "metricool-strategy-2026-q1.json",
    "periodo": {
@@ -230,6 +313,10 @@
    "caminho": "historico/data/metricool-strategy-2026-q2.json",
    "campo_data": "collected_on",
    "coletado_em": "2026-12-17",
+   "estrutura": {
+    "problemas": [],
+    "valida": true
+   },
    "json_valido": true,
    "nome": "metricool-strategy-2026-q2.json",
    "periodo": {
@@ -245,6 +332,10 @@
    "caminho": "historico/data/metricool-strategy-2026-q3.json",
    "campo_data": "collected_on",
    "coletado_em": "2026-12-17",
+   "estrutura": {
+    "problemas": [],
+    "valida": true
+   },
    "json_valido": true,
    "nome": "metricool-strategy-2026-q3.json",
    "periodo": {
@@ -260,6 +351,10 @@
    "caminho": "historico/data/metricool-strategy-2026-q4.json",
    "campo_data": "collected_on",
    "coletado_em": "2026-12-18",
+   "estrutura": {
+    "problemas": [],
+    "valida": true
+   },
    "json_valido": true,
    "nome": "metricool-strategy-2026-q4.json",
    "periodo": {
@@ -305,6 +400,10 @@
    "caminho": "dados/contas.json",
    "campo_data": "observations[-1].captured_at",
    "coletado_em": "2026-12-17T18:41:27Z",
+   "estrutura": {
+    "problemas": [],
+    "valida": true
+   },
    "json_valido": true,
    "nome": "contas.json",
    "precisao": "hora",
@@ -325,6 +424,10 @@
    "caminho": "dados/posts.json",
    "campo_data": "atualizado",
    "coletado_em": "2026-12-17",
+   "estrutura": {
+    "problemas": [],
+    "valida": true
+   },
    "json_valido": true,
    "nome": "posts.json",
    "precisao": "dia",
@@ -340,6 +443,10 @@
     "status": "complete"
    },
    "coletado_em": "2026-12-18T09:34:57Z",
+   "estrutura": {
+    "problemas": [],
+    "valida": true
+   },
    "json_valido": true,
    "nome": "stories.json",
    "precisao": "hora",
@@ -359,13 +466,462 @@
   "metricool-demographics-2026-10.json",
   "metricool-demographics-2026-11.json"
  ],
+ "cobertura": {
+  "aviso": "Mostra o que existe. Não prova que o inventário de cada período está completo.",
+  "desde": "2025-Q1",
+  "linhas": [
+   {
+    "celulas": {
+     "2025-Q1": {
+      "estado": "coberto",
+      "registros": 153
+     },
+     "2025-Q2": {
+      "estado": "coberto",
+      "registros": 107
+     },
+     "2025-Q3": {
+      "estado": "coberto",
+      "registros": 113
+     },
+     "2025-Q4": {
+      "estado": "coberto",
+      "registros": 154
+     },
+     "2026-Q1": {
+      "estado": "coberto",
+      "registros": 60
+     },
+     "2026-Q2": {
+      "estado": "coberto",
+      "registros": 84
+     },
+     "2026-Q3": {
+      "estado": "coberto",
+      "registros": 45
+     },
+     "2026-Q4": {
+      "estado": "sem-arquivo"
+     }
+    },
+    "id": "planilha-facebook",
+    "nome": "Planilha institucional · Facebook"
+   },
+   {
+    "celulas": {
+     "2025-Q1": {
+      "estado": "coberto",
+      "registros": 147
+     },
+     "2025-Q2": {
+      "estado": "coberto",
+      "registros": 183
+     },
+     "2025-Q3": {
+      "estado": "coberto",
+      "registros": 208
+     },
+     "2025-Q4": {
+      "estado": "coberto",
+      "registros": 277
+     },
+     "2026-Q1": {
+      "estado": "coberto",
+      "registros": 199
+     },
+     "2026-Q2": {
+      "estado": "coberto",
+      "registros": 224
+     },
+     "2026-Q3": {
+      "estado": "coberto",
+      "registros": 219
+     },
+     "2026-Q4": {
+      "estado": "sem-arquivo"
+     }
+    },
+    "id": "planilha-ig-posts",
+    "nome": "Planilha institucional · Instagram (feed e reels)"
+   },
+   {
+    "celulas": {
+     "2025-Q1": {
+      "estado": "coberto",
+      "registros": 815
+     },
+     "2025-Q2": {
+      "estado": "coberto",
+      "registros": 752
+     },
+     "2025-Q3": {
+      "estado": "coberto",
+      "registros": 680
+     },
+     "2025-Q4": {
+      "estado": "coberto",
+      "registros": 818
+     },
+     "2026-Q1": {
+      "estado": "coberto",
+      "registros": 693
+     },
+     "2026-Q2": {
+      "estado": "coberto",
+      "registros": 614
+     },
+     "2026-Q3": {
+      "estado": "coberto",
+      "registros": 425
+     },
+     "2026-Q4": {
+      "estado": "sem-arquivo"
+     }
+    },
+    "id": "planilha-ig-stories",
+    "nome": "Planilha institucional · Instagram stories"
+   },
+   {
+    "celulas": {
+     "2025-Q1": {
+      "estado": "sem-arquivo"
+     },
+     "2025-Q2": {
+      "estado": "sem-arquivo"
+     },
+     "2025-Q3": {
+      "estado": "sem-arquivo"
+     },
+     "2025-Q4": {
+      "estado": "sem-arquivo"
+     },
+     "2026-Q1": {
+      "estado": "sem-arquivo"
+     },
+     "2026-Q2": {
+      "estado": "sem-arquivo"
+     },
+     "2026-Q3": {
+      "estado": "sem-arquivo"
+     },
+     "2026-Q4": {
+      "estado": "coberto",
+      "registros": 120
+     }
+    },
+    "id": "metricool-publicacoes",
+    "nome": "Metricool · Publicações"
+   },
+   {
+    "celulas": {
+     "2025-Q1": {
+      "estado": "sem-arquivo"
+     },
+     "2025-Q2": {
+      "estado": "sem-arquivo"
+     },
+     "2025-Q3": {
+      "estado": "sem-arquivo"
+     },
+     "2025-Q4": {
+      "estado": "sem-arquivo"
+     },
+     "2026-Q1": {
+      "estado": "sem-arquivo"
+     },
+     "2026-Q2": {
+      "estado": "sem-arquivo"
+     },
+     "2026-Q3": {
+      "estado": "sem-arquivo"
+     },
+     "2026-Q4": {
+      "estado": "coberto",
+      "registros": 215
+     }
+    },
+    "id": "metricool-stories-ig",
+    "nome": "Metricool · Stories do Instagram"
+   },
+   {
+    "celulas": {
+     "2025-Q1": {
+      "estado": "sem-arquivo"
+     },
+     "2025-Q2": {
+      "estado": "sem-arquivo"
+     },
+     "2025-Q3": {
+      "estado": "sem-arquivo"
+     },
+     "2025-Q4": {
+      "estado": "sem-arquivo"
+     },
+     "2026-Q1": {
+      "estado": "sem-arquivo"
+     },
+     "2026-Q2": {
+      "estado": "sem-arquivo"
+     },
+     "2026-Q3": {
+      "estado": "sem-arquivo"
+     },
+     "2026-Q4": {
+      "estado": "coberto",
+      "registros": 218
+     }
+    },
+    "id": "metricool-stories-fb",
+    "nome": "Metricool · Stories do Facebook"
+   },
+   {
+    "celulas": {
+     "2025-Q1": {
+      "estado": "sem-arquivo"
+     },
+     "2025-Q2": {
+      "estado": "sem-arquivo"
+     },
+     "2025-Q3": {
+      "estado": "sem-arquivo"
+     },
+     "2025-Q4": {
+      "estado": "sem-arquivo"
+     },
+     "2026-Q1": {
+      "estado": "sem-arquivo"
+     },
+     "2026-Q2": {
+      "estado": "sem-arquivo"
+     },
+     "2026-Q3": {
+      "estado": "sem-arquivo"
+     },
+     "2026-Q4": {
+      "estado": "coberto",
+      "registros": 153
+     }
+    },
+    "id": "metricool-conta",
+    "nome": "Metricool · Seguidores da conta"
+   },
+   {
+    "celulas": {
+     "2025-Q1": {
+      "estado": "sem-arquivo"
+     },
+     "2025-Q2": {
+      "estado": "sem-arquivo"
+     },
+     "2025-Q3": {
+      "estado": "sem-arquivo"
+     },
+     "2025-Q4": {
+      "estado": "sem-arquivo"
+     },
+     "2026-Q1": {
+      "estado": "vazio",
+      "registros": 0
+     },
+     "2026-Q2": {
+      "estado": "vazio",
+      "registros": 0
+     },
+     "2026-Q3": {
+      "estado": "coberto",
+      "registros": 74
+     },
+     "2026-Q4": {
+      "estado": "coberto",
+      "registros": 99
+     }
+    },
+    "id": "metricool-colaboracoes",
+    "nome": "Metricool · Colaborações"
+   },
+   {
+    "celulas": {
+     "2025-Q1": {
+      "estado": "sem-arquivo"
+     },
+     "2025-Q2": {
+      "estado": "sem-arquivo"
+     },
+     "2025-Q3": {
+      "estado": "sem-arquivo"
+     },
+     "2025-Q4": {
+      "estado": "sem-arquivo"
+     },
+     "2026-Q1": {
+      "estado": "coberto",
+      "registros": 180
+     },
+     "2026-Q2": {
+      "estado": "coberto",
+      "registros": 227
+     },
+     "2026-Q3": {
+      "estado": "coberto",
+      "registros": 474
+     },
+     "2026-Q4": {
+      "estado": "coberto",
+      "registros": 465
+     }
+    },
+    "id": "metricool-estrategia",
+    "nome": "Metricool · Análise estratégica"
+   },
+   {
+    "celulas": {
+     "2025-Q1": {
+      "estado": "sem-arquivo"
+     },
+     "2025-Q2": {
+      "estado": "sem-arquivo"
+     },
+     "2025-Q3": {
+      "estado": "sem-arquivo"
+     },
+     "2025-Q4": {
+      "estado": "sem-arquivo"
+     },
+     "2026-Q1": {
+      "estado": "sem-arquivo"
+     },
+     "2026-Q2": {
+      "estado": "sem-arquivo"
+     },
+     "2026-Q3": {
+      "estado": "sem-arquivo"
+     },
+     "2026-Q4": {
+      "estado": "coberto",
+      "meses": 1,
+      "registros": 21
+     }
+    },
+    "id": "metricool-demografia",
+    "nome": "Metricool · Demografia (mensal)"
+   },
+   {
+    "celulas": {
+     "2025-Q1": {
+      "estado": "sem-arquivo"
+     },
+     "2025-Q2": {
+      "estado": "sem-arquivo"
+     },
+     "2025-Q3": {
+      "estado": "sem-arquivo"
+     },
+     "2025-Q4": {
+      "estado": "sem-arquivo"
+     },
+     "2026-Q1": {
+      "estado": "sem-arquivo"
+     },
+     "2026-Q2": {
+      "estado": "sem-arquivo"
+     },
+     "2026-Q3": {
+      "estado": "sem-arquivo"
+     },
+     "2026-Q4": {
+      "estado": "coberto"
+     }
+    },
+    "id": "supabase-stories-ig",
+    "nome": "Supabase · Resumos de stories do Instagram"
+   },
+   {
+    "celulas": {
+     "2025-Q1": {
+      "estado": "sem-arquivo"
+     },
+     "2025-Q2": {
+      "estado": "sem-arquivo"
+     },
+     "2025-Q3": {
+      "estado": "sem-arquivo"
+     },
+     "2025-Q4": {
+      "estado": "sem-arquivo"
+     },
+     "2026-Q1": {
+      "estado": "sem-arquivo"
+     },
+     "2026-Q2": {
+      "estado": "sem-arquivo"
+     },
+     "2026-Q3": {
+      "estado": "sem-arquivo"
+     },
+     "2026-Q4": {
+      "estado": "coberto"
+     }
+    },
+    "id": "supabase-stories-fb",
+    "nome": "Supabase · Resumos de stories do Facebook"
+   },
+   {
+    "celulas": {
+     "2025-Q1": {
+      "estado": "coberto"
+     },
+     "2025-Q2": {
+      "estado": "coberto"
+     },
+     "2025-Q3": {
+      "estado": "coberto"
+     },
+     "2025-Q4": {
+      "estado": "coberto"
+     },
+     "2026-Q1": {
+      "estado": "coberto"
+     },
+     "2026-Q2": {
+      "estado": "coberto"
+     },
+     "2026-Q3": {
+      "estado": "coberto"
+     },
+     "2026-Q4": {
+      "estado": "coberto"
+     }
+    },
+    "id": "supabase-rgi",
+    "nome": "Supabase · Resumos do RGI (anual)"
+   }
+  ],
+  "periodos": [
+   "2025-Q1",
+   "2025-Q2",
+   "2025-Q3",
+   "2025-Q4",
+   "2026-Q1",
+   "2026-Q2",
+   "2026-Q3",
+   "2026-Q4"
+  ]
+ },
  "execucoes": {
   "disponivel": true,
-  "obtido_em": "2026-12-18T16:12:15Z",
+  "obtido_em": "2026-12-18T16:33:15Z",
   "workflows": {
    "audit-social-sources.yml": {
+    "cadencia": {
+     "agendadas": 1,
+     "execucoes": 1,
+     "intervalo_maximo_horas": null,
+     "intervalo_mediano_horas": null,
+     "janela_dias": 30
+    },
     "estado": "active",
     "falhas_recentes": 0,
+    "ocorrencias": [],
     "ultima": {
      "concluida_em": "2026-12-17T19:55:00Z",
      "conclusao": "success",
@@ -386,15 +942,31 @@
     }
    },
    "backfill-posts.yml": {
+    "cadencia": {
+     "agendadas": 0,
+     "execucoes": 0,
+     "intervalo_maximo_horas": null,
+     "intervalo_mediano_horas": null,
+     "janela_dias": 30
+    },
     "estado": "disabled_manually",
     "falhas_recentes": 0,
+    "ocorrencias": [],
     "ultima": null,
     "ultima_conclusiva": null,
     "ultimo_sucesso": null
    },
    "backfill.yml": {
+    "cadencia": {
+     "agendadas": 0,
+     "execucoes": 0,
+     "intervalo_maximo_horas": null,
+     "intervalo_mediano_horas": null,
+     "janela_dias": 30
+    },
     "estado": "active",
     "falhas_recentes": 0,
+    "ocorrencias": [],
     "ultima": {
      "concluida_em": "2026-11-10T16:49:41Z",
      "conclusao": "success",
@@ -415,8 +987,16 @@
     }
    },
    "facebook-error-diagnostic-pinned.yml": {
+    "cadencia": {
+     "agendadas": 0,
+     "execucoes": 0,
+     "intervalo_maximo_horas": null,
+     "intervalo_mediano_horas": null,
+     "janela_dias": 30
+    },
     "estado": "active",
     "falhas_recentes": 0,
+    "ocorrencias": [],
     "ultima": {
      "concluida_em": "2026-11-13T15:10:33Z",
      "conclusao": "success",
@@ -437,8 +1017,16 @@
     }
    },
    "facebook-six-diagnostic-pinned.yml": {
+    "cadencia": {
+     "agendadas": 0,
+     "execucoes": 0,
+     "intervalo_maximo_horas": null,
+     "intervalo_mediano_horas": null,
+     "janela_dias": 30
+    },
     "estado": "active",
     "falhas_recentes": 2,
+    "ocorrencias": [],
     "ultima": {
      "concluida_em": "2026-11-13T17:19:03Z",
      "conclusao": "failure",
@@ -454,8 +1042,16 @@
     "ultimo_sucesso": null
    },
    "facebook-structure-diagnostic-pinned.yml": {
+    "cadencia": {
+     "agendadas": 0,
+     "execucoes": 0,
+     "intervalo_maximo_horas": null,
+     "intervalo_mediano_horas": null,
+     "janela_dias": 30
+    },
     "estado": "active",
     "falhas_recentes": 0,
+    "ocorrencias": [],
     "ultima": {
      "concluida_em": "2026-11-13T17:47:14Z",
      "conclusao": "success",
@@ -476,8 +1072,16 @@
     }
    },
    "meta-account-diagnostic-pinned.yml": {
+    "cadencia": {
+     "agendadas": 0,
+     "execucoes": 0,
+     "intervalo_maximo_horas": null,
+     "intervalo_mediano_horas": null,
+     "janela_dias": 30
+    },
     "estado": "active",
     "falhas_recentes": 0,
+    "ocorrencias": [],
     "ultima": {
      "concluida_em": "2026-11-13T14:11:53Z",
      "conclusao": "success",
@@ -498,8 +1102,16 @@
     }
    },
    "meta-graph-compatibility.yml": {
+    "cadencia": {
+     "agendadas": 0,
+     "execucoes": 2,
+     "intervalo_maximo_horas": null,
+     "intervalo_mediano_horas": null,
+     "janela_dias": 30
+    },
     "estado": "active",
     "falhas_recentes": 0,
+    "ocorrencias": [],
     "ultima": {
      "concluida_em": "2026-12-16T22:57:25Z",
      "conclusao": "success",
@@ -520,8 +1132,16 @@
     }
    },
    "update-account-observations.yml": {
+    "cadencia": {
+     "agendadas": 1,
+     "execucoes": 2,
+     "intervalo_maximo_horas": null,
+     "intervalo_mediano_horas": null,
+     "janela_dias": 30
+    },
     "estado": "active",
     "falhas_recentes": 0,
+    "ocorrencias": [],
     "ultima": {
      "concluida_em": "2026-12-17T18:41:37Z",
      "conclusao": "success",
@@ -542,8 +1162,16 @@
     }
    },
    "update-metrics.yml": {
+    "cadencia": {
+     "agendadas": 29,
+     "execucoes": 33,
+     "intervalo_maximo_horas": 32.7,
+     "intervalo_mediano_horas": 24.0,
+     "janela_dias": 30
+    },
     "estado": "active",
     "falhas_recentes": 0,
+    "ocorrencias": [],
     "ultima": {
      "concluida_em": "2026-12-17T17:57:56Z",
      "conclusao": "success",
@@ -564,8 +1192,16 @@
     }
    },
    "update-stories.yml": {
+    "cadencia": {
+     "agendadas": 51,
+     "execucoes": 52,
+     "intervalo_maximo_horas": 28.9,
+     "intervalo_mediano_horas": 12.9,
+     "janela_dias": 30
+    },
     "estado": "active",
     "falhas_recentes": 0,
+    "ocorrencias": [],
     "ultima": {
      "concluida_em": "2026-12-18T09:35:03Z",
      "conclusao": "success",
@@ -588,22 +1224,33 @@
   }
  },
  "fuso": "America/Sao_Paulo",
- "gerado_em": "2026-12-18T16:12:15Z",
+ "gerado_em": "2026-12-18T16:33:15Z",
  "schema_version": 1,
  "supabase": {
   "disponivel": true,
-  "obtido_em": "2026-12-18T16:12:15Z",
+  "obtido_em": "2026-12-18T16:33:15Z",
   "tabelas": {
    "metricas_facebook_stories_resumos": {
     "linhas": 1,
+    "periodos": [
+     "2026-Q4"
+    ],
     "ultima_sincronizacao": "2026-12-16T19:27:30Z"
    },
    "metricas_rgi_resumos": {
     "linhas": 3,
+    "periodos": [
+     "2024",
+     "2025",
+     "2026"
+    ],
     "ultima_sincronizacao": "2026-12-17T11:46:02Z"
    },
    "metricas_stories_resumos": {
     "linhas": 1,
+    "periodos": [
+     "2026-Q4"
+    ],
     "ultima_sincronizacao": "2026-12-17T11:43:43Z"
    }
   }

@@ -51,9 +51,11 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: python -B -X utf8 scripts/gerar_catalogo.py
       - name: Publicar somente o catalogo
+        id: publicar
         run: |
           if git diff --quiet -- historico/data/catalogo.json; then
             echo "Catalogo sem mudancas relevantes; nada a publicar."
+            echo "publicado=nao" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           git config user.name "github-actions[bot]"
@@ -61,8 +63,19 @@ jobs:
           git add historico/data/catalogo.json
           git commit -m "chore: atualiza catalogo de fontes"
           for tentativa in 1 2 3 4; do
-            git pull --rebase --autostash origin main && git push origin HEAD:main && exit 0
+            if git pull --rebase --autostash origin main && git push origin HEAD:main; then
+              echo "publicado=sim" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
             sleep $((tentativa * 5))
           done
           echo "Nao foi possivel publicar o catalogo; o painel segue funcionando sem ele." >&2
           exit 1
+      # Commits feitos com GITHUB_TOKEN nao disparam outros workflows, mas disparam a publicacao do GitHub Pages
+      # (confirmado nos commits automaticos do repositorio). Este passo apenas CONFERE o site publicado; nao commita.
+      - name: Conferir o catalogo no GitHub Pages
+        if: steps.publicar.outputs.publicado == 'sim'
+        continue-on-error: true
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: python -B scripts/verificar_publicacao.py

@@ -89,6 +89,8 @@ test('arquivos de dados e coletores não foram tocados pela E1 (somente front-en
   const { execSync } = require('node:child_process');
   let changed = '';
   try { changed = execSync('git diff --name-only origin/main...HEAD', {cwd: root, encoding: 'utf8'}); } catch (_) { return; }
-  for (const f of changed.split('\n').filter(Boolean))
+  // E6 acrescenta (somente) o catálogo de status e seu gerador/workflow, sem tocar nos coletores existentes.
+  const e6 = new Set(['historico/data/catalogo.json', 'scripts/gerar_catalogo.py', 'scripts/verificar_publicacao.py', '.github/workflows/catalogo.yml']);
+  for (const f of changed.split('\n').filter(Boolean).filter(f => !e6.has(f)))
     assert.ok(!/^(dados\/|historico\/data\/|scripts\/|\.github\/workflows\/)/.test(f), 'arquivo proibido na E1: ' + f);
 });

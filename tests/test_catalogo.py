@@ -91,7 +91,8 @@ class Catalogo(unittest.TestCase):
             return [{"sincronizado_em": "2026-12-17T11:00:00+00:00"}, {"sincronizado_em": "2026-12-16T11:00:00+00:00"}]
         c = self._montar(gh, sb)
         self.assertTrue(c["execucoes"]["disponivel"]); self.assertTrue(c["supabase"]["disponivel"])
-        self.assertEqual(c["supabase"]["tabelas"]["metricas_rgi_resumos"], {"linhas": 2, "ultima_sincronizacao": "2026-12-17T11:00:00Z"})
+        t = c["supabase"]["tabelas"]["metricas_rgi_resumos"]
+        self.assertEqual({k: t[k] for k in ("linhas", "ultima_sincronizacao")}, {"linhas": 2, "ultima_sincronizacao": "2026-12-17T11:00:00Z"})
         self.assertIn("update-stories.yml", c["execucoes"]["workflows"])
 
     def test_falha_de_evidencia_preserva_a_anterior_sem_inventar(self):
@@ -133,7 +134,9 @@ class Catalogo(unittest.TestCase):
         self.assertTrue(chave and chave not in texto)
         for proibido in ("https://", "http://", "apikey", "Bearer", "ghp_", "github_pat", "secret", "token", "/logs", "html_url"):
             self.assertNotIn(proibido, texto, proibido)
-        self.assertFalse(re.search(r'"(id|run_id|run_number|actor|head_sha)"', texto))
+        self.assertFalse(re.search(r'"(run_id|run_number|actor|head_sha)"', texto))
+        cat = json.loads(texto)   # "id" só pode existir como identificador de linha da matriz de cobertura
+        self.assertNotIn('"id"', json.dumps({k: v for k, v in cat.items() if k != "cobertura"}))
 
     def test_configuracao_central_e_consistente(self):
         self.assertEqual(CFG["limites"]["diaria"], {"rotulo": "diária", "atualizada_horas": 36, "atencao_horas": 72})
@@ -186,3 +189,124 @@ class WorkflowCatalogo(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ---------- Ajustes da revisão do PR #41 ----------
+import verificar_publicacao as vp  # noqa: E402
+
+ESQ = CFG["esquemas"]
+POSTS_OK = {"atualizado": "2026-12-18", "facebook": [], "instagram": []}
+
+
+class Integridade(unittest.TestCase):
+    def test_estrutura_valida_inclusive_resultado_vazio(self):
+        r = g.validar_estrutura("dados/posts.json", POSTS_OK, ESQ, "2026-12-18")
+        self.assertEqual(r, {"valida": True, "problemas": []})   # listas vazias são legítimas
+
+    def test_chave_ausente_tipo_incompativel_e_data_ausente(self):
+        r = g.validar_estrutura("dados/posts.json", {"atualizado": "x", "facebook": {}}, ESQ, None)
+        self.assertFalse(r["valida"])
+        for cod in ("chave_ausente:instagram", "tipo_incompativel:facebook", "data_de_coleta_ausente_ou_invalida"):
+            self.assertIn(cod, r["problemas"])
+
+    def test_raiz_que_nao_e_objeto_e_arquivo_sem_esquema(self):
+        self.assertEqual(g.validar_estrutura("dados/posts.json", [], ESQ, "2026-12-18")["problemas"], ["raiz_nao_e_objeto"])
+        self.assertIsNone(g.validar_estrutura("dados/desconhecido.json", {}, ESQ))
+
+    def test_fonte_e_periodo_incompativeis_com_o_nome(self):
+        dados = {"source": "Outra", "start": "2026-01-01", "end": "2026-01-31", "records": []}
+        r = g.validar_estrutura("historico/data/metricool-collabs-2026-q4.json", dados, ESQ, "2026-12-18")
+        self.assertIn("fonte_incompativel", r["problemas"])
+        self.assertIn("periodo_incompativel_com_o_nome", r["problemas"])
+
+    def test_json_invalido_no_inventario(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "dados").mkdir(); (Path(d) / "historico/data").mkdir(parents=True)
+            (Path(d) / "dados/posts.json").write_text("{quebrado", encoding="utf-8")
+            (Path(d) / "dados/ok.json").write_text(json.dumps(POSTS_OK), encoding="utf-8")
+            itens = {a["nome"]: a for a in g.inventariar_arquivos(d, esquemas=ESQ)}
+        self.assertFalse(itens["posts.json"]["json_valido"])
+        self.assertTrue(itens["ok.json"]["json_valido"])
+
+    def test_catalogo_real_sem_problemas_estruturais(self):
+        cat = json.loads((ROOT / "historico/data/catalogo.json").read_text(encoding="utf-8"))
+        com_esquema = [a for a in cat["arquivos"] if a.get("estrutura")]
+        self.assertGreaterEqual(len(com_esquema), 10)
+        self.assertEqual([a["caminho"] for a in com_esquema if not a["estrutura"]["valida"]], [])
+
+
+class Cadencia(unittest.TestCase):
+    def test_cadencia_e_ocorrencias_so_com_evidencia_real(self):
+        base = AGORA - dt.timedelta(hours=30)
+        iso = lambda h: (base + dt.timedelta(hours=h)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        runs = [run("success", iso(0)), run("success", iso(10)), run("failure", iso(12)), run("cancelled", iso(20), evento="workflow_dispatch"),
+                run("success", iso(29)), run(None, iso(29.5), status="in_progress")]
+        cad, oc = g.cadencia_e_ocorrencias(runs, AGORA)
+        self.assertEqual((cad["execucoes"], cad["agendadas"]), (5, 4))
+        self.assertEqual(cad["intervalo_maximo_horas"], 17.0)
+        self.assertEqual([o["conclusao"] for o in oc].count("failure"), 1)
+        self.assertEqual({o["conclusao"] for o in oc}, {"failure", "cancelled"})
+        self.assertEqual(g.cadencia_e_ocorrencias([], AGORA)[1], [])
+
+    def test_execucoes_antigas_ficam_fora_da_janela(self):
+        antigo = (AGORA - dt.timedelta(days=60)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        cad, oc = g.cadencia_e_ocorrencias([run("failure", antigo)], AGORA)
+        self.assertEqual((cad["execucoes"], oc), (0, []))
+
+
+class Cobertura(unittest.TestCase):
+    def test_periodos_desde_2025_ate_o_atual(self):
+        p = g.periodos_desde("2025-Q1", dt.date(2026, 12, 18))
+        self.assertEqual((p[0], p[-1], len(p)), ("2025-Q1", "2026-Q4", 8))
+
+    def test_supabase_devolve_periodos(self):
+        linhas = [{"ano": 2026, "trimestre": 4, "sincronizado_em": "2026-12-17T11:00:00Z"}, {"ano": 2025, "trimestre": 1, "sincronizado_em": "2026-12-16T11:00:00Z"}]
+        saida, erro = g.coletar_supabase({"t": "ano,trimestre,sincronizado_em"}, "https://x", "k", buscar=lambda u, c: linhas)
+        self.assertIsNone(erro)
+        self.assertEqual(saida["t"]["periodos"], ["2025-Q1", "2026-Q4"])
+        self.assertEqual(saida["t"]["ultima_sincronizacao"], "2026-12-17T11:00:00Z")
+
+    def test_cobertura_real_nao_inventa_celulas(self):
+        cat = json.loads((ROOT / "historico/data/catalogo.json").read_text(encoding="utf-8"))
+        cob = cat["cobertura"]
+        self.assertEqual(cob["desde"], "2025-Q1")
+        arquivos = {a["caminho"] for a in cat["arquivos"]}
+        for linha in cob["linhas"]:
+            for per, cel in linha["celulas"].items():
+                self.assertTrue(per >= "2025-Q1")
+                self.assertIn(cel["estado"], ("coberto", "vazio", "sem-arquivo"))
+                if cel["estado"] != "sem-arquivo" and linha.get("arquivo"):
+                    self.assertIn(linha["arquivo"], arquivos)
+
+
+class PublicacaoNoAmbientePublicado(unittest.TestCase):
+    def test_site_acompanha_quando_serve_o_gerado_em_esperado(self):
+        respostas = iter([{"gerado_em": "2026-12-18T10:00:00Z"}, {"gerado_em": "2026-12-18T10:00:00Z"}, {"gerado_em": "2026-12-18T13:00:00Z"}])
+        esperas = []
+        ok, motivo, visto = vp.verificar("u", "2026-12-18T13:00:00Z", buscar=lambda u: next(respostas), tentativas=5, espera=7, dormir=esperas.append)
+        self.assertEqual((ok, motivo, visto), (True, "publicado", "2026-12-18T13:00:00Z"))
+        self.assertEqual(esperas, [7, 7])
+
+    def test_site_desatualizado_gera_aviso_sem_falhar(self):
+        ok, motivo, visto = vp.verificar("u", "2026-12-18T13:00:00Z", buscar=lambda u: {"gerado_em": "2026-12-15T00:00:00Z"}, tentativas=3, espera=0, dormir=lambda s: None)
+        self.assertEqual((ok, motivo), (False, "versao_anterior"))
+
+    def test_site_fora_do_ar(self):
+        def cai(u):
+            raise OSError("fora")
+        ok, motivo, _ = vp.verificar("u", "x", buscar=cai, tentativas=2, espera=0, dormir=lambda s: None)
+        self.assertEqual((ok, motivo), (False, "site_indisponivel"))
+
+    def test_url_publica_usa_github_pages_do_repositorio(self):
+        self.assertEqual(vp.url_publica("unifesspa-ascom/metricas"), "https://unifesspa-ascom.github.io/metricas/historico/data/catalogo.json")
+
+    def test_workflow_publica_com_token_padrao_e_confere_o_pages(self):
+        txt = (ROOT / ".github/workflows/catalogo.yml").read_text(encoding="utf-8")
+        self.assertIn("github.token", txt)                   # token efêmero da execução
+        self.assertNotIn("secrets.", txt)                    # sem tokens pessoais nem credenciais administrativas
+        self.assertNotRegex(txt, r"\bPAT\b")
+        self.assertIn("scripts/verificar_publicacao.py", txt)
+        self.assertIn("publicado == 'sim'", txt)
+        self.assertIn("continue-on-error: true", txt)
+        self.assertIn("refs/heads/main", txt)
+        self.assertIn("!historico/data/catalogo.json", txt)   # evita ciclo de commits

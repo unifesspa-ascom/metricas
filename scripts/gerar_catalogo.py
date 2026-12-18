@@ -10,7 +10,9 @@ O catálogo nunca contém segredos, tokens, URLs de logs ou identificadores inte
 Se uma evidência estiver indisponível, preserva a anterior marcando-a como desatualizada (nunca inventa).
 """
 import argparse
+import collections
 import datetime as dt
+import fnmatch
 import json
 import os
 import re
@@ -38,7 +40,7 @@ FAMILIAS_OPCIONAIS = {  # padrões de arquivo do front e primeiro período esper
 }
 
 
-def agora():
+def agora_utc():
     return dt.datetime.now(dt.timezone.utc)
 
 
@@ -117,7 +119,42 @@ def relatorio_coleta(nome, dados):
     return None
 
 
-def inventariar_arquivos(raiz=ROOT, excluir=("historico/data/catalogo.json",)):
+TIPOS = {"str": str, "list": list, "dict": dict, "int": int}
+
+
+def validar_estrutura(rel, dados, esquemas, data_extraida=None):
+    """Verifica estrutura mínima, metadados obrigatórios e compatibilidade do conteúdo.
+    Devolve None quando não há esquema para o arquivo, ou {"valida": bool, "problemas": [códigos]}."""
+    regra = next((e for e in esquemas if fnmatch.fnmatch(rel, e["caminho"])), None)
+    if regra is None:
+        return None
+    problemas = []
+    if not isinstance(dados, dict):
+        return {"valida": False, "problemas": ["raiz_nao_e_objeto"]}
+    for chave, tipo in regra.get("chaves", {}).items():
+        if chave not in dados:
+            problemas.append("chave_ausente:" + chave)
+        elif not isinstance(dados[chave], TIPOS[tipo]) or (tipo == "int" and isinstance(dados[chave], bool)):
+            problemas.append("tipo_incompativel:" + chave)
+    if "schema_version" in dados and dados.get("schema_version") != 1 and "schema_version" in regra.get("chaves", {}):
+        problemas.append("schema_version_desconhecido")
+    if regra.get("fonte") and dados.get("source") != regra["fonte"]:
+        problemas.append("fonte_incompativel")
+    if regra.get("exige_data") and not data_extraida:
+        problemas.append("data_de_coleta_ausente_ou_invalida")
+    if regra.get("periodo_compativel"):
+        per = periodo_do_nome(rel.rsplit("/", 1)[-1])
+        ini, fim = dados.get("start"), dados.get("end")
+        if per and per["tipo"] == "trimestre" and isinstance(ini, str) and isinstance(fim, str):
+            m0 = (per["trimestre"] - 1) * 3 + 1
+            primeiro = f"{per['ano']}-{m0:02d}-01"
+            ultimo = (dt.date(per["ano"] + (m0 + 3 > 12), (m0 + 3 - 1) % 12 + 1, 1) - dt.timedelta(days=1)).isoformat()
+            if not (primeiro <= ini <= ultimo and primeiro <= fim <= ultimo and ini <= fim):
+                problemas.append("periodo_incompativel_com_o_nome")
+    return {"valida": not problemas, "problemas": problemas}
+
+
+def inventariar_arquivos(raiz=ROOT, excluir=("historico/data/catalogo.json",), esquemas=()):
     saida = []
     for diretorio in DIRETORIOS:
         for caminho in sorted((Path(raiz) / diretorio).glob("*.json")):
@@ -135,6 +172,11 @@ def inventariar_arquivos(raiz=ROOT, excluir=("historico/data/catalogo.json",)):
             valor, campo = extrair_data(rel, dados)
             data, precisao = normalizar_data(valor)
             item.update(registros=contar_registros(dados), coletado_em=data, precisao=precisao, campo_data=campo if data else None)
+            estrutura = validar_estrutura(rel, dados, esquemas, data)
+            if estrutura is not None:
+                item["estrutura"] = estrutura
+            if isinstance(dados, dict) and isinstance(dados.get("records"), list) and dados["records"] and isinstance(dados["records"][0], dict) and "period" in dados["records"][0]:
+                item["por_periodo"] = dict(sorted(collections.Counter(r.get("period") for r in dados["records"]).items()))
             periodo = periodo_do_nome(caminho.name)
             if periodo and diretorio == "historico/data":
                 item["periodo"] = periodo
@@ -196,13 +238,31 @@ def resumir_execucoes(runs):
     return resumo
 
 
+def cadencia_e_ocorrencias(runs, agora, dias=30):
+    """Evidências reais do período: execuções agendadas observadas, intervalos e ocorrências (não-sucesso)."""
+    limite = agora - dt.timedelta(days=dias)
+
+    def quando(r):
+        return dt.datetime.fromisoformat((r.get("run_started_at") or r.get("created_at")).replace("Z", "+00:00"))
+
+    recentes = [r for r in runs if r.get("status") == "completed" and quando(r) >= limite]
+    agendadas = sorted(quando(r) for r in recentes if r.get("event") == "schedule")
+    intervalos = [(b - a).total_seconds() / 3600 for a, b in zip(agendadas, agendadas[1:])]
+    meio = sorted(intervalos)[len(intervalos) // 2] if intervalos else None
+    ocorrencias = [{"conclusao": r.get("conclusion"), "evento": r.get("event"), "concluida_em": r.get("updated_at")}
+                   for r in recentes if r.get("conclusion") not in ("success", "skipped", None)][:30]
+    return {"janela_dias": dias, "execucoes": len(recentes), "agendadas": len(agendadas),
+            "intervalo_mediano_horas": round(meio, 1) if meio is not None else None,
+            "intervalo_maximo_horas": round(max(intervalos), 1) if intervalos else None}, ocorrencias
+
+
 def http_json(url, cabecalhos, timeout=20):
     req = urllib.request.Request(url, headers=cabecalhos)
     with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 (hosts fixos)
         return json.loads(resp.read().decode("utf-8"))
 
 
-def coletar_execucoes(workflows, repo, token, buscar=http_json):
+def coletar_execucoes(workflows, repo, token, buscar=http_json, agora=None):
     if not (repo and token):
         return None, "sem_credencial_de_leitura"
     cab = {"Authorization": "Bearer " + token, "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
@@ -211,9 +271,11 @@ def coletar_execucoes(workflows, repo, token, buscar=http_json):
     try:
         for arquivo in workflows:
             meta = buscar(base + urllib.parse.quote(arquivo), cab)
-            runs = buscar(base + urllib.parse.quote(arquivo) + "/runs?per_page=30&branch=main&exclude_pull_requests=true", cab)
+            runs = buscar(base + urllib.parse.quote(arquivo) + "/runs?per_page=100&branch=main&exclude_pull_requests=true", cab)
+            lista = runs.get("workflow_runs", [])
             item = {"estado": meta.get("state")}
-            item.update(resumir_execucoes(runs.get("workflow_runs", [])))
+            item.update(resumir_execucoes(lista))
+            item["cadencia"], item["ocorrencias"] = cadencia_e_ocorrencias(lista, agora or agora_utc())
             saida[arquivo] = item
     except (urllib.error.URLError, OSError, ValueError, KeyError):
         return None, "api_indisponivel"
@@ -230,37 +292,93 @@ def ler_config_supabase(caminho=ROOT / "historico/interface/rgi-config.js"):
 
 
 def coletar_supabase(tabelas, url, chave, buscar=http_json):
+    """tabelas: {nome: colunas}. Só lê ano/trimestre/sincronizado_em (resumos já públicos para o painel)."""
     if not (url and chave):
         return None, "configuracao_ausente"
     cab = {"apikey": chave, "Accept": "application/json"}
     saida = {}
     try:
-        for tabela in tabelas:
-            linhas = buscar(f"{url}/rest/v1/{urllib.parse.quote(tabela)}?select=sincronizado_em", cab)
-            datas = []
+        for tabela, colunas in tabelas.items():
+            linhas = buscar(f"{url}/rest/v1/{urllib.parse.quote(tabela)}?select={urllib.parse.quote(colunas, safe=',')}", cab)
+            datas, periodos = [], []
             for r in linhas:
                 valor, _ = normalizar_data(r.get("sincronizado_em"))
                 if valor:
                     datas.append(valor)
-            saida[tabela] = {"linhas": len(linhas), "ultima_sincronizacao": max(datas) if datas else None}
+                if isinstance(r.get("ano"), int):
+                    periodos.append(f"{r['ano']}-Q{r['trimestre']}" if isinstance(r.get("trimestre"), int) else str(r["ano"]))
+            saida[tabela] = {"linhas": len(linhas), "ultima_sincronizacao": max(datas) if datas else None, "periodos": sorted(set(periodos))}
     except (urllib.error.URLError, OSError, ValueError, TypeError):
         return None, "supabase_indisponivel"
     return saida, None
+
+
+# ---------- Cobertura histórica (só evidências reais) ----------
+
+def periodos_desde(inicio, hoje):
+    ano, tri = int(inicio[:4]), int(inicio[-1])
+    atual = (hoje.year, (hoje.month - 1) // 3 + 1)
+    saida = []
+    while (ano, tri) <= atual:
+        saida.append(f"{ano}-Q{tri}")
+        ano, tri = (ano + 1, 1) if tri == 4 else (ano, tri + 1)
+    return saida
+
+
+def montar_cobertura(cfg, arquivos, supabase_tabelas, hoje):
+    """Matriz fonte × trimestre. 'sem-arquivo' = nenhuma evidência (não prova falha nem ausência de atividade);
+    'vazio' = arquivo/período existe com zero registros (resultado legítimo)."""
+    cols = periodos_desde(cfg["cobertura"]["desde"], hoje)
+    por_caminho = {a["caminho"]: a for a in arquivos}
+    por_nome = {a["nome"]: a for a in arquivos if a["caminho"].startswith("historico/data/")}
+    linhas = []
+    for linha in cfg["cobertura"]["linhas"]:
+        cel = {c: {"estado": "sem-arquivo"} for c in cols}
+        if linha["tipo"] == "planilha":
+            a = por_caminho.get(linha["arquivo"], {})
+            for per, n in (a.get("por_periodo") or {}).items():
+                m = re.fullmatch(r"(\d{4}) Q([1-4])", per)
+                if m and f"{m.group(1)}-Q{m.group(2)}" in cel:
+                    cel[f"{m.group(1)}-Q{m.group(2)}"] = {"estado": "coberto" if n else "vazio", "registros": n}
+        elif linha["tipo"] == "trimestral":
+            for c in cols:
+                ano, tri = c.split("-Q")
+                a = por_nome.get(linha["familia"].format(ano=ano, tri=tri))
+                if a and a.get("json_valido"):
+                    n = a.get("registros")
+                    cel[c] = {"estado": "vazio" if n == 0 else "coberto", "registros": n}
+        elif linha["tipo"] == "mensal":
+            for c in cols:
+                ano, tri = c.split("-Q")
+                meses = [a for m in range((int(tri) - 1) * 3 + 1, int(tri) * 3 + 1)
+                         for a in [por_nome.get(linha["familia"].format(ano=ano, mes=f"{m:02d}"))] if a and a.get("json_valido")]
+                if meses:
+                    cel[c] = {"estado": "coberto", "registros": sum(a.get("registros") or 0 for a in meses), "meses": len(meses)}
+        elif linha["tipo"] == "supabase":
+            for per in (supabase_tabelas or {}).get(linha["tabela"], {}).get("periodos", []):
+                alvo = [per] if "-Q" in per else [f"{per}-Q{t}" for t in range(1, 5)]
+                for c in alvo:
+                    if c in cel:
+                        cel[c] = {"estado": "coberto"}
+        linhas.append({"id": linha["id"], "nome": linha["nome"], "celulas": cel})
+    return {"desde": cfg["cobertura"]["desde"], "periodos": cols, "linhas": linhas,
+            "aviso": "Mostra o que existe. Não prova que o inventário de cada período está completo."}
 
 
 # ---------- Montagem ----------
 
 def montar(cfg, hoje=None, anterior=None, repo=None, token=None, supabase=None, raiz=ROOT,
            buscar_gh=http_json, buscar_sb=http_json):
-    hoje_utc = hoje or agora()
+    hoje_utc = hoje or agora_utc()
     hoje_brt = hoje_utc.astimezone(BRT)
-    arquivos = inventariar_arquivos(raiz)
+    arquivos = inventariar_arquivos(raiz, esquemas=cfg.get("esquemas", ()))
     workflows = sorted({e["workflow"] for f in cfg["fontes"] for e in [f["evidencia"]] if e.get("workflow")} |
                        {w for f in cfg["fontes"] for w in f["evidencia"].get("workflows", [])})
-    tabelas = sorted({f["evidencia"]["tabela"] for f in cfg["fontes"] if f["evidencia"].get("tipo") == "supabase"})
+    tabelas = {f["evidencia"]["tabela"]: f["evidencia"].get("colunas", "sincronizado_em")
+               for f in cfg["fontes"] if f["evidencia"].get("tipo") == "supabase"}
     anterior = anterior or {}
 
-    exec_novo, motivo_exec = coletar_execucoes(workflows, repo, token, buscar_gh)
+    exec_novo, motivo_exec = coletar_execucoes(workflows, repo, token, buscar_gh, hoje_utc)
     if exec_novo is not None:
         execucoes = {"disponivel": True, "obtido_em": iso(hoje_utc), "workflows": exec_novo}
     else:
@@ -284,6 +402,7 @@ def montar(cfg, hoje=None, anterior=None, repo=None, token=None, supabase=None, 
         "ausentes_esperados": ausentes_esperados(arquivos, hoje_brt),
         "execucoes": execucoes,
         "supabase": sb,
+        "cobertura": montar_cobertura(cfg, arquivos, sb.get("tabelas"), hoje_brt),
     }
 
 

@@ -107,10 +107,12 @@ test('painel: sem 404 esperados com catálogo; com catálogo ausente/inválido/v
 test('status.html com catálogo indisponível: aviso claro, sem falha inventada, painel intacto', {skip}, async () => {
   const {context, page, errors} = await abrir('status.html', {catalogo: null, relogio: doDia()});
   await page.waitForSelector('.status-aviso');
-  assert.match(await page.textContent('.status-aviso'), /Catálogo indisponível/);
+  assert.match(await page.textContent('.status-aviso'), /Monitoramento indisponível/);
   assert.equal(await page.$$eval('.status-card[data-status=vermelho]', e => e.length), 0);
+  assert.equal(await page.$$eval('.status-card[data-status=amarelo]', e => e.length), 0);
   assert.equal(await page.$$eval('.status-card[data-status=cinza]', e => e.length), 15);
-  assert.equal(await page.$('.nav-badge'), null);
+  assert.equal(await page.getAttribute('.nav-badge', 'aria-label'), 'Monitoramento de coletas indisponível');
+  assert.equal(await page.textContent('.nav-badge'), '!');
   assert.deepEqual(errors, []);
   await context.close();
 });
@@ -140,4 +142,71 @@ test('status.html: axe WCAG 2.2 AA sem violações (1366 e 390)', {skip: skip ||
     const r = await page.evaluate(() => axe.run(document, {runOnly: {type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']}}));
     assert.deepEqual(r.violations.map(v => v.id + ' ' + v.nodes.map(n => n.target.join(' ')).join(';')), [], w + 'px'); await context.close();
   }
+});
+
+
+// ---------- Ajustes da revisão do PR #41 ----------
+const horas = h => new Date(Date.parse(CATALOGO_REAL.gerado_em) + h * 36e5).toISOString();
+
+test('catálogo vencido (96 h): alerta geral único, nada de 15 alertas e contador do menu com "!"', {skip}, async () => {
+  const {context, page, errors} = await abrir('status.html', {relogio: horas(96)});
+  await page.waitForSelector('.status-card');
+  assert.match(await page.textContent('.status-aviso'), /Monitoramento desatualizado/);
+  assert.equal(await page.$$eval('.status-card[data-status=amarelo],.status-card[data-status=vermelho]', e => e.length), 0);
+  assert.equal(await page.$$eval('.status-card[data-nivel="sem-informacao-atual"]', e => e.length), 15);
+  assert.equal(await page.textContent('.nav-badge'), '!');
+  assert.match(await page.getAttribute('.nav-badge', 'aria-label'), /desatualizado/);
+  assert.match(await page.textContent('#status-conteudo'), /Última informação conhecida/);
+  assert.deepEqual(errors, []); await context.close();
+});
+
+test('cartões de resumo filtram as fontes; filtros de rede, origem e situação; estado na URL', {skip}, async () => {
+  const {context, page} = await abrir('status.html', {relogio: doDia()});
+  await page.waitForSelector('.status-card');
+  const visiveis = () => page.$$eval('#status-lista .status-card:not([hidden])', e => e.map(x => x.dataset.id || x.id));
+  assert.equal((await visiveis()).length, 15);
+  await page.selectOption('#flt-origem', 'Supabase');
+  assert.equal((await visiveis()).length, 3);
+  assert.match(page.url(), /origem=Supabase/);
+  await page.selectOption('#flt-rede', 'facebook');
+  assert.equal((await visiveis()).length, 2);   // stories do Facebook + RGI (Supabase)
+  assert.match(await page.textContent('#status-contagem'), /2 de 15/);
+  await page.click('#flt-limpar');
+  assert.equal((await visiveis()).length, 15);
+  const botao = page.locator('button[data-filtro-situacao]').first();
+  await botao.click();
+  assert.equal(await botao.getAttribute('aria-pressed'), 'true');
+  const sit = await botao.getAttribute('data-filtro-situacao');
+  assert.ok((await page.$$eval('#status-lista .status-card:not([hidden])', (e, s) => e.every(x => x.dataset.status === s), sit)));
+  assert.match(page.url(), /situacao=/);
+  await context.close();
+  const dois = await abrir('status.html?origem=Metricool&rede=instagram', {relogio: doDia()});
+  await dois.page.waitForSelector('.status-card', {state: 'attached'});
+  assert.equal(await dois.page.inputValue('#flt-origem'), 'Metricool');
+  assert.ok((await dois.page.$$eval('#status-lista .status-card:not([hidden])', e => e.length)) < 15);
+  await dois.context.close();
+});
+
+test('matriz de cobertura histórica e ocorrências são exibidas com texto acessível e limitações', {skip}, async () => {
+  const {context, page} = await abrir('status.html', {relogio: doDia()});
+  const M = 'section[aria-labelledby=st-matriz]', O = 'section[aria-labelledby=st-ocorrencias]';
+  await page.waitForSelector(M + ' table');
+  assert.ok((await page.$$eval(M + ' tbody tr', e => e.length)) >= 10);
+  assert.match(await page.textContent(M), /2025 T1/);
+  assert.match(await page.textContent(O), /não fornecem registros de execução/);
+  assert.equal(await page.getAttribute(M + ' .status-matriz-rolagem', 'role'), 'region');
+  await context.close();
+});
+
+test('catálogo corrompido ou com JSON inválido de fonte não quebra a página e vira falha apenas da fonte afetada', {skip}, async () => {
+  const quebrar = c => { c.arquivos.find(a => a.caminho === 'dados/posts.json').json_valido = false; return c; };
+  const a = await abrir('status.html', {catalogo: quebrar, relogio: doDia()});
+  await a.page.waitForSelector('.status-card');
+  assert.equal(await a.page.$$eval('.status-card[data-status=vermelho]', e => e.length), 1);
+  assert.equal(await a.page.textContent('.nav-badge'), '4');   // 3 atrasos reais (stories) + 1 falha de integridade
+  assert.deepEqual(a.errors, []); await a.context.close();
+  const b = await abrir('status.html', {catalogo: '{corrompido', relogio: doDia()});
+  await b.page.waitForSelector('.status-card');
+  assert.match(await b.page.textContent('.status-aviso'), /Monitoramento indisponível/);
+  assert.deepEqual(b.errors, []); await b.context.close();
 });
