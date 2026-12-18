@@ -30,7 +30,7 @@ before(async () => {
 });
 after(async () => { if (browser) await browser.close(); if (server) server.close(); });
 
-async function open(viewport, url = 'index.html') {
+async function open(viewport, url = 'index.html?rede=facebook') {
   const context = await browser.newContext({viewport: {width: viewport[0], height: viewport[1]}, acceptDownloads: true});
   const page = await context.newPage();
   const errors = [];
@@ -59,7 +59,7 @@ for (const viewport of VIEWPORTS) {
 }
 
 test('acessibilidade: axe-core sem violações WCAG 2.2 AA no painel real', {skip: skip || (axeSource ? false : 'axe-core não instalado')}, async () => {
-  for (const url of ['index.html', 'index.html?rede=instagram']) {
+  for (const url of ['index.html?rede=facebook', 'index.html?rede=instagram']) {
     const {context, page} = await open([1366, 768], url);
     await page.addScriptTag({content: axeSource});
     const violations = await page.evaluate(async () => (await axe.run(document, {runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']}))

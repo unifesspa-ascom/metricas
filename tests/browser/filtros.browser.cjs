@@ -26,7 +26,7 @@ before(async () => {
 });
 after(async () => { if (browser) await browser.close(); if (server) server.close(); });
 
-async function open(width, url = 'index.html', {today, context: reuse} = {}) {
+async function open(width, url = 'index.html?rede=facebook', {today, context: reuse} = {}) {
   const context = reuse || await browser.newContext({viewport: {width, height: width < 600 ? 800 : 900}});
   if (today) await context.clock.setFixedTime(new Date(today + 'T12:00:00-03:00'));
   const page = await context.newPage(), errors = [];

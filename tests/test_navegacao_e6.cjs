@@ -2,15 +2,20 @@
 // E6 — consistência do menu lateral entre index.html, rgi.html e status.html.
 const test = require('node:test'), assert = require('node:assert/strict');
 const NAV = require('../historico/interface/navegacao.js');
-const DESTINOS_PRONTOS = ['Facebook', 'Instagram', 'Análise estratégica', 'Relatórios', 'Indicador RGI', 'Status das coletas'];
+const DESTINOS_PRONTOS = ['Visão geral', 'Facebook', 'Instagram', 'Análise estratégica', 'Relatórios', 'Indicador RGI', 'Status das coletas'];
 const rotulos = pagina => NAV.visiveis(pagina).map(d => d.rotulo);
 
-test('as três páginas oferecem os mesmos seis destinos implementados', () => {
+test('as três páginas oferecem os mesmos sete destinos implementados (E3 liberou a Visão geral)', () => {
   for (const p of ['index', 'rgi', 'status']) assert.deepEqual(rotulos(p).sort(), [...DESTINOS_PRONTOS].sort(), p);
 });
-test('Visão geral continua oculta até a E3', () => {
-  for (const p of ['index', 'rgi', 'status']) { assert.ok(!rotulos(p).includes('Visão geral'), p); assert.ok(!NAV.html(p).includes('Visão geral'), p); }
-  assert.equal(NAV.DESTINOS.find(d => d.id === 'visao-geral').pronto, false);
+test('Visão geral (E3) é o primeiro item do menu em todas as páginas e leva ao painel inicial', () => {
+  for (const p of ['index', 'rgi', 'status']) {
+    assert.equal(rotulos(p)[0], 'Visão geral', p);
+    assert.match(NAV.html(p), /<a class="nav-item" href="index\.html" data-destino="visao-geral">/, p);
+    assert.ok(NAV.html(p).indexOf('Visão geral') < NAV.html(p).indexOf('Redes sociais'), p);
+  }
+  assert.equal(NAV.DESTINOS.find(d => d.id === 'visao-geral').pronto, true);
+  assert.equal(NAV.DESTINOS[0].id, 'visao-geral');
 });
 test('status: links para Facebook, Instagram, RGI, análise e relatórios; só o próprio destino é a página atual', () => {
   const h = NAV.html('status');

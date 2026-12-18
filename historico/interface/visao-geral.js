@@ -194,7 +194,7 @@ function cartaoIndicador(ind,esc,comparar){
  const cob=ind.cobertura&&ind.valor!==null&&ind.cobertura.parcial?'<span class="vg-partial"> · parcial '+nf(ind.cobertura.conhecidos)+'/'+nf(ind.cobertura.total)+'</span>':'';
  let variacao='';
  if(comparar){
-  if(ind.id==='seguidores')variacao='<p class="vg-var vg-var-nd">Variação de seguidores não calculada nesta etapa</p>';
+  if(ind.id==='seguidores')variacao='';
   else if(ind.variacao&&ind.variacao.estado==='ok')variacao='<p class="vg-var">Variação: <strong>'+esc(ind.variacao.texto)+'</strong></p>';
   else if(ind.variacao)variacao='<p class="vg-var vg-var-nd">'+esc(ind.variacao.texto)+(ind.variacao.motivo?' · '+esc(ind.variacao.motivo):'')+'</p>';
   else variacao='<p class="vg-var vg-var-nd">Sem variação percentual</p>';
@@ -252,7 +252,7 @@ function html(m,deps){
  const situ=p.futuro?'Período futuro':p.emAndamento?'Em andamento · dados parciais':'Período encerrado';
  const cabecalho='<section class="vg-periodo" aria-label="Período" data-situacao="'+p.situacao+'"><p><strong>'+esc(p.rotulo)+'</strong> · '+dataBR(p.inicio)+' a '+dataBR(p.fim)+'</p><p class="vg-badge" data-situacao="'+p.situacao+'">'+esc(situ)+'</p>'+(p.emAndamento?'<p class="vg-sub">Tempo transcorrido: '+p.diasDecorridos+' de '+p.diasTotais+' dias do período (calendário; não indica a cobertura dos valores nem a completude das publicações).</p>':'')+'</section>';
  const cmp=m.comparar==='nenhuma'?'<p class="vg-cmp" data-comparacao="nenhuma">Comparação: nenhuma selecionada.</p>'
-  :m.redes.some(r=>r.comparacao.ok)?'<p class="vg-cmp" data-comparacao="ok">Comparação: '+esc(deps.nomeModo?deps.nomeModo(m.comparar):m.comparar)+' · base: '+esc(m.redes.find(r=>r.comparacao.ok).comparacao.base)+'. As variações descrevem diferença numérica e não indicam melhora ou piora.</p>'
+  :m.redes.some(r=>r.comparacao.ok)?'<p class="vg-cmp" data-comparacao="ok">Comparação: '+esc(deps.nomeModo?deps.nomeModo(m.comparar):m.comparar)+' · base: '+esc(m.redes.find(r=>r.comparacao.ok).comparacao.base)+'. As variações descrevem diferença numérica e não indicam melhora ou piora. Seguidores (estoque da conta) são exibidos sem variação.</p>'
   :'<p class="vg-cmp vg-cmp-bloqueada" data-comparacao="bloqueada" role="note"><strong>Comparação indisponível.</strong> '+esc(m.comparacaoGlobal?m.comparacaoGlobal.motivo:'Sem período de comparação válido.')+'</p>';
  return '<div class="vg" data-vista="visao-geral">'+
   '<div class="vg-como"><h2 class="vg-h2" id="vg-como-ler">Como ler</h2><p>'+esc(m.comoLer)+'</p>'+metodologia(m,esc)+'</div>'+
