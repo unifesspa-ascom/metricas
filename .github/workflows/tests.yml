@@ -1,0 +1,55 @@
+name: Testes
+
+# Somente leitura e offline: sem segredos e sem chamadas reais às APIs.
+on:
+  pull_request:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Instalar dependências de teste
+        run: python -m pip install requests openpyxl pyyaml
+      - name: Testes Node (interface, relatórios, integridade dos dados)
+        run: node --test tests/*.cjs
+      - name: Testes Python (coletores, guards, workflows)
+        run: python -B -m unittest discover -s tests
+
+  navegador:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Instalar Playwright e axe-core (somente para os testes)
+        run: |
+          npm install --no-save --no-audit --no-fund playwright axe-core
+          npx playwright install --with-deps chromium
+      - name: Testes de navegador (index.html real; Supabase interceptado, sem APIs reais)
+        run: node --test tests/browser/*.cjs

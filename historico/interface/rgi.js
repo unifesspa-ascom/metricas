@@ -52,10 +52,12 @@ function render(){
 }
 async function load(){
  try{
- const url=RGI_SUPABASE_URL+'/rest/v1/metricas_rgi_resumos?select=ano,resumo,sincronizado_em&order=ano.desc';
+ const url=RGI_SUPABASE_URL+'/rest/v1/metricas_rgi_resumos?select=ano,resumo,sincronizado_em&ano=gte.2025&order=ano.desc';
  const r=await fetch(url,{headers:{apikey:RGI_SUPABASE_KEY},cache:'no-store'});
  if(!r.ok)throw Error('Não foi possível consultar o banco');
- const result=await r.json();if(!Array.isArray(result)||!result.length)throw Error('Nenhum exercício sincronizado');
+ const all=await r.json();if(!Array.isArray(all))throw Error('Nenhum exercício sincronizado');
+ // Recorte institucional: exercícios a partir de 2025 (sem limite superior); exercícios anteriores permanecem no banco, mas não são exibidos.
+ const result=all.filter(x=>Number(x.ano)>=2025);if(!result.length)throw Error('Nenhum exercício sincronizado');
  result.forEach(validate);data=result;
  $('rgi-year').innerHTML=data.map(x=>'<option value="'+x.ano+'">'+x.ano+'</option>').join('');
  const currentYear=Number(new Intl.DateTimeFormat('en',{year:'numeric',timeZone:'America/Sao_Paulo'}).format(new Date()));

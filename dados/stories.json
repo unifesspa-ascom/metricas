@@ -3,6 +3,7 @@
   "source": {
     "provider": "meta_graph_api",
     "api_version": "v21.0",
+    "api_version_initial": "v21.0",
     "inventory_endpoint": "/{ig-user-id}/stories",
     "account_fingerprint": "cef31ed18c9b58545a67b2ff7ca75545ac78db4570492a518bb3eb2abfcf6981"
   },

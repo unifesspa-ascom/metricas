@@ -84,7 +84,7 @@ function drawDaily(s,n,period){
 function mount(){
  const section=document.getElementById('strategic-analysis'),content=document.getElementById('content');if(!section||!content)return;
  let run=0;async function render(){const token=++run,n=document.body.dataset.network,y=Number(document.getElementById('year-select')?.value),q=Number(document.getElementById('period-select')?.value),m=Number(document.getElementById('month-select')?.value)||null;
-  if(document.body.dataset.view!=='overview'||!['instagram','facebook'].includes(n)||!y||q<1||q>4){section.hidden=true;return;}
+  if(document.body.dataset.view!=='overview'||!['instagram','facebook'].includes(n)||!y||y<2025||q<1||q>4){section.hidden=true;return;}
   const p=range(y,q,m),months=m?[m]:[q*3,q*3-1,q*3-2],demographics=n==='instagram'?Promise.all(months.map(x=>demoFile(y,x))):Promise.resolve([]);
   const [doc,demos,collabs]=await Promise.all([quarterFile(y,q),demographics,n==='instagram'?collabFile(y,q):null]);if(token!==run)return;
   const s=summary([doc],n,p),cards=el('div','account-grid');for(const [label,value,note] of metricRows(s,n,collabCount([collabs],p))){const card=el('article','stat-card');card.append(el('div','stat-title',label),el('div','stat-value',value),el('div','stat-caption',note));cards.append(card);}

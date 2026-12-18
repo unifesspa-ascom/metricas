@@ -52,59 +52,88 @@ on:
         options:
           - 'false'
           - 'true'
+      dry_run:
+        description: 'Simular sem gravar no JSON (não publica nada)'
+        required: false
+        default: 'false'
+        type: choice
+        options:
+          - 'false'
+          - 'true'
+
+permissions: {}
+
+concurrency:
+  group: backfill-metricas
+  cancel-in-progress: false
 
 jobs:
   backfill:
+    if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     permissions:
       contents: write
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      PYTHONUTF8: '1'
+      TARGET_BRANCH: ${{ github.event.repository.default_branch }}
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
 
       - name: Instalar dependências Python
         run: pip install requests
 
-      - name: Montar argumentos
-        id: args
+      - name: Validar entradas e montar plano (sem interpolação em shell)
+        env:
+          INPUT_MODE: ${{ github.event.inputs.mode }}
+          INPUT_START_YEAR: ${{ github.event.inputs.start_year }}
+          INPUT_END_YEAR: ${{ github.event.inputs.end_year }}
+          INPUT_START_DATE: ${{ github.event.inputs.start_date }}
+          INPUT_END_DATE: ${{ github.event.inputs.end_date }}
+          INPUT_ONLY_PUB_STORIES: ${{ github.event.inputs.only_pub_stories }}
+          INPUT_SKIP_INSTAGRAM: ${{ github.event.inputs.skip_instagram }}
+          INPUT_SKIP_ENGAGEMENT: ${{ github.event.inputs.skip_engagement }}
+          INPUT_DRY_RUN: ${{ github.event.inputs.dry_run }}
         run: |
-          ARGS="--mode ${{ github.event.inputs.mode }}"
-          ARGS="$ARGS --start-year ${{ github.event.inputs.start_year }}"
-          ARGS="$ARGS --end-year ${{ github.event.inputs.end_year }}"
-
-          if [ -n "${{ github.event.inputs.start_date }}" ]; then
-            ARGS="$ARGS --start ${{ github.event.inputs.start_date }}"
-          fi
-          if [ -n "${{ github.event.inputs.end_date }}" ]; then
-            ARGS="$ARGS --end ${{ github.event.inputs.end_date }}"
-          fi
-          if [ "${{ github.event.inputs.only_pub_stories }}" = "true" ]; then
-            ARGS="$ARGS --only-pub-stories"
-          fi
-          if [ "${{ github.event.inputs.skip_instagram }}" = "true" ]; then
-            ARGS="$ARGS --skip-instagram"
-          fi
-          if [ "${{ github.event.inputs.skip_engagement }}" = "true" ]; then
-            ARGS="$ARGS --skip-engagement"
-          fi
-
-          echo "args=$ARGS" >> $GITHUB_OUTPUT
+          cp dados/metricas.json "$RUNNER_TEMP/metricas-antes.json"
+          git rev-parse HEAD > "$RUNNER_TEMP/base-sha.txt"
+          python scripts/backfill_guard.py plan --out "$RUNNER_TEMP/backfill-plan.json"
 
       - name: Executar backfill
         env:
           FB_PAGE_ACCESS_TOKEN: ${{ secrets.FB_PAGE_ACCESS_TOKEN }}
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID || '447748898661292' }}
-        run: python scripts/backfill_metrics.py ${{ steps.args.outputs.args }}
+        run: python scripts/backfill_guard.py run --plan "$RUNNER_TEMP/backfill-plan.json"
 
-      - name: Commit e push
+      - name: Conferir preservação do histórico
+        run: python scripts/backfill_guard.py compare --old "$RUNNER_TEMP/metricas-antes.json" --new dados/metricas.json --plan "$RUNNER_TEMP/backfill-plan.json"
+
+      - name: Commit e push (sem force; recusa conflito)
+        env:
+          MODE: ${{ github.event.inputs.mode }}
+          START_YEAR: ${{ github.event.inputs.start_year }}
+          END_YEAR: ${{ github.event.inputs.end_year }}
         run: |
+          set -euo pipefail
           git config user.name  "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add dados/metricas.json
           if git diff --cached --quiet; then
             echo "Nada a commitar."
-          else
-            git commit -m "backfill: atualiza métricas históricas (${{ github.event.inputs.mode }}, ${{ github.event.inputs.start_year }}-${{ github.event.inputs.end_year }})"
-            git push
+            exit 0
           fi
+          git commit -m "backfill: atualiza métricas históricas (${MODE}, ${START_YEAR}-${END_YEAR})"
+          base="$(cat "$RUNNER_TEMP/base-sha.txt")"
+          git fetch origin "$TARGET_BRANCH"
+          if ! git diff --quiet "$base" "origin/$TARGET_BRANCH" -- dados/metricas.json; then
+            echo "::error::dados/metricas.json mudou na branch remota durante a execução; nada foi publicado. Reexecute o workflow."
+            exit 1
+          fi
+          git rebase "origin/$TARGET_BRANCH"
+          git push origin "HEAD:refs/heads/$TARGET_BRANCH"

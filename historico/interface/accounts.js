@@ -51,7 +51,7 @@ function mount(){
  const quarters=new Map();let token=0;
  async function render(){
   const run=++token,net=document.body.dataset.network,year=Number(document.getElementById('year-select')?.value),q=Number(document.getElementById('period-select')?.value),month=Number(document.getElementById('month-select')?.value)||null;
-  if(document.body.dataset.view!=='overview'||!['facebook','instagram'].includes(net)||!year||q<1||q>4){target.hidden=true;return;}
+  if(document.body.dataset.view!=='overview'||!['facebook','instagram'].includes(net)||!year||year<2025||q<1||q>4){target.hidden=true;return;}
   const key=year+'-q'+q;if(!quarters.has(key))quarters.set(key,fetchJSON('historico/data/metricool-account-'+key+'.json'));
   const [[recovery,direct],ongoing,collabs]=await Promise.all([base,quarters.get(key),net==='instagram'?fetchJSON('historico/data/metricool-collabs-'+key+'.json'):null]);if(run!==token)return;
   const s=summarise(recovery,direct,net,range(year,q,month),ongoing);

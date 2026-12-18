@@ -648,7 +648,7 @@ test('stories contract accepts real ledger and known empty schema without invent
   assert.equal(summary.views.value, null);
   assert.equal(summary.coverage.expectedRuns, null);
   assert.ok(summary.coverage.days.every(day => day.observedStories === null && day.state === 'no_monitoring_records'));
-  const real = freeze(JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'dados', 'stories.json'), 'utf8')));
+  const real = freeze(JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'stories-ledger-v21.json'), 'utf8')));
   assert.equal(api.validateStoriesDocument(real).valid, true);
 });
 

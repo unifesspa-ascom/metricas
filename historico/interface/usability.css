@@ -15,3 +15,8 @@
 @media screen and (min-width:651px){.cards-combined>.stat-card:nth-child(n+4){grid-column:span 2}}
 
 .period-controls label[hidden]{display:none}
+
+/* Alvos de toque/clique com no mínimo 24 px (WCAG 2.2 · 2.5.8), sem alterar a identidade visual. */
+.metrics-shell summary{padding-block:4px}
+.metrics-shell td>a,.metrics-shell a.post-title{padding-block:5px}
+.metrics-shell td>a{display:inline-block}

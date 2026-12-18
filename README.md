@@ -10,6 +10,24 @@ stories, relatórios mensais/trimestrais e apoio ao Relatório de Gestão Integr
 - [Metodologia RGI](docs/RGI.md)
 - [Importação do histórico](historico/README.md)
 
+## Recorte temporal (decisão institucional)
+
+O painel oficial considera **exclusivamente dados a partir de 1º de janeiro de 2025**:
+
+- 2024 não aparece nos seletores de ano (painel, exportação e relatório), indicadores, gráficos, comparativos, análises estratégicas, relatórios PDF e CSV/XLSX, nem no Indicador RGI (`rgi.html`).
+- Não há comparação de 2025 com 2024 (nem variação trimestral 2025 Q1 × 2024 Q4).
+- Consultas de 2024 por parâmetros de URL não são possíveis: a única entrada de URL é `?rede=`, e o ano só é lido dos seletores, que não oferecem 2024; `FEATURES.config` rejeita anos < 2025.
+- Sem limite superior: exercícios futuros (2027, 2028…) entram automaticamente.
+- Os arquivos históricos de 2024 **permanecem integralmente** no repositório (`historico/data/*`, hash do manifesto inalterado) e no banco; o recorte é aplicado só na leitura (`applyTemporalCut` em `historico/interface/features.js`, também na página legada `historico/index.html`). Dados de 2025 em diante guardados nos mesmos arquivos não são afetados.
+- Reverter: remover a chamada `applyTemporalCut` nos dois pontos de carga de `historico/interface/app.js`, a constante `MIN_YEAR` em `features.js`, o filtro de `rgi.js` e `strategy.js`/`accounts.js` (`year<2025`).
+- Testes: `tests/test_temporal_cut.cjs` e os testes `recorte:` em `tests/browser/painel.browser.cjs`.
+
+### D1 (zeros de 2024 → n/d): retirada
+Os zeros tratados pela D1 estavam todos em 2024 Q1–Q2, período que não é mais exibido; a regra (e seu registro) foi removida para não manter lógica desnecessária. O histórico documental está em `docs/REVISAO-D1-ZEROS-NAO-COLETADOS.md`. **Pendente da Ascom:** confirmar a origem das planilhas históricas (a planilha não está no repositório). Em 2025 em diante, as impressões do Facebook (coluna zerada em todos os registros) continuam como informadas na planilha; a validação dessa origem também depende da Ascom.
+
+### D5 · cabeçalho `source.api_version` de `dados/stories.json`
+Foi acrescentado `source.api_version_initial` (= `v21.0`, versão do contrato inicial). `api_version` foi mantido por compatibilidade; a versão efetiva de cada coleta continua em `runs[].api_version` e `metrics[].api_version` (nenhum registro histórico recebeu versão nova). Migração feita por `scripts/migrate_stories_header.py` (offline, não repetível).
+
 ## Arquitetura e fontes
 
 O painel é estático (GitHub Pages), sem servidor de aplicação ou build. A
@@ -128,6 +146,12 @@ Abra http://127.0.0.1:8765/. Para testar as regras de integridade:
 node --test tests/*.cjs
 python3 -m unittest discover -s tests
 ```
+Testes de navegador (index.html real, 4 resoluções, axe-core, exportação), offline e com o
+Supabase interceptado: `npm install --no-save playwright axe-core` e `node --test tests/browser/*.cjs`.
+Totais exatos de dados atualizados diariamente ficam congelados em `tests/fixtures/`; a integridade
+dos dados reais é verificada, sem totais fixos, em `tests/test_real_data_integrity.cjs`. O CI
+(`.github/workflows/tests.yml`) roda tudo em pull requests e pushes, sem credenciais.
+
 A importação histórica usa Python 3.10+ e openpyxl. Consulte o README do acervo
 antes de importar ou substituir arquivos consolidados.
 
@@ -135,6 +159,9 @@ Para gerar os resumos RGI, execute `python3 scripts/rgi_snapshot.py`.
 A opção `--sql` gera SQL de atualização, não executa o banco.
 
 ## Estado em 16/12/2026
+
+> Registro datado: os números desta seção descrevem a coleta de 16/12/2026 e não são atualizados
+> automaticamente. Para o estado atual, consulte o painel e o resumo diário dos workflows.
 
 - Q4/2026 parcial: 28 publicações Facebook da lista Metricool conciliadas
   com visualizações e visualizadores diretos Meta (15.978 visualizações
