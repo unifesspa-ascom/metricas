@@ -254,3 +254,30 @@ test('seção de consumo da API: axe 0 violações, sem rolagem horizontal da p�
     await context.close();
   }
 });
+
+test('consumo da API: medição desatualizada e cobertura parcial/ausente em desktop e celular (axe, sem rolagem)', {skip: skip || (axeSource ? false : 'axe-core não instalado')}, async () => {
+  const base = USO(B(20, 5, 3), {instagram: B(30, 8, 6, 0)});
+  const casos = {
+    integral: {...base, respostas_total: 24, respostas_com_cabecalho: 24, cobertura: 'integral', execucoes_com_medicao: 8, ultima_medicao: new Date(Date.parse(CATALOGO_REAL.gerado_em) + 30 * 6e4).toISOString()},
+    parcial: {...base, respostas_total: 24, respostas_com_cabecalho: 6, cobertura: 'parcial', ultima_medicao: new Date(Date.parse(CATALOGO_REAL.gerado_em) + 30 * 6e4).toISOString()},
+    antiga: {...base, respostas_total: 24, respostas_com_cabecalho: 24, cobertura: 'integral', ultima_medicao: '2026-12-17T10:00:00+00:00'},
+  };
+  for (const width of [1366, 390]) for (const [nome, uso] of Object.entries(casos)) {
+    const {context, page, errors} = await abrir('status.html', {width, catalogo: comUso(uso), relogio: doDia()});
+    await page.waitForSelector('section[aria-labelledby=st-api] table');
+    const sec = await page.textContent('section[aria-labelledby=st-api]');
+    const selo = await page.locator('p.status-uso-resumo .status-selo');
+    if (nome === 'antiga') {
+      assert.equal(await selo.getAttribute('data-uso-atualidade'), 'desatualizada'); assert.match(sec, /Desatualizado/);
+      assert.match(sec, /Medição desatualizada\. A última medição válida é de 17\/12\/2026 às 07:00/); assert.match(sec, /não representa o consumo atual/);
+    } else assert.equal(await selo.getAttribute('data-uso-atualidade'), 'atual');
+    if (nome === 'parcial') { assert.match(sec, /6 de 24 respostas da API trouxeram cabeçalhos de uso válidos \(25%\)/); assert.match(sec, /Consumo baixo com cobertura parcial não garante disponibilidade da API/); assert.match(sec, /Baixo, cobertura parcial/); }
+    if (nome === 'integral') { assert.match(sec, /24 de 24 respostas/); assert.doesNotMatch(sec, /não garante disponibilidade/); }
+    await page.addScriptTag({content: axeSource});
+    const r = await page.evaluate(() => axe.run(document, {runOnly: {type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']}}));
+    assert.deepEqual(r.violations.map(v => v.id + ': ' + v.nodes.map(n => n.target.join(' ')).join(' | ')), [], 'axe ' + width + ' ' + nome);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) <= 1, 'sem rolagem horizontal ' + width + ' ' + nome);
+    if (process.env.CAPTURA_USO_API) await page.locator('section[aria-labelledby=st-api]').screenshot({path: path.join(process.env.CAPTURA_USO_API, 'uso-api-' + nome + '-' + width + '.png')});
+    assert.deepEqual(errors, []); await context.close();
+  }
+});
