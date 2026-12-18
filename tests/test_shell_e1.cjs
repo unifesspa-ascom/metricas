@@ -60,7 +60,7 @@ test('páginas: botão de menu acessível, aside .app-nav, scripts e CSS com o t
   const idx = read('index.html');
   assert.ok(/interface\/app\.js\?v=e6-status/.test(idx));
   assert.ok(idx.indexOf('navegacao.js') < idx.indexOf('interface/app.js'), 'navegacao.js precisa carregar antes de app.js (cria #tabs)');
-  assert.ok(/strategy\.css\?v=e1-shell/.test(idx) && /rgi\.css\?v=e1-shell/.test(read('rgi.html')));
+  assert.ok(/strategy\.css\?v=e1-shell/.test(idx) && /rgi\.css\?v=rgi-contraste/.test(read('rgi.html')));
 });
 
 test('shell.css: tokens e medidas do Clipping', () => {
