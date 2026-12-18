@@ -49,11 +49,13 @@ Alternativa adotada: **manter o gatilho e decidir a publicação** (`scripts/dec
 |---|---|
 | conclusão ≠ success (falha, cancelamento, timeout) | publica **na hora** |
 | mudança de estado/ocorrências do workflow, ou recuperação após não-sucesso | publica na hora |
+| **resultado efetivo da coleta** em `dados/stories.json` (`status`, `listing_status`, `pagination_status`, `insights_status`): coleta não saudável (parcial/falha) ou qualquer mudança nesses campos (complete→partial, complete→failed, partial/failed→complete, listagem, paginação, insights), **mesmo com o workflow em `success`** | publica **na hora**; coleta não saudável nunca é adiada |
+| mudança de integridade do arquivo (`json_valido`/`estrutura`) | publica na hora |
 | mudança em qualquer outra fonte do catálogo | publica |
-| sucesso de rotina e catálogo anterior com < 2 h | **coalesce** (sem commit) |
+| sucesso de rotina **saudável, sem mudança relevante de estado**, e catálogo anterior com < 2 h | **coalesce** (sem commit) |
 | sucesso de rotina e catálogo anterior com ≥ 2 h | publica |
 | outros eventos (agenda do catálogo, push, outras coletas) | comportamento anterior |
-Efeito: no máximo ~12 commits/dia de catálogo por causa de stories (contra 24); a evidência de stories no painel envelhece no máximo ~2 h (+ intervalo da coleta de 1 h = ~3 h) frente ao limite de 6 h do painel — um sucesso não aparece atrasado; falhas nunca são retardadas (não prejudica a identificação de falhas). Os testes cobrem cada linha da tabela. Alternativa descartada: consulta direta do painel à API do GitHub (60 req/h sem autenticação e dependência nova no cliente).
+Efeito: no máximo ~12 commits/dia de catálogo por causa de stories (contra 24); a evidência de stories no painel envelhece no máximo ~2 h (+ intervalo da coleta de 1 h = ~3 h) frente ao limite de 6 h do painel — um sucesso não aparece atrasado; falhas nunca são retardadas (não prejudica a identificação de falhas). O gerador do catálogo passou a registrar também `pagination_status` em `coleta` (campo extra, sem efeito na classificação do painel). Os testes cobrem cada linha da tabela, inclusive as transições complete→partial, complete→failed e partial→complete com workflow `success`. Alternativa descartada: consulta direta do painel à API do GitHub (60 req/h sem autenticação e dependência nova no cliente).
 
 ## 5. Crescimento dos dados (ponto de atenção)
 `dados/stories.json` tem 444 KB (219 stories, 387 snapshots de ~547 B, 68 execuções de ~478 B). Com observação horária, um story ativo por até 24 h acumula até ~24 snapshots (hoje 1,8 em média):
@@ -77,13 +79,14 @@ Dados reais atuais (conferidos por `tests/test_stories_cadencia.py`):
 ## 7. Monitoramento por 7 dias (experimento controlado) e critérios objetivos
 Usar `scripts/avaliar_cadencia_stories.py --inicio <data do merge> --inventario-anterior <cópia de dados/stories.json do dia 0>` (somente leitura; `GITHUB_TOKEN` de leitura opcional) uma vez ao dia e no 7º dia. Marcos: D0 (cópia do inventário e baseline), D1, D3, D7.
 
-**Definições.** *Coleta válida* = execução `success` do GitHub **pareada** com uma execução `complete` no inventário (pareamento por horário de início). Execuções canceladas, interrompidas, com falha, `success` sem publicação no inventário e coletas parciais **não** são coletas válidas. *Cobertura de agendamento* = execuções iniciadas pelo agendador ÷ previstas (diz o que o GitHub entregou). *Cobertura efetiva* = horas previstas com ao menos uma coleta válida ÷ previstas (diz o que o painel recebeu). Intervalos sem coleta válida são medidos **incluindo as bordas**: início da janela → 1ª coleta válida, entre coletas válidas, última válida → fim da janela; janela sem execuções = um único intervalo do tamanho da janela; com uma única execução = dois intervalos de borda.
+**Definições.** *Coleta válida* = execução `success` do GitHub **pareada** com uma execução `complete` no inventário (pareamento por horário de início). Execuções canceladas, interrompidas, com falha, `success` sem publicação no inventário e coletas parciais **não** são coletas válidas. Medidas separadas: **previstas** (24/dia); **iniciadas** (agendadas e manuais); **concluídas com sucesso** (GitHub); **coletas completas vinculadas a execução agendada**; **coletas completas manuais vinculadas**; **coletas completas só no inventário** (sem execução correspondente comprovada); **parciais**; **falhas e cancelamentos**. *Cobertura de agendamento* = execuções agendadas iniciadas ÷ previstas (o que o GitHub entregou). *Sucesso do agendamento automático* = horas previstas com coleta completa **vinculada a execução agendada** ÷ previstas — registros sem correspondência comprovada e coletas manuais **nunca** entram nele. *Disponibilidade efetiva dos dados* (`cobertura_efetiva`) = horas previstas com ao menos uma coleta completa de qualquer origem ÷ previstas (o que o painel recebeu); é medida à parte. Intervalos sem coleta válida são medidos **incluindo as bordas**: início da janela → 1ª coleta válida, entre coletas válidas, última válida → fim da janela; janela sem execuções = um único intervalo do tamanho da janela; com uma única execução = dois intervalos de borda.
 
 **Relatório (gerado pelo avaliador):** execuções previstas, iniciadas, bem-sucedidas, efetivamente publicadas (válidas), parciais, concluídas sem publicação, falhas, cancelamentos/interrompidas; maior intervalo sem coleta válida; cobertura efetiva e de agendamento; consumo da API (observado por execução e por dia; orçamento interno; uso dos limites reais da Meta = indisponível); crescimento de `stories.json` (bytes antes/depois e KB/dia); novos IDs exclusivos da Meta e exclusivos do Metricool; preservação integral do histórico anterior; veredito.
 
 | Critério | Regra | Decisivo | Baseline 3 h (12/11–18/12) |
 |---|---|---|---|
-| Cobertura **efetiva** | ≥ 70% | sim | ~22% (agendamento) |
+| Disponibilidade **efetiva** dos dados | ≥ 70% | sim | ~22% |
+| Sucesso do agendamento automático (só coletas vinculadas) | ≥ 70% | informativo | 22% |
 | Cobertura de agendamento | ≥ 70% | informativo | 22% |
 | Maior intervalo sem coleta válida | ≤ 6 h | sim | 28,9 h |
 | Intervalos sem coleta válida > 12 h / > 24 h | 0 / 0 | sim | 37 / 3 |
@@ -103,6 +106,18 @@ Usar `scripts/avaliar_cadencia_stories.py --inicio <data do merge> --inventario-
 **Aprovar:** todos os critérios decisivos atendidos nos 7 dias corridos.
 **Ajustar** (ex.: cron de 2 h): cobertura efetiva entre 50% e 70%, crescimento de `stories.json` acima de ~150 KB/dia ou um intervalo isolado > 12 h.
 **Reverter** (voltar o cron para `17 0,3,6,9,12,15,18,21 * * *`): ≥ 2 falhas em 24 h; qualquer intervalo sem coleta válida > 24 h; histórico não preservado; mais de 1 snapshot por story por execução; erros `service` em 2 execuções seguidas; ou aviso de limite da Meta.
+
+## 7a. Proposta (não implementada): monitorar o uso real da Graph API
+Mantém-se a distinção: o teto interno (100/execução) não é a cota da Meta. A Meta devolve o uso do app e da conta de negócio nos cabeçalhos de resposta `X-App-Usage` (percentuais `call_count`, `total_cputime`, `total_time`) e `X-Business-Use-Case-Usage` (por ID de conta: `type`, `call_count`, `total_cputime`, `total_time`, `estimated_time_to_regain_access`), **quando a Meta os disponibiliza** (podem faltar em algumas respostas).
+Proposta para uma etapa futura **separada e autorizada** (nesta etapa o coletor não é alterado):
+1. Em cada resposta, ler só esses dois cabeçalhos e guardar, **por execução**, o **máximo** de cada percentual e `estimated_time_to_regain_access` (ex.: campo `meta_usage` em `runs[-1]`: `{app_call_count_max, app_cputime_max, app_time_max, buc_call_count_max, buc_cputime_max, buc_time_max, regain_access_max_min, observado: true|false}`).
+2. **Não gravar** URL com token, demais cabeçalhos, corpo da resposta, IDs de conta (guardar no máximo o tipo do uso), nem qualquer credencial; os valores são números percentuais anônimos. Cabeçalho ausente = `observado: false` (n/d, nunca zero).
+3. Sem nova chamada à API (leitura dos cabeçalhos das chamadas já feitas) e sem mudar a lógica de coleta/validação; o campo é aditivo e compatível com a verificação de "prefixo idêntico".
+4. Avaliador: passa a reportar p95/máximo dos percentuais e a aplicar limites objetivos — aprovação: máximo < 50%; ajuste (cron de 2 h): 50–80%; reversão: ≥ 80% ou `estimated_time_to_regain_access` > 0 ou erros `service`.
+5. Enquanto isso não existe, a verificação manual é no painel do app na Meta (uso de chamadas) antes do merge e no 7º dia.
+
+## 7b. Evidência do ciclo automático do catálogo (E6)
+A revisão independente confirmou a atualização automática do catálogo e a correspondência entre o site publicado e a `main`: commit **`1f0a5fa`** ("chore: atualiza catalogo de fontes", `github-actions[bot]`, 2026-12-18 17:46 UTC), catálogo com `gerado_em` = `2026-12-18T17:46:30Z`, idêntico ao servido pelo GitHub Pages (conferido de novo nesta etapa). Isso valida o ciclo coleta → catálogo → commit na `main` → Pages com o esquema novo da E6.
 
 ## 8. Riscos e pendências para decisão
 1. Limites reais da Graph API concedidos à Meta para o app: **não mensuráveis com os dados atuais** (verificar no painel da Meta).

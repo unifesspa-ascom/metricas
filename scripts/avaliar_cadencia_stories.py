@@ -20,8 +20,9 @@ WORKFLOW = "update-stories.yml"
 # Criterios objetivos (chave, descricao, operador, limite, unidade, decisivo).
 # 'decisivo' = a reprovacao conta para a decisao de aprovacao; os demais sao informativos/de ajuste.
 CRITERIOS = [
-    ("cobertura_efetiva", "Cobertura EFETIVA (horas previstas com coleta valida publicada / previstas)", ">=", 0.70, "razao", True),
-    ("cobertura_agendamento", "Cobertura de AGENDAMENTO (execucoes iniciadas pelo agendador / previstas; so informa o GitHub)", ">=", 0.70, "razao", False),
+    ("cobertura_efetiva", "Disponibilidade EFETIVA dos dados (horas previstas com coleta completa publicada, de qualquer origem / previstas)", ">=", 0.70, "razao", True),
+    ("cobertura_agendamento", "Cobertura de AGENDAMENTO (execucoes agendadas iniciadas / previstas; so informa o GitHub)", ">=", 0.70, "razao", False),
+    ("sucesso_agendamento", "Sucesso do agendamento automatico (horas previstas com coleta completa VINCULADA a execucao agendada / previstas)", ">=", 0.70, "razao", False),
     ("maior_intervalo_sem_coleta_valida_h", "Maior intervalo sem coleta valida (inclui bordas da janela)", "<=", 6.0, "h", True),
     ("intervalos_acima_12h", "Intervalos sem coleta valida acima de 12 h", "<=", 0, "n", True),
     ("intervalos_acima_24h", "Intervalos sem coleta valida acima de 24 h (risco de perda)", "<=", 0, "n", True),
@@ -81,13 +82,17 @@ def analisar_execucoes(runs, inicio, fim, previstas_por_dia, inventario_runs=Non
     janela = [r for r in runs if inicio <= _inicio_run(r) < fim and r.get("conclusion") != "skipped"]
     inv = [(instante(x["started_at"]), x) for x in (inventario_runs or [])]
     usados = set()
-    c = {"agendadas_iniciadas": 0, "iniciadas": len(janela), "bem_sucedidas": 0, "falhas": 0, "cancelamentos": 0, "interrompidas": 0,
-         "sem_publicacao_valida": 0, "parciais": 0, "validas": 0}
-    validas = []
+    c = {"agendadas_iniciadas": 0, "manuais_iniciadas": 0, "iniciadas": len(janela), "bem_sucedidas": 0, "falhas": 0, "cancelamentos": 0,
+         "interrompidas": 0, "sem_publicacao_valida": 0, "parciais": 0, "validas": 0, "completas_agendadas_vinculadas": 0,
+         "completas_manuais_vinculadas": 0, "completas_so_inventario": 0}
+    validas = []          # toda coleta completa (disponibilidade dos dados)
+    validas_agendadas = []  # somente as vinculadas, com prova, a uma execucao agendada do GitHub (sucesso do agendamento)
     for r in janela:
         ini = _inicio_run(r)
         if r.get("event") == "schedule":
             c["agendadas_iniciadas"] += 1
+        else:
+            c["manuais_iniciadas"] += 1
         if r.get("status") != "completed":
             c["interrompidas"] += 1
             continue
@@ -98,9 +103,8 @@ def analisar_execucoes(runs, inicio, fim, previstas_por_dia, inventario_runs=Non
             c["falhas"] += 1
         else:
             c["bem_sucedidas"] += 1
-            if inventario_runs is None:
-                c["validas"] += 1
-                validas.append(instante(r.get("updated_at") or r["created_at"]))
+            if inventario_runs is None:      # sem inventario nao ha como provar a publicacao: nao conta como coleta valida
+                c["sem_publicacao_valida"] += 1
                 continue
             fim_run = instante(r["updated_at"]) if r.get("updated_at") else ini + dt.timedelta(hours=1)
             par = next((i for i, (t, _) in enumerate(inv) if i not in usados
@@ -112,22 +116,32 @@ def analisar_execucoes(runs, inicio, fim, previstas_por_dia, inventario_runs=Non
             reg = inv[par][1]
             if reg.get("status") == "complete":
                 c["validas"] += 1
-                validas.append(instante(reg.get("finished_at") or reg["started_at"]))
+                t = instante(reg.get("finished_at") or reg["started_at"])
+                validas.append(t)
+                if r.get("event") == "schedule":
+                    c["completas_agendadas_vinculadas"] += 1
+                    validas_agendadas.append(t)
+                else:
+                    c["completas_manuais_vinculadas"] += 1
             else:
                 c["parciais"] += 1
-    # coletas completas no inventario sem execucao correspondente (ex.: historico do GitHub incompleto) tambem sao validas
+    # coletas completas SO no inventario (sem execucao correspondente comprovada): contam para a disponibilidade dos dados,
+    # mas NUNCA para o sucesso do agendamento automatico
     for i, (t, reg) in enumerate(inv):
         if i not in usados and inicio <= t < fim and reg.get("status") == "complete":
             validas.append(instante(reg.get("finished_at") or reg["started_at"]))
             c["validas"] += 1
+            c["completas_so_inventario"] += 1
     gaps = _lacunas_h(validas, inicio, fim)
     # cobertura efetiva: horas distintas da janela (em fatias de 24/previstas_por_dia h) com ao menos uma coleta valida
     passo = 24 / previstas_por_dia
     fatias = {int((v - inicio).total_seconds() // 3600 // passo) for v in validas if inicio <= v < fim}
+    fatias_agend = {int((v - inicio).total_seconds() // 3600 // passo) for v in validas_agendadas if inicio <= v < fim}
     entre = [(b - a).total_seconds() / 3600 for a, b in zip(sorted(validas), sorted(validas)[1:])]
     return {
         "dias": round(dias, 2), "previstas": round(previstas, 1), **c,
         "cobertura_agendamento": round(c["agendadas_iniciadas"] / previstas, 3) if previstas else None,
+        "sucesso_agendamento": round(len(fatias_agend) / previstas, 3) if previstas else None,
         "cobertura_efetiva": round(len(fatias) / previstas, 3) if previstas else None,
         "maior_intervalo_sem_coleta_valida_h": round(max(gaps), 2),
         "intervalos_acima_12h": sum(g > 12 for g in gaps), "intervalos_acima_24h": sum(g > 24 for g in gaps),
@@ -237,11 +251,17 @@ def buscar_execucoes(repo, token, dias=40, paginas=4):
 
 
 def relatorio(metricas, criterios):
-    ordem = [("previstas", "Execucoes previstas"), ("iniciadas", "Execucoes iniciadas"), ("bem_sucedidas", "Bem-sucedidas (GitHub)"),
-             ("validas", "Coletas efetivamente publicadas (validas)"), ("parciais", "Coletas parciais"), ("sem_publicacao_valida", "Concluidas sem publicacao valida"),
+    ordem = [("previstas", "Execucoes agendadas previstas"), ("agendadas_iniciadas", "Execucoes agendadas efetivamente iniciadas"),
+             ("manuais_iniciadas", "Execucoes manuais iniciadas"), ("iniciadas", "Execucoes iniciadas (total)"),
+             ("bem_sucedidas", "Concluidas com sucesso (GitHub)"),
+             ("completas_agendadas_vinculadas", "Coletas completas vinculadas a execucao agendada"),
+             ("completas_manuais_vinculadas", "Coletas completas manuais vinculadas ao GitHub"),
+             ("completas_so_inventario", "Coletas completas existentes apenas no inventario (sem correspondencia)"),
+             ("validas", "Coletas completas publicadas (total, disponibilidade)"), ("parciais", "Coletas parciais"), ("sem_publicacao_valida", "Concluidas sem publicacao valida"),
              ("falhas", "Falhas"), ("cancelamentos", "Cancelamentos"), ("interrompidas", "Interrompidas/em andamento"),
-             ("maior_intervalo_sem_coleta_valida_h", "Maior intervalo sem coleta valida (h)"), ("cobertura_efetiva", "Cobertura efetiva"),
-             ("cobertura_agendamento", "Cobertura de agendamento"),
+             ("maior_intervalo_sem_coleta_valida_h", "Maior intervalo sem coleta valida (h)"), ("cobertura_efetiva", "Disponibilidade efetiva dos dados"),
+             ("sucesso_agendamento", "Sucesso do agendamento automatico (so coletas vinculadas)"),
+             ("cobertura_agendamento", "Cobertura de agendamento (iniciadas / previstas)"),
              ("orcamento_interno_por_execucao", "Orcamento INTERNO por execucao (req)"), ("requisicoes_por_execucao_media", "Requisicoes por execucao, media (observado)"),
              ("requisicoes_observadas_dia_media", "Requisicoes por dia, media (observado)"), ("requisicoes_observadas_dia_max", "Requisicoes por dia, maximo (observado)"),
              ("uso_dos_limites_da_meta", "Uso dos limites reais da Meta"),

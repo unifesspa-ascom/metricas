@@ -200,10 +200,17 @@ test('matriz de cobertura histórica e ocorrências são exibidas com texto aces
 
 test('catálogo corrompido ou com JSON inválido de fonte não quebra a página e vira falha apenas da fonte afetada', {skip}, async () => {
   const quebrar = c => { c.arquivos.find(a => a.caminho === 'dados/posts.json').json_valido = false; return c; };
+  // Referência estável: mesmo catálogo e relógio, sem a corrupção. A quantidade de alertas reais varia com os dados
+  // coletados; o teste exige apenas que a corrupção acrescente EXATAMENTE 1 falha (a da fonte afetada) ao contador.
+  const base = await abrir('status.html', {relogio: doDia()});
+  await base.page.waitForSelector('.status-card');
+  const vermelhosBase = await base.page.$$eval('.status-card[data-status=vermelho]', e => e.length);
+  const badgeBase = Number(await base.page.textContent('.nav-badge'));
+  await base.context.close();
   const a = await abrir('status.html', {catalogo: quebrar, relogio: doDia()});
   await a.page.waitForSelector('.status-card');
-  assert.equal(await a.page.$$eval('.status-card[data-status=vermelho]', e => e.length), 1);
-  assert.equal(await a.page.textContent('.nav-badge'), '4');   // 3 atrasos reais (stories) + 1 falha de integridade
+  assert.equal(await a.page.$$eval('.status-card[data-status=vermelho]', e => e.length), vermelhosBase + 1);
+  assert.equal(Number(await a.page.textContent('.nav-badge')), badgeBase + 1);
   assert.deepEqual(a.errors, []); await a.context.close();
   const b = await abrir('status.html', {catalogo: '{corrompido', relogio: doDia()});
   await b.page.waitForSelector('.status-card');

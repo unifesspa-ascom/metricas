@@ -61,9 +61,11 @@ test('destaque do destino ativo: exatamente um item com aria-current (ou aba sel
 test('Status → Facebook, Instagram e RGI', {skip}, async () => {
   let {context, page} = await abrir('status.html');
   await page.click('#app-nav-inner a:has-text("Facebook")'); await page.waitForSelector('.stat-card');
-  assert.match(page.url(), /index\.html/); assert.equal(await page.getAttribute('#tab-facebook', 'aria-selected'), 'true'); await context.close();
+  assert.match(page.url(), /index\.html/); await page.waitForSelector('#tab-facebook[aria-selected="true"]');
+  assert.equal(await page.getAttribute('#tab-facebook', 'aria-selected'), 'true'); await context.close();
   ({context, page} = await abrir('status.html'));
   await page.click('#app-nav-inner a:has-text("Instagram")'); await page.waitForSelector('.stat-card');
+  await page.waitForSelector('#tab-instagram[aria-selected="true"]');   // ativação da rede concluída antes de verificar
   assert.equal(await page.getAttribute('#tab-instagram', 'aria-selected'), 'true'); await context.close();
   ({context, page} = await abrir('status.html'));
   await page.click('#app-nav-inner a:has-text("Indicador RGI")'); await page.waitForURL(/rgi\.html$/); await page.waitForLoadState('networkidle');

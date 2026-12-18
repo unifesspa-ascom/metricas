@@ -47,9 +47,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Instalar Playwright e axe-core (somente para os testes)
+      - name: Instalar Playwright, axe-core e Montserrat (somente para os testes)
         run: |
-          npm install --no-save --no-audit --no-fund playwright axe-core
+          npm install --no-save --no-audit --no-fund playwright axe-core @fontsource/montserrat
           npx playwright install --with-deps chromium
       - name: Testes de navegador (index.html real; Supabase interceptado, sem APIs reais)
         run: node --test tests/browser/*.cjs

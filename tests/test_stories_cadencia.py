@@ -132,6 +132,29 @@ class Avaliador(unittest.TestCase):
         m = av.analisar_execucoes([run(1, evento="workflow_dispatch")], T0, T0 + dt.timedelta(days=1), 24, [inv(1)])
         self.assertEqual((m["validas"], m["agendadas_iniciadas"]), (1, 0))
 
+    def test_registros_so_do_inventario_nao_contam_como_sucesso_do_agendamento(self):
+        """Coletas completas sem execucao do GitHub correspondente servem a disponibilidade, nao ao agendamento."""
+        m = av.analisar_execucoes([], T0, T0 + dt.timedelta(days=1), 24, [inv(h) for h in range(24)])
+        self.assertEqual((m["completas_so_inventario"], m["completas_agendadas_vinculadas"], m["agendadas_iniciadas"]), (24, 0, 0))
+        self.assertEqual(m["cobertura_efetiva"], 1.0)        # dados disponiveis
+        self.assertEqual(m["sucesso_agendamento"], 0.0)      # nada provado como agendado
+        self.assertEqual(m["cobertura_agendamento"], 0.0)
+
+    def test_coletas_manuais_vinculadas_disponibilizam_dados_sem_contar_para_o_agendamento(self):
+        gh = [run(h, evento="workflow_dispatch") for h in range(12)] + [run(h) for h in range(12, 24)]
+        m = av.analisar_execucoes(gh, T0, T0 + dt.timedelta(days=1), 24, [inv(h) for h in range(24)])
+        self.assertEqual((m["completas_manuais_vinculadas"], m["completas_agendadas_vinculadas"], m["completas_so_inventario"]), (12, 12, 0))
+        self.assertEqual((m["cobertura_efetiva"], m["sucesso_agendamento"], m["cobertura_agendamento"]), (1.0, 0.5, 0.5))
+
+    def test_categorias_somadas_fecham_com_as_execucoes_iniciadas(self):
+        gh = [run(0), run(1, "failure"), run(2, "cancelled"), run(3, status="in_progress", conclusao=None), run(4), run(5, evento="workflow_dispatch")]
+        iv = [inv(0), inv(4, status="partial"), inv(5), inv(9)]
+        m = av.analisar_execucoes(gh, T0, T0 + dt.timedelta(days=1), 24, iv)
+        self.assertEqual(m["iniciadas"], 6)
+        self.assertEqual(m["falhas"] + m["cancelamentos"] + m["interrompidas"] + m["bem_sucedidas"], 6)
+        self.assertEqual((m["completas_agendadas_vinculadas"], m["completas_manuais_vinculadas"], m["parciais"], m["completas_so_inventario"]), (1, 1, 1, 1))
+        self.assertEqual(m["validas"], 3)
+
     def test_agendador_descartando_execucoes_nao_atende(self):
         m = avaliar_janela(range(0, 168, 8))
         crit = {c["criterio"]: c["estado"] for c in av.avaliar(m)}
@@ -149,8 +172,8 @@ class Avaliador(unittest.TestCase):
         m.update(av.analisar_inventario(doc, dt.datetime(2026, 1, 1, tzinfo=dt.timezone.utc), dt.datetime(2027, 1, 1, tzinfo=dt.timezone.utc)))
         m.update(av.crescimento(1000, 4400, 1))
         txt = av.relatorio(m, av.avaliar(m))
-        for campo in ("Execucoes previstas", "Execucoes iniciadas", "Bem-sucedidas", "efetivamente publicadas", "Falhas", "Cancelamentos",
-                      "Maior intervalo sem coleta valida", "Cobertura efetiva", "Cobertura de agendamento", "Orcamento INTERNO",
+        for campo in ("Execucoes agendadas previstas", "efetivamente iniciadas", "Execucoes manuais", "Concluidas com sucesso", "vinculadas a execucao agendada", "manuais vinculadas", "apenas no inventario", "Coletas completas publicadas", "Falhas", "Cancelamentos",
+                      "Maior intervalo sem coleta valida", "Disponibilidade efetiva", "Sucesso do agendamento automatico", "Cobertura de agendamento", "Orcamento INTERNO",
                       "Uso dos limites reais da Meta", "Crescimento", "exclusivos da Meta", "exclusivos do Metricool", "preservado"):
             self.assertIn(campo, txt, campo)
         self.assertEqual(m["crescimento_stories_json_kb_dia"], round(3400 / 1024, 1))
@@ -234,10 +257,13 @@ class Conciliacao(unittest.TestCase):
 class DecisaoCatalogo(unittest.TestCase):
     """O catalogo atualiza a evidencia de stories sem um commit/build por coleta horaria e sem atrasar falhas."""
 
-    def cat(self, gerado, conclusao="success", estado="ok", extra=None, bytes_=100, ocorr=()):
+    def cat(self, gerado, conclusao="success", estado="ok", extra=None, bytes_=100, ocorr=(), coleta=None, valido=True):
         c = {"gerado_em": gerado, "execucoes": {"obtido_em": gerado, "workflows": {"update-stories.yml": {
             "estado": estado, "ocorrencias": list(ocorr), "ultima_conclusiva": {"conclusao": conclusao, "em": gerado}}, "outro.yml": {"estado": "ok"}}},
-            "supabase": {"obtido_em": gerado}, "arquivos": [{"caminho": "dados/stories.json", "bytes": bytes_}, {"caminho": "x", "bytes": 1}]}
+            "supabase": {"obtido_em": gerado}, "arquivos": [{"caminho": "dados/stories.json", "bytes": bytes_, "registros": bytes_, "coletado_em": gerado, "json_valido": valido,
+                          "estrutura": {"valida": valido, "problemas": []},
+                          "coleta": coleta or {"status": "complete", "listing_status": "complete", "pagination_status": "exhausted", "insights_status": "complete"}},
+                         {"caminho": "x", "bytes": 1}]}
         if extra:
             c.update(extra)
         return c
@@ -274,6 +300,31 @@ class DecisaoCatalogo(unittest.TestCase):
         ant = self.cat("2026-12-20T00:00:00Z"); nov = self.cat("2026-12-20T00:30:00Z")
         nov["arquivos"][1]["bytes"] = 2
         self.assertTrue(self.dec(ant, nov, 0.5)[0])
+
+    def test_resultado_efetivo_da_coleta_publica_na_hora_mesmo_com_workflow_success(self):
+        ok = {"status": "complete", "listing_status": "complete", "pagination_status": "exhausted", "insights_status": "complete"}
+        parcial = dict(ok, status="partial", insights_status="partial")
+        falho = dict(ok, status="failed", listing_status="failed")
+        cenarios = {"complete->partial": (ok, parcial), "complete->failed": (ok, falho), "partial->complete": (parcial, ok),
+                    "failed->complete": (falho, ok), "pagination": (ok, dict(ok, pagination_status="incomplete")),
+                    "listing": (ok, dict(ok, listing_status="partial")), "insights": (ok, dict(ok, insights_status="failed"))}
+        for nome, (a, n) in cenarios.items():
+            ant = self.cat("2026-12-20T00:00:00Z", coleta=a); nov = self.cat("2026-12-20T01:00:00Z", coleta=n)
+            self.assertTrue(self.dec(ant, nov, 1)[0], nome)
+
+    def test_coleta_parcial_continua_publicando_enquanto_nao_se_recupera(self):
+        parcial = {"status": "partial", "listing_status": "complete", "pagination_status": "exhausted", "insights_status": "partial"}
+        ant = self.cat("2026-12-20T00:00:00Z", coleta=parcial); nov = self.cat("2026-12-20T00:30:00Z", coleta=parcial)
+        self.assertTrue(self.dec(ant, nov, 0.5)[0])        # nao saudavel nunca e adiado
+
+    def test_mudanca_de_integridade_do_arquivo_publica_na_hora(self):
+        ant = self.cat("2026-12-20T00:00:00Z"); nov = self.cat("2026-12-20T01:00:00Z", valido=False)
+        self.assertTrue(self.dec(ant, nov, 1)[0])
+        self.assertTrue(self.dec(nov, ant, 1)[0])           # e a recuperacao tambem
+
+    def test_so_a_rotina_saudavel_e_sem_mudanca_e_adiada(self):
+        ant = self.cat("2026-12-20T00:00:00Z"); nov = self.cat("2026-12-20T01:00:00Z", bytes_=555)
+        self.assertEqual(self.dec(ant, nov, 1)[0], False)
 
     def test_outros_eventos_mantem_o_comportamento_anterior(self):
         ant = self.cat("2026-12-20T00:00:00Z"); nov = self.cat("2026-12-20T00:10:00Z")
