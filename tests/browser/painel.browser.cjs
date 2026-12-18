@@ -93,6 +93,7 @@ test('filtros: Facebook 2025 1º trimestre mostra 153 postagens (consolidado) e 
   await page.selectOption('#period-select', '1');
   await page.waitForFunction(() => document.querySelector('.stat-value')?.textContent.trim() === '153');
   assert.equal((await cards(page)).Postagens, '153');
+  await page.selectOption('#period-type', 'month'); // E2: o seletor de mês só existe no tipo de período mensal
   await page.selectOption('#month-select', '2');
   await page.waitForFunction(() => document.querySelector('.stat-value')?.textContent.trim() !== '153');
   const month = Number((await cards(page)).Postagens.replace(/\D/g, ''));

@@ -1,0 +1,49 @@
+/* Barra de filtros unificada (E2). Tokens do Clipping definidos em shell.css. */
+.filter-bar{display:block;margin:18px 0 14px;padding:14px 16px;background:var(--surface,#fff);border:1px solid var(--line);border-radius:14px}
+.filter-bar-head{display:flex;align-items:center;gap:10px}
+.filter-toggle{display:none;align-items:center;gap:8px;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface,#fff);color:var(--ink);font:700 13px var(--font,inherit);cursor:pointer}
+.filter-toggle-icon{width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translate(-2px,-2px);transition:transform .15s}
+.filter-toggle[aria-expanded=false] .filter-toggle-icon{transform:rotate(-45deg)}
+.filter-fields .filter-reset{align-self:end;min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface,#fff);color:var(--ink);font:700 13px var(--font,inherit);cursor:pointer}
+.filter-reset:hover{border-color:var(--accent)}
+.filter-reset:focus-visible,.filter-toggle:focus-visible,.filter-bar select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.filter-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px 14px;margin-top:0}
+.filter-fields[hidden]{display:none}
+.filter-bar .filter-fields label{display:flex;flex-direction:column;align-items:flex-start;gap:5px;font-size:12px;font-weight:700;color:var(--muted)}
+.filter-bar .filter-fields label[hidden]{display:none}
+.filter-bar .filter-fields select{width:100%;min-width:0;min-height:44px}
+.filter-selection{margin:12px 0 0;font-size:12.5px;line-height:1.55;color:var(--muted)}
+.filter-selection strong{color:var(--ink)}
+.filter-selection:empty{display:none}
+.filter-note{display:block;margin-top:2px}
+@media(max-width:850px){
+ .filter-bar[data-collapsed=true] .filter-fields{display:none}
+ .filter-bar{padding:12px}
+ .filter-toggle{display:inline-flex;margin-bottom:12px}
+ .filter-bar[data-collapsed=true] .filter-toggle{margin-bottom:0}
+ .filter-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:480px){.filter-fields{grid-template-columns:minmax(0,1fr)}}
+@media print{.filter-bar{display:none!important}}
+
+/* Comparação de períodos */
+.period-comparison .cmp-periods{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin:0 20px 14px;padding:0}
+.period-comparison .cmp-periods>div{padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg,#f6f7f6)}
+.period-comparison dt{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.period-comparison dd{margin:4px 0 0;font-size:13px;line-height:1.5;color:var(--ink)}
+.period-comparison .cmp-blocked{margin:0 20px 14px;padding:12px 14px;border-left:3px solid var(--accent);background:var(--accent-bg,#eaf0fd);border-radius:8px;font-size:13px;line-height:1.55}
+.period-comparison .cmp-blocked strong{display:block;margin-bottom:2px}
+.period-comparison .table-scroll{margin:0 20px;overflow-x:auto}
+.period-comparison table{width:100%;border-collapse:collapse;font-size:13px}
+.period-comparison th,.period-comparison td{padding:9px 10px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+.period-comparison th.num,.period-comparison td.num{text-align:right;font-variant-numeric:tabular-nums}
+.period-comparison caption{text-align:left;font-weight:800;padding:6px 0;font-size:13px}
+.period-comparison .cmp-sub{display:block;font-size:11.5px;color:var(--muted);font-weight:500}
+.period-comparison .cmp-notes{margin:12px 20px 18px;padding:0;list-style:none;font-size:12px;line-height:1.55;color:var(--muted)}
+.period-comparison .cmp-notes li+li{margin-top:4px}
+@media(max-width:650px){.period-comparison .cmp-periods,.period-comparison .cmp-blocked,.period-comparison .table-scroll,.period-comparison .cmp-notes{margin-left:12px;margin-right:12px}}
+.panel.period-comparison tbody th{background:transparent;color:var(--ink);font-size:13px;font-weight:600;text-transform:none;letter-spacing:0;position:static;white-space:normal}
+.panel.period-comparison thead th{background:transparent;font-size:11.5px;color:var(--muted)}
+.panel.period-comparison td,.panel.period-comparison th{height:auto;line-height:1.4;padding:9px 10px}
+.panel.period-comparison td.num{font-weight:700;color:var(--ink);font-size:13px}
+.panel.period-comparison td:last-child{font-size:12px;color:var(--muted)}

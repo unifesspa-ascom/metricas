@@ -18,14 +18,16 @@
   <link rel="stylesheet" href="historico/interface/account-metrics.css?v=2">
   <link rel="stylesheet" href="historico/interface/strategy.css?v=e1-shell">
   <link rel="stylesheet" href="historico/interface/shell.css?v=e1-shell">
+  <link rel="stylesheet" href="historico/interface/filtros.css?v=e2-filtros">
   <script src="historico/interface/navegacao.js?v=e1-foco" defer></script>
+  <script src="historico/interface/periodos.js?v=e2-filtros" defer></script>
   <script src="historico/interface/strategy.js?v=recorte-2025" defer></script>
   <script src="historico/interface/accounts.js?v=recorte-2025" defer></script>
   <script src="historico/interface/audience.js?v=3" defer></script>
   <script src="historico/interface/features.js?v=recorte-2025" defer></script>
   <script src="historico/interface/exports.js?v=recorte-2025" defer></script>
   <script src="historico/interface/rgi-config.js" defer></script>
-  <script src="historico/interface/app.js?v=e1-foco" data-data-root="../data/" data-assets-root="../assets/" defer></script>
+  <script src="historico/interface/app.js?v=e2-filtros" data-data-root="../data/" data-assets-root="../assets/" defer></script>
 </head>
 <body class="metrics-shell" data-pagina="index">
   <a class="skip" href="#content">Pular para o painel</a>
@@ -44,7 +46,21 @@
   <aside class="app-nav noprint" id="app-nav" aria-label="Menu principal"><div class="app-nav-inner" id="app-nav-inner"></div></aside>
   <main class="wrap">
     <section class="page-heading"><h2 id="page-title">Panorama do período</h2></section>
-    <section class="period-controls" aria-label="Seleção de ano e período"><label for="year-select">Ano <select id="year-select"></select></label><label for="period-select">Trimestre <select id="period-select"></select></label><label for="month-select">Mês <select id="month-select"></select></label></section>
+    <section class="period-controls filter-bar" id="filter-bar" aria-label="Filtros do painel">
+      <div class="filter-bar-head">
+        <button type="button" class="filter-toggle" id="filters-toggle" aria-expanded="true" aria-controls="filters-body">Filtros<span class="filter-toggle-icon" aria-hidden="true"></span></button>
+      </div>
+      <div class="filter-fields" id="filters-body">
+        <label for="year-select">Ano <select id="year-select"></select></label>
+        <label for="period-type">Tipo de período <select id="period-type"><option value="quarter">Trimestral</option><option value="month">Mensal</option><option value="year">Anual</option></select></label>
+        <label for="period-select">Trimestre <select id="period-select"></select></label>
+        <label for="month-select">Mês <select id="month-select"></select></label>
+        <label for="format-select">Formato <select id="format-select"></select></label>
+        <label for="compare-select">Comparar com <select id="compare-select"><option value="nenhuma">Sem comparação</option><option value="anterior">Período imediatamente anterior</option><option value="ano-anterior">Mesmo período do ano anterior</option></select></label>
+        <button type="button" class="filter-reset" id="filters-reset">Limpar filtros</button>
+      </div>
+      <p class="filter-selection" id="filters-selection" role="status" aria-live="polite"></p>
+    </section>
     <section id="period-status" class="period-status" aria-label="Referência e atualização" aria-live="polite"></section>
     <div id="data-load-status" role="status"></div>
     <div id="content" role="tabpanel" tabindex="-1"><div class="loading">Preparando a base histórica…</div></div>

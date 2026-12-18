@@ -133,6 +133,13 @@ o arquivo, até validação de contrato, completude e preservação das séries.
 O painel principal utiliza os inventários de publicações/stories e snapshots
 Metricool, não este arquivo legado como total atualizado de conta.
 
+## Filtros e comparações (E2 da modernização)
+
+Barra de filtros única (ano, tipo de período, trimestre, mês, formato, comparar com), URL compartilhável
+(`?ano=2026&tipo=mes&tri=3&mes=8&rede=instagram&formato=reel&comparar=anterior`) e painel “Comparação de períodos” com
+bloqueio de períodos incompletos e do recorte anterior a 2025. Regras, matrizes e decisões pendentes:
+`docs/modernizacao/E2-FILTROS.md`. Testes: `tests/test_periodos.cjs`, `tests/test_filtros_e2.cjs`, `tests/browser/filtros.browser.cjs`.
+
 ## Shell e navegação (E1 da modernização)
 
 Cabeçalho, menu lateral e grade de página seguem a identidade do Clipping ASCOM (`historico/interface/shell.css`),
