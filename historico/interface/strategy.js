@@ -42,7 +42,8 @@ if(typeof module!=='undefined'&&module.exports){module.exports={summary,demograp
 const el=(tag,cls,t)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(t!==undefined)n.textContent=t;return n;};
 const date=v=>safeDate(v)?v.split('-').reverse().join('/'):'n/d';
 const cache=new Map();
-const load=path=>{if(!cache.has(path))cache.set(path,fetch(path,{cache:'no-cache'}).then(r=>r.ok?r.json():null).catch(()=>null));return cache.get(path);};
+// E6: só pede ao servidor o que consta do catálogo (sem 404 esperados); sem catálogo confiável, comportamento anterior.
+const load=path=>{if(!cache.has(path))cache.set(path,(typeof CATALOGO==='undefined'?Promise.resolve(true):CATALOGO.carregar().then(c=>CATALOGO.permitido(c,path,new Date()))).then(ok=>ok?fetch(path,{cache:'no-cache'}).then(r=>r.ok?r.json():null):null).catch(()=>null));return cache.get(path);};
 const quarterFile=(y,q)=>load('historico/data/metricool-strategy-'+y+'-q'+q+'.json');
 const collabFile=(y,q)=>load('historico/data/metricool-collabs-'+y+'-q'+q+'.json');
 const demoFile=(y,m)=>load('historico/data/metricool-demographics-'+y+'-'+String(m).padStart(2,'0')+'.json');

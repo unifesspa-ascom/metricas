@@ -15,13 +15,14 @@ test('registro da navegação: sete destinos aprovados, em cinco grupos, na orde
   for (const d of NAV.DESTINOS) assert.ok(NAV.GRUPOS.some(g => g.id === d.grupo) && NAV.ICONES[d.icone], d.id);
 });
 
-test('E1 não exibe destinos ainda não implementados (Visão geral = E3, Status das coletas = E6)', () => {
-  for (const pagina of ['index', 'rgi']) {
+test('Destinos ainda não implementados não são exibidos (Visão geral = E3); Status das coletas liberado na E6', () => {
+  for (const pagina of ['index', 'rgi', 'status']) {
     const html = NAV.html(pagina);
-    assert.ok(!/Visão geral|Status das coletas/.test(html), pagina);
-    assert.ok(!NAV.agrupados(pagina).some(g => g.id === 'navegacao' || g.id === 'sistema'), 'grupos vazios não aparecem');
+    assert.ok(!/Visão geral/.test(html), pagina);
+    assert.ok(/href="status\.html"/.test(html) && /Status das coletas/.test(html), pagina + ' mostra Status das coletas');
+    assert.ok(!NAV.agrupados(pagina).some(g => g.id === 'navegacao'), 'grupos vazios não aparecem');
   }
-  assert.deepEqual(NAV.DESTINOS.filter(d => !d.pronto).map(d => d.etapa).sort(), ['E3', 'E6']);
+  assert.deepEqual(NAV.DESTINOS.filter(d => !d.pronto).map(d => d.etapa).sort(), ['E3']);
 });
 
 test('index: preserva abas role=tab (#tabs), âncora #strategic-analysis, botão #btnReportNav e link rgi.html', () => {
@@ -37,7 +38,10 @@ test('rgi: links para o painel e página atual marcada com aria-current', () => 
   assert.match(html, /href="index\.html\?rede=facebook"/);
   assert.match(html, /href="index\.html\?rede=instagram"/);
   assert.match(html, /href="rgi\.html" aria-current="page"/);
-  assert.ok(!/btnReportNav|#strategic-analysis/.test(html), 'itens que só funcionam no painel não aparecem no RGI');
+  // Ajuste da E6: destinos que dependem do painel viram links para ele (e ativam a função lá)
+  assert.match(html, /href="index\.html#strategic-analysis"/);
+  assert.match(html, /href="index\.html\?acao=relatorios"/);
+  assert.ok(!/btnReportNav/.test(html), 'o botão de ação existe só no painel');
 });
 
 test('páginas: botão de menu acessível, aside .app-nav, scripts e CSS com o token de cache da E1', () => {
@@ -50,11 +54,11 @@ test('páginas: botão de menu acessível, aside .app-nav, scripts e CSS com o t
     for (const name of ['shell.css', 'painel.css', 'navegacao.js']) {
       const u = [...h.matchAll(/(?:src|href)="([^"]*)"/g)].map(m => m[1]).filter(x => x.split('?')[0].endsWith(name));
       assert.equal(u.length, 1, f + ' ' + name);
-      assert.ok(u[0].endsWith('?v=' + (name === 'navegacao.js' ? 'e1-foco' : TOKEN)), f + ' ' + u[0]);
+      assert.ok(u[0].endsWith('?v=' + (name === 'navegacao.js' ? 'e6-status' : TOKEN)), f + ' ' + u[0]);
     }
   }
   const idx = read('index.html');
-  assert.ok(/interface\/app\.js\?v=e2-filtros/.test(idx));
+  assert.ok(/interface\/app\.js\?v=e6-status/.test(idx));
   assert.ok(idx.indexOf('navegacao.js') < idx.indexOf('interface/app.js'), 'navegacao.js precisa carregar antes de app.js (cria #tabs)');
   assert.ok(/strategy\.css\?v=e1-shell/.test(idx) && /rgi\.css\?v=e1-shell/.test(read('rgi.html')));
 });
@@ -88,6 +92,8 @@ test('arquivos de dados e coletores não foram tocados pela E1 (somente front-en
   const { execSync } = require('node:child_process');
   let changed = '';
   try { changed = execSync('git diff --name-only origin/main...HEAD', {cwd: root, encoding: 'utf8'}); } catch (_) { return; }
-  for (const f of changed.split('\n').filter(Boolean))
+  // E6 acrescenta (somente) o catálogo de status e seu gerador/workflow, sem tocar nos coletores existentes.
+  const e6 = new Set(['historico/data/catalogo.json', 'scripts/gerar_catalogo.py', 'scripts/verificar_publicacao.py', '.github/workflows/catalogo.yml']);
+  for (const f of changed.split('\n').filter(Boolean).filter(f => !e6.has(f)))
     assert.ok(!/^(dados\/|historico\/data\/|scripts\/|\.github\/workflows\/)/.test(f), 'arquivo proibido na E1: ' + f);
 });

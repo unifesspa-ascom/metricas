@@ -1,0 +1,760 @@
+{
+ "schema_version": 1,
+ "_doc": "Configuração operacional da página Status das coletas (E6). Documentada em docs/modernizacao/E6-STATUS.md. Os limites abaixo são operacionais (não são métricas) e valem para a página, o contador do menu e os testes.",
+ "fuso": "America/Sao_Paulo",
+ "limites": {
+  "diaria": {
+   "rotulo": "diária",
+   "atualizada_horas": 36,
+   "atencao_horas": 72
+  },
+  "3h": {
+   "rotulo": "a cada 3 horas",
+   "atualizada_horas": 6,
+   "atencao_horas": 12
+  }
+ },
+ "catalogo": {
+  "arquivo": "historico/data/catalogo.json",
+  "validade_horas": 72
+ },
+ "automacao_externa": {
+  "descricao": "Automação diária do Metricool, agendada às 08h (horário de Brasília), em oito etapas.",
+  "limitacao_curta": "Sem acesso aos registros de execução da automação externa: status baseado só nas datas dos arquivos e das sincronizações.",
+  "limitacao": "Não há acesso aos registros de execução desta automação. O status usa apenas a data dos arquivos e das sincronizações. A programação existe, mas isso não comprova o sucesso de cada execução."
+ },
+ "fontes": [
+  {
+   "id": "meta-publicacoes",
+   "categoria": "operacional",
+   "nome": "Publicações e visualizações da Meta (Facebook e Instagram)",
+   "frequencia": "diaria",
+   "identificacao": "Meta Graph API — GitHub Actions",
+   "origem": "Meta Graph API",
+   "coleta": "GitHub Actions",
+   "armazenamento": "Repositório (dados/posts.json)",
+   "atualizacao": "Workflow agendado todos os dias",
+   "frequencia_texto": "Diária",
+   "evidencia": {
+    "tipo": "workflow",
+    "workflow": "update-metrics.yml",
+    "arquivo": "dados/posts.json",
+    "campo": "atualizado"
+   },
+   "conteudo": true,
+   "explicacao": "Coleta diária de publicações e visualizações do Facebook e do Instagram pela Meta.",
+   "acao": "Verificar a última execução do workflow “Atualizar Metricas” em Actions e o aviso do token da Meta.",
+   "redes": [
+    "facebook",
+    "instagram"
+   ],
+   "origem_grupo": "Meta Graph API",
+   "agendamento_por_dia": 1
+  },
+  {
+   "id": "meta-stories",
+   "categoria": "operacional",
+   "nome": "Stories do Instagram (Meta)",
+   "frequencia": "3h",
+   "identificacao": "Meta Graph API — GitHub Actions",
+   "origem": "Meta Graph API",
+   "coleta": "GitHub Actions",
+   "armazenamento": "Repositório (dados/stories.json)",
+   "atualizacao": "Workflow agendado a cada 3 horas",
+   "frequencia_texto": "A cada 3 horas",
+   "evidencia": {
+    "tipo": "workflow",
+    "workflow": "update-stories.yml",
+    "arquivo": "dados/stories.json",
+    "campo": "runs"
+   },
+   "conteudo": true,
+   "explicacao": "Observação periódica dos stories do Instagram enquanto estão no ar (24 h).",
+   "acao": "Verificar o workflow de coleta de stories (“Observar stories do Instagram”) em Actions.",
+   "redes": [
+    "instagram"
+   ],
+   "origem_grupo": "Meta Graph API",
+   "agendamento_por_dia": 8
+  },
+  {
+   "id": "meta-contas",
+   "categoria": "operacional",
+   "nome": "Seguidores das contas (Meta)",
+   "frequencia": "diaria",
+   "identificacao": "Meta Graph API — GitHub Actions",
+   "origem": "Meta Graph API",
+   "coleta": "GitHub Actions",
+   "armazenamento": "Repositório (dados/contas.json)",
+   "atualizacao": "Workflow agendado todos os dias",
+   "frequencia_texto": "Diária",
+   "evidencia": {
+    "tipo": "workflow",
+    "workflow": "update-account-observations.yml",
+    "arquivo": "dados/contas.json",
+    "campo": "observations"
+   },
+   "explicacao": "Observação diária do total de seguidores de cada conta.",
+   "acao": "Verificar o workflow “Observacoes de conta Meta” em Actions.",
+   "redes": [
+    "facebook",
+    "instagram"
+   ],
+   "origem_grupo": "Meta Graph API",
+   "agendamento_por_dia": 1
+  },
+  {
+   "id": "auditoria-cruzada",
+   "categoria": "operacional",
+   "nome": "Auditoria cruzada das redes",
+   "frequencia": "diaria",
+   "identificacao": "Repositório — GitHub Actions",
+   "origem": "Arquivos do repositório",
+   "coleta": "GitHub Actions",
+   "armazenamento": "Resumo da execução (sem arquivo de dados)",
+   "atualizacao": "Workflow agendado todos os dias",
+   "frequencia_texto": "Diária",
+   "evidencia": {
+    "tipo": "workflow",
+    "workflow": "audit-social-sources.yml"
+   },
+   "explicacao": "Confere se as fontes concordam entre si; não gera dados exibidos no painel.",
+   "acao": "Verificar o workflow “Auditoria cruzada das redes” em Actions.",
+   "redes": [
+    "facebook",
+    "instagram"
+   ],
+   "origem_grupo": "Repositório",
+   "agendamento_por_dia": 1
+  },
+  {
+   "id": "metricool-publicacoes",
+   "categoria": "operacional",
+   "nome": "Publicações do trimestre (Metricool)",
+   "frequencia": "diaria",
+   "etapa_automacao": 2,
+   "identificacao": "Metricool — Automação externa",
+   "origem": "Metricool",
+   "coleta": "Automação externa",
+   "armazenamento": "Repositório (metricool-publicacoes-AAAA-qT.json)",
+   "atualizacao": "Automação diária do Metricool",
+   "frequencia_texto": "Diária, às 08h",
+   "evidencia": {
+    "tipo": "arquivo",
+    "familia": "metricool-publicacoes-{ano}-q{tri}.json",
+    "periodo": "trimestre"
+   },
+   "conteudo": true,
+   "externa": true,
+   "explicacao": "Publicações do trimestre civil corrente trazidas do Metricool.",
+   "acao": "Verificar a última execução da automação Metricool.",
+   "redes": [
+    "facebook",
+    "instagram"
+   ],
+   "origem_grupo": "Metricool"
+  },
+  {
+   "id": "metricool-stories-ig",
+   "categoria": "operacional",
+   "nome": "Stories do Instagram (Metricool)",
+   "frequencia": "diaria",
+   "etapa_automacao": 3,
+   "identificacao": "Metricool — Automação externa",
+   "origem": "Metricool",
+   "coleta": "Automação externa",
+   "armazenamento": "Repositório (metricool-stories-AAAA-qT.json)",
+   "atualizacao": "Automação diária do Metricool",
+   "frequencia_texto": "Diária, às 08h",
+   "evidencia": {
+    "tipo": "arquivo",
+    "familia": "metricool-stories-{ano}-q{tri}.json",
+    "periodo": "trimestre"
+   },
+   "conteudo": true,
+   "externa": true,
+   "explicacao": "Stories do Instagram do trimestre corrente, vindos do Metricool.",
+   "acao": "Verificar a última execução da automação Metricool (etapa de stories do Instagram).",
+   "redes": [
+    "instagram"
+   ],
+   "origem_grupo": "Metricool"
+  },
+  {
+   "id": "supabase-stories-ig",
+   "categoria": "operacional",
+   "nome": "Resumos de stories do Instagram (Supabase)",
+   "frequencia": "diaria",
+   "etapa_automacao": 3,
+   "identificacao": "Supabase — Sincronização externa",
+   "origem": "Metricool e Meta (resumo)",
+   "coleta": "Automação externa",
+   "armazenamento": "Supabase (resumos de stories)",
+   "atualizacao": "Sincronização feita pela automação diária",
+   "frequencia_texto": "Diária, às 08h",
+   "evidencia": {
+    "tipo": "supabase",
+    "tabela": "metricas_stories_resumos",
+    "colunas": "ano,trimestre,sincronizado_em",
+    "granularidade": "trimestre"
+   },
+   "conteudo": true,
+   "externa": true,
+   "explicacao": "Resumo trimestral de stories do Instagram usado pelo painel e pelo RGI.",
+   "acao": "Verificar a sincronização dos resumos do Supabase (stories do Instagram).",
+   "redes": [
+    "instagram"
+   ],
+   "origem_grupo": "Supabase"
+  },
+  {
+   "id": "metricool-stories-fb",
+   "categoria": "operacional",
+   "nome": "Stories do Facebook (Metricool)",
+   "frequencia": "diaria",
+   "etapa_automacao": 4,
+   "identificacao": "Metricool — Automação externa",
+   "origem": "Metricool",
+   "coleta": "Automação externa",
+   "armazenamento": "Repositório (metricool-facebook-stories-AAAA-qT.json)",
+   "atualizacao": "Automação diária do Metricool",
+   "frequencia_texto": "Diária, às 08h",
+   "evidencia": {
+    "tipo": "arquivo",
+    "familia": "metricool-facebook-stories-{ano}-q{tri}.json",
+    "periodo": "trimestre"
+   },
+   "conteudo": true,
+   "externa": true,
+   "explicacao": "Stories do Facebook do trimestre corrente, vindos do Metricool (sem identificador original).",
+   "acao": "Verificar a última execução da automação Metricool (etapa de stories do Facebook).",
+   "redes": [
+    "facebook"
+   ],
+   "origem_grupo": "Metricool"
+  },
+  {
+   "id": "supabase-stories-fb",
+   "categoria": "operacional",
+   "nome": "Resumos de stories do Facebook (Supabase)",
+   "frequencia": "diaria",
+   "etapa_automacao": 4,
+   "identificacao": "Supabase — Sincronização externa",
+   "origem": "Metricool (resumo)",
+   "coleta": "Automação externa",
+   "armazenamento": "Supabase (resumos de stories do Facebook)",
+   "atualizacao": "Sincronização feita pela automação diária",
+   "frequencia_texto": "Diária, às 08h",
+   "evidencia": {
+    "tipo": "supabase",
+    "tabela": "metricas_facebook_stories_resumos",
+    "colunas": "ano,trimestre,sincronizado_em",
+    "granularidade": "trimestre"
+   },
+   "conteudo": true,
+   "externa": true,
+   "explicacao": "Resumo trimestral de stories do Facebook usado pelo painel e pelo RGI.",
+   "acao": "Verificar a sincronização dos resumos do Supabase (stories do Facebook).",
+   "redes": [
+    "facebook"
+   ],
+   "origem_grupo": "Supabase"
+  },
+  {
+   "id": "supabase-rgi",
+   "categoria": "operacional",
+   "nome": "Resumos do Indicador RGI (Supabase)",
+   "frequencia": "diaria",
+   "etapa_automacao": 5,
+   "identificacao": "Supabase — Sincronização externa",
+   "origem": "Fontes do painel (cálculo do RGI)",
+   "coleta": "Automação externa",
+   "armazenamento": "Supabase (resumos do RGI)",
+   "atualizacao": "Sincronização feita pela automação diária",
+   "frequencia_texto": "Diária, às 08h",
+   "evidencia": {
+    "tipo": "supabase",
+    "tabela": "metricas_rgi_resumos",
+    "colunas": "ano,sincronizado_em",
+    "granularidade": "ano"
+   },
+   "externa": true,
+   "explicacao": "Resumos anuais do Indicador RGI (IN.PDI.82) lidos pela página do RGI.",
+   "acao": "Verificar a sincronização dos resumos do Supabase (RGI).",
+   "redes": [
+    "facebook",
+    "instagram"
+   ],
+   "origem_grupo": "Supabase"
+  },
+  {
+   "id": "metricool-conta",
+   "categoria": "operacional",
+   "nome": "Seguidores totais, ganhos e perdidos (Metricool)",
+   "frequencia": "diaria",
+   "etapa_automacao": 6,
+   "identificacao": "Metricool — Automação externa",
+   "origem": "Metricool",
+   "coleta": "Automação externa",
+   "armazenamento": "Repositório (metricool-account-AAAA-qT.json)",
+   "atualizacao": "Automação diária do Metricool",
+   "frequencia_texto": "Diária, às 08h",
+   "evidencia": {
+    "tipo": "arquivo",
+    "familia": "metricool-account-{ano}-q{tri}.json",
+    "periodo": "trimestre"
+   },
+   "externa": true,
+   "explicacao": "Série diária de seguidores totais, ganhos e perdidos do trimestre corrente.",
+   "acao": "Verificar a última execução da automação Metricool (etapa de seguidores).",
+   "redes": [
+    "facebook",
+    "instagram"
+   ],
+   "origem_grupo": "Metricool"
+  },
+  {
+   "id": "metricool-colaboracoes",
+   "categoria": "operacional",
+   "nome": "Colaborações do Instagram (Metricool)",
+   "frequencia": "diaria",
+   "etapa_automacao": 7,
+   "identificacao": "Metricool — Automação externa",
+   "origem": "Metricool",
+   "coleta": "Automação externa",
+   "armazenamento": "Repositório (metricool-collabs-AAAA-qT.json)",
+   "atualizacao": "Automação diária do Metricool",
+   "frequencia_texto": "Diária, às 08h",
+   "evidencia": {
+    "tipo": "arquivo",
+    "familia": "metricool-collabs-{ano}-q{tri}.json",
+    "periodo": "trimestre"
+   },
+   "conteudo": true,
+   "externa": true,
+   "explicacao": "Publicações colaborativas do Instagram observadas no trimestre corrente. Zero registros pode ser um resultado válido.",
+   "acao": "Verificar a última execução da automação Metricool (etapa de colaborações).",
+   "redes": [
+    "instagram"
+   ],
+   "origem_grupo": "Metricool"
+  },
+  {
+   "id": "metricool-estrategia",
+   "categoria": "operacional",
+   "nome": "Análise estratégica (Metricool)",
+   "frequencia": "diaria",
+   "etapa_automacao": 8,
+   "identificacao": "Metricool — Automação externa",
+   "origem": "Metricool",
+   "coleta": "Automação externa",
+   "armazenamento": "Repositório (metricool-strategy-AAAA-qT.json)",
+   "atualizacao": "Automação diária do Metricool",
+   "frequencia_texto": "Diária, às 08h",
+   "evidencia": {
+    "tipo": "arquivo",
+    "familia": "metricool-strategy-{ano}-q{tri}.json",
+    "periodo": "trimestre"
+   },
+   "externa": true,
+   "explicacao": "Indicadores complementares do trimestre corrente usados na análise estratégica.",
+   "acao": "Verificar a última execução da automação Metricool (etapa de análise estratégica).",
+   "redes": [
+    "facebook",
+    "instagram"
+   ],
+   "origem_grupo": "Metricool"
+  },
+  {
+   "id": "metricool-demografia",
+   "categoria": "operacional",
+   "nome": "Demografia dos seguidores (Metricool)",
+   "frequencia": "diaria",
+   "etapa_automacao": 8,
+   "identificacao": "Metricool — Automação externa",
+   "origem": "Metricool",
+   "coleta": "Automação externa",
+   "armazenamento": "Repositório (metricool-demographics-AAAA-MM.json)",
+   "atualizacao": "Automação diária do Metricool",
+   "frequencia_texto": "Diária, às 08h",
+   "evidencia": {
+    "tipo": "arquivo",
+    "familia": "metricool-demographics-{ano}-{mes}.json",
+    "periodo": "mes"
+   },
+   "externa": true,
+   "explicacao": "Retrato demográfico dos seguidores do mês corrente.",
+   "acao": "Verificar a última execução da automação Metricool (etapa de demografia).",
+   "redes": [
+    "instagram"
+   ],
+   "origem_grupo": "Metricool"
+  },
+  {
+   "id": "metricool-publico",
+   "categoria": "operacional",
+   "nome": "Público e melhores horários (Metricool)",
+   "frequencia": "diaria",
+   "etapa_automacao": 1,
+   "identificacao": "Metricool — Automação externa",
+   "origem": "Metricool",
+   "coleta": "Automação externa",
+   "armazenamento": "Repositório (metricool-audience.json)",
+   "atualizacao": "Automação diária do Metricool",
+   "frequencia_texto": "Diária, às 08h",
+   "evidencia": {
+    "tipo": "arquivo",
+    "arquivo": "historico/data/metricool-audience.json"
+   },
+   "externa": true,
+   "explicacao": "Público e melhores horários para publicar.",
+   "acao": "Verificar a última execução da automação Metricool (etapa de público e horários).",
+   "redes": [
+    "facebook",
+    "instagram"
+   ],
+   "origem_grupo": "Metricool"
+  },
+  {
+   "id": "planilha-institucional",
+   "categoria": "historica",
+   "nome": "Planilha institucional consolidada (2024–2026 T3)",
+   "identificacao": "Planilha institucional — Importação manual",
+   "origem": "Planilha institucional",
+   "coleta": "Importação manual",
+   "armazenamento": "Repositório (facebook.json, instagram-posts.json, instagram-stories.json, manifest, summary, validation)",
+   "atualizacao": "Importação pontual",
+   "frequencia_texto": "Sem frequência (fonte congelada)",
+   "evidencia": {
+    "tipo": "arquivo",
+    "arquivo": "historico/data/manifest.json"
+   },
+   "explicacao": "Base histórica consolidada, preservada integralmente. Não é reatualizada pelas coletas automáticas."
+  },
+  {
+   "id": "recuperacao-conta",
+   "categoria": "historica",
+   "nome": "Recuperação histórica de conta e reels",
+   "identificacao": "Metricool — Recuperação pontual",
+   "origem": "Metricool",
+   "coleta": "Recuperação pontual",
+   "armazenamento": "Repositório (account-recovery-2024-2026.json)",
+   "atualizacao": "Pontual, até confirmação de outra rotina",
+   "frequencia_texto": "Sem frequência (recuperação pontual)",
+   "evidencia": {
+    "tipo": "arquivo",
+    "arquivo": "historico/data/account-recovery-2024-2026.json"
+   },
+   "explicacao": "Séries recuperadas de conta e reels. Permanece como recuperação pontual."
+  },
+  {
+   "id": "supermetrics-suplemento",
+   "categoria": "historica",
+   "nome": "Visualizações do Facebook (suplemento histórico)",
+   "identificacao": "Supermetrics — Suplemento histórico",
+   "origem": "Supermetrics",
+   "coleta": "Suplemento pontual",
+   "armazenamento": "Repositório (facebook-views-supermetrics-2026-q4.json)",
+   "atualizacao": "Pontual, até confirmação de outra rotina",
+   "frequencia_texto": "Sem frequência (suplemento pontual)",
+   "evidencia": {
+    "tipo": "arquivo",
+    "arquivo": "historico/data/facebook-views-supermetrics-2026-q4.json"
+   },
+   "explicacao": "Suplemento de visualizações do Facebook do 4º trimestre de 2026, com origem identificada."
+  },
+  {
+   "id": "snapshots-encerrados",
+   "categoria": "historica",
+   "nome": "Arquivos do Metricool de trimestres já encerrados",
+   "identificacao": "Metricool — Automação externa (período encerrado)",
+   "origem": "Metricool",
+   "coleta": "Automação externa",
+   "armazenamento": "Repositório (arquivos por trimestre)",
+   "atualizacao": "Não são mais atualizados após o fim do trimestre",
+   "frequencia_texto": "Sem frequência (período encerrado)",
+   "evidencia": {
+    "tipo": "encerrados"
+   },
+   "explicacao": "Arquivos de trimestres que já terminaram; permanecem como histórico."
+  },
+  {
+   "id": "legado-metricas",
+   "categoria": "legada",
+   "nome": "Arquivo e painel anteriores (dados/metricas.json, painel-anterior.html)",
+   "identificacao": "Meta Graph API — Rotina legada",
+   "origem": "Meta Graph API",
+   "coleta": "GitHub Actions (rotina manual de backfill)",
+   "armazenamento": "Repositório (dados/metricas.json)",
+   "atualizacao": "Manual (backfill)",
+   "frequencia_texto": "Sem frequência (legado)",
+   "evidencia": {
+    "tipo": "arquivo",
+    "arquivo": "dados/metricas.json"
+   },
+   "explicacao": "Preservado por compatibilidade. Não deve ser usado como total atualizado de conta."
+  },
+  {
+   "id": "legado-backfill",
+   "categoria": "legada",
+   "nome": "Backfill de métricas históricas",
+   "identificacao": "GitHub Actions — Rotina legada",
+   "origem": "Meta Graph API",
+   "coleta": "GitHub Actions",
+   "armazenamento": "Repositório (dados/metricas.json)",
+   "atualizacao": "Somente manual",
+   "frequencia_texto": "Sem frequência (manual)",
+   "evidencia": {
+    "tipo": "workflow",
+    "workflow": "backfill.yml"
+   },
+   "explicacao": "Rotina manual preservada. Não está agendada."
+  },
+  {
+   "id": "backfill-posts",
+   "categoria": "desativada",
+   "nome": "Backfill de publicações individuais",
+   "identificacao": "GitHub Actions — Rotina desativada",
+   "origem": "Meta Graph API",
+   "coleta": "GitHub Actions",
+   "armazenamento": "Repositório (dados/posts.json)",
+   "atualizacao": "Desativada manualmente",
+   "frequencia_texto": "Desativada",
+   "evidencia": {
+    "tipo": "workflow",
+    "workflow": "backfill-posts.yml"
+   },
+   "explicacao": "Rotina desativada de propósito; não gera alerta."
+  },
+  {
+   "id": "diagnosticos",
+   "categoria": "legada",
+   "nome": "Diagnósticos pontuais da Meta",
+   "identificacao": "Meta Graph API — Diagnóstico pontual",
+   "origem": "Meta Graph API",
+   "coleta": "GitHub Actions (execução manual, somente leitura)",
+   "armazenamento": "Resumo da execução (sem arquivo de dados)",
+   "atualizacao": "Somente manual",
+   "frequencia_texto": "Sem frequência (diagnóstico)",
+   "evidencia": {
+    "tipo": "workflow-grupo",
+    "workflows": [
+     "facebook-error-diagnostic-pinned.yml",
+     "facebook-six-diagnostic-pinned.yml",
+     "facebook-structure-diagnostic-pinned.yml",
+     "meta-account-diagnostic-pinned.yml",
+     "meta-graph-compatibility.yml"
+    ]
+   },
+   "explicacao": "Verificações de leitura executadas sob demanda. Uma falha antiga de diagnóstico não indica problema nas coletas."
+  }
+ ],
+ "ocorrencias_dias": 30,
+ "esquemas": [
+  {
+   "caminho": "dados/posts.json",
+   "chaves": {
+    "atualizado": "str",
+    "facebook": "list",
+    "instagram": "list"
+   },
+   "exige_data": true
+  },
+  {
+   "caminho": "dados/stories.json",
+   "chaves": {
+    "schema_version": "int",
+    "stories": "dict",
+    "runs": "list"
+   }
+  },
+  {
+   "caminho": "dados/contas.json",
+   "chaves": {
+    "schema_version": "int",
+    "observations": "list"
+   }
+  },
+  {
+   "caminho": "historico/data/metricool-publicacoes-*.json",
+   "chaves": {
+    "schema_version": "int",
+    "source": "str",
+    "collected_on": "str",
+    "start": "str",
+    "end": "str",
+    "records": "dict"
+   },
+   "fonte": "Metricool",
+   "exige_data": true,
+   "periodo_compativel": true
+  },
+  {
+   "caminho": "historico/data/metricool-stories-*.json",
+   "chaves": {
+    "schema_version": "int",
+    "source": "str",
+    "collected_on": "str",
+    "rows": "list"
+   },
+   "fonte": "Metricool",
+   "exige_data": true
+  },
+  {
+   "caminho": "historico/data/metricool-facebook-stories-*.json",
+   "chaves": {
+    "schema_version": "int",
+    "source": "str",
+    "collected_on": "str",
+    "rows": "list"
+   },
+   "fonte": "Metricool",
+   "exige_data": true
+  },
+  {
+   "caminho": "historico/data/metricool-account-*.json",
+   "chaves": {
+    "schema_version": "int",
+    "source": "str",
+    "collected_on": "str",
+    "start": "str",
+    "end": "str",
+    "records": "dict"
+   },
+   "fonte": "Metricool",
+   "exige_data": true,
+   "periodo_compativel": true
+  },
+  {
+   "caminho": "historico/data/metricool-collabs-*.json",
+   "chaves": {
+    "schema_version": "int",
+    "source": "str",
+    "collected_on": "str",
+    "start": "str",
+    "end": "str",
+    "records": "list"
+   },
+   "fonte": "Metricool",
+   "exige_data": true,
+   "periodo_compativel": true
+  },
+  {
+   "caminho": "historico/data/metricool-strategy-*.json",
+   "chaves": {
+    "schema_version": "int",
+    "source": "str",
+    "collected_on": "str",
+    "start": "str",
+    "end": "str",
+    "records": "dict"
+   },
+   "fonte": "Metricool",
+   "exige_data": true,
+   "periodo_compativel": true
+  },
+  {
+   "caminho": "historico/data/metricool-demographics-*.json",
+   "chaves": {
+    "schema_version": "int",
+    "source": "str",
+    "collected_on": "str",
+    "records": "list"
+   },
+   "fonte": "Metricool",
+   "exige_data": true
+  },
+  {
+   "caminho": "historico/data/metricool-audience.json",
+   "chaves": {
+    "collectedOn": "str",
+    "timezone": "str",
+    "networks": "dict"
+   },
+   "exige_data": true
+  }
+ ],
+ "cobertura": {
+  "desde": "2025-Q1",
+  "linhas": [
+   {
+    "id": "planilha-facebook",
+    "nome": "Planilha institucional · Facebook",
+    "tipo": "planilha",
+    "arquivo": "historico/data/facebook.json"
+   },
+   {
+    "id": "planilha-ig-posts",
+    "nome": "Planilha institucional · Instagram (feed e reels)",
+    "tipo": "planilha",
+    "arquivo": "historico/data/instagram-posts.json"
+   },
+   {
+    "id": "planilha-ig-stories",
+    "nome": "Planilha institucional · Instagram stories",
+    "tipo": "planilha",
+    "arquivo": "historico/data/instagram-stories.json"
+   },
+   {
+    "id": "metricool-publicacoes",
+    "nome": "Metricool · Publicações",
+    "tipo": "trimestral",
+    "familia": "metricool-publicacoes-{ano}-q{tri}.json"
+   },
+   {
+    "id": "metricool-stories-ig",
+    "nome": "Metricool · Stories do Instagram",
+    "tipo": "trimestral",
+    "familia": "metricool-stories-{ano}-q{tri}.json"
+   },
+   {
+    "id": "metricool-stories-fb",
+    "nome": "Metricool · Stories do Facebook",
+    "tipo": "trimestral",
+    "familia": "metricool-facebook-stories-{ano}-q{tri}.json"
+   },
+   {
+    "id": "metricool-conta",
+    "nome": "Metricool · Seguidores da conta",
+    "tipo": "trimestral",
+    "familia": "metricool-account-{ano}-q{tri}.json"
+   },
+   {
+    "id": "metricool-colaboracoes",
+    "nome": "Metricool · Colaborações",
+    "tipo": "trimestral",
+    "familia": "metricool-collabs-{ano}-q{tri}.json"
+   },
+   {
+    "id": "metricool-estrategia",
+    "nome": "Metricool · Análise estratégica",
+    "tipo": "trimestral",
+    "familia": "metricool-strategy-{ano}-q{tri}.json"
+   },
+   {
+    "id": "metricool-demografia",
+    "nome": "Metricool · Demografia (mensal)",
+    "tipo": "mensal",
+    "familia": "metricool-demographics-{ano}-{mes}.json"
+   },
+   {
+    "id": "supabase-stories-ig",
+    "nome": "Supabase · Resumos de stories do Instagram",
+    "tipo": "supabase",
+    "tabela": "metricas_stories_resumos"
+   },
+   {
+    "id": "supabase-stories-fb",
+    "nome": "Supabase · Resumos de stories do Facebook",
+    "tipo": "supabase",
+    "tabela": "metricas_facebook_stories_resumos"
+   },
+   {
+    "id": "supabase-rgi",
+    "nome": "Supabase · Resumos do RGI (anual)",
+    "tipo": "supabase",
+    "tabela": "metricas_rgi_resumos"
+   }
+  ]
+ }
+}

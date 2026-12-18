@@ -9,7 +9,7 @@ const TOKEN = 'recorte-2025';
 
 test('scripts and styles changed by the temporal cut are loaded with the new cache token', () => {
   const expected = {
-    'index.html': ['historico/style.css', 'usability.css', 'strategy.js', 'accounts.js', 'features.js', 'exports.js'],   // app.js: ver test_shell_e1.cjs (token da E1)
+    'index.html': ['historico/style.css', 'usability.css', 'accounts.js', 'features.js', 'exports.js'],   // app.js, navegacao.js e strategy.js: token da E6 (ver test_shell_e1.cjs e test_status_e6.cjs)
     'rgi.html': ['historico/style.css', 'usability.css', 'rgi.js'],
     'historico/index.html': ['style.css', 'app.js']
   };
