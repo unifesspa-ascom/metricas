@@ -128,6 +128,12 @@ Abra http://127.0.0.1:8765/. Para testar as regras de integridade:
 node --test tests/*.cjs
 python3 -m unittest discover -s tests
 ```
+Testes de navegador (index.html real, 4 resoluções, axe-core, exportação), offline e com o
+Supabase interceptado: `npm install --no-save playwright axe-core` e `node --test tests/browser/*.cjs`.
+Totais exatos de dados atualizados diariamente ficam congelados em `tests/fixtures/`; a integridade
+dos dados reais é verificada, sem totais fixos, em `tests/test_real_data_integrity.cjs`. O CI
+(`.github/workflows/tests.yml`) roda tudo em pull requests e pushes, sem credenciais.
+
 A importação histórica usa Python 3.10+ e openpyxl. Consulte o README do acervo
 antes de importar ou substituir arquivos consolidados.
 
