@@ -119,6 +119,54 @@ def relatorio_coleta(nome, dados):
     return None
 
 
+JANELA_USO_API_H = 24
+METRICAS_USO = ("call_count_max", "total_cputime_max", "total_time_max")
+
+
+def _max_uso(atual, novo):
+    return novo if isinstance(novo, (int, float)) and not isinstance(novo, bool) and (atual is None or novo > atual) else atual
+
+
+def resumo_uso_api(dados):
+    """Consumo observado da Graph API (runs[].meta_usage de dados/stories.json) nas ultimas 24 h de execucoes.
+    So agregados; N/D = None (nunca zero). Janela relativa a ultima execucao registrada (deterministico, sem relogio)."""
+    if not isinstance(dados, dict) or not isinstance(dados.get("runs"), list):
+        return None
+    runs = [r for r in dados["runs"] if isinstance(r, dict) and isinstance(r.get("finished_at"), str)]
+    if not runs:
+        return None
+    try:
+        fim = max(dt.datetime.fromisoformat(r["finished_at"].replace("Z", "+00:00")) for r in runs)
+        na_janela = [r for r in runs if (fim - dt.datetime.fromisoformat(r["finished_at"].replace("Z", "+00:00"))).total_seconds() <= JANELA_USO_API_H * 3600]
+    except ValueError:
+        return None
+    cat = {"app": None, "page": None, "business_use_case": None}
+    medidas, ultima = 0, None
+    for r in na_janela:
+        u = r.get("meta_usage")
+        if not isinstance(u, dict) or not isinstance(u.get("respostas_com_cabecalho"), int) or u["respostas_com_cabecalho"] <= 0:
+            continue
+        medidas += 1
+        ultima = max([x for x in (ultima, u.get("observado_em")) if isinstance(x, str)], default=None)
+        for nome in ("app", "page"):
+            b = u.get(nome)
+            if isinstance(b, dict):
+                cat[nome] = cat[nome] or {m: None for m in METRICAS_USO}
+                for m in METRICAS_USO:
+                    cat[nome][m] = _max_uso(cat[nome][m], b.get(m))
+        bus = u.get("business_use_case")
+        if isinstance(bus, dict) and isinstance(bus.get("tipos"), dict):
+            cat["business_use_case"] = cat["business_use_case"] or {}
+            for tipo, b in bus["tipos"].items():
+                if not isinstance(b, dict) or not isinstance(tipo, str):
+                    continue
+                alvo = cat["business_use_case"].setdefault(tipo, {**{m: None for m in METRICAS_USO}, "tempo_recuperacao_max_min": None})
+                for m in METRICAS_USO + ("tempo_recuperacao_max_min",):
+                    alvo[m] = _max_uso(alvo[m], b.get(m))
+    return {"janela_horas": JANELA_USO_API_H, "execucoes_janela": len(na_janela), "execucoes_com_medicao": medidas,
+            "ultima_medicao": ultima, "categorias": cat}
+
+
 TIPOS = {"str": str, "list": list, "dict": dict, "int": int}
 
 
@@ -183,6 +231,8 @@ def inventariar_arquivos(raiz=ROOT, excluir=("historico/data/catalogo.json",), e
             coleta = relatorio_coleta(rel, dados)
             if coleta:
                 item["coleta"] = coleta
+            if rel == "dados/stories.json":
+                item["uso_api"] = resumo_uso_api(dados)
             saida.append(item)
     return saida
 

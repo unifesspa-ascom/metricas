@@ -199,7 +199,9 @@ test('navegação: Status das coletas visível nas três páginas; páginas carr
   assert.match(NAV.html('status'), /aria-current="page"[^>]*>.*Status das coletas|href="status\.html" aria-current="page"/);
   for (const f of ['index.html', 'rgi.html', 'status.html']) {
     const h = read(f);
-    for (const n of ['navegacao.js', 'catalogo.js', 'status.js']) assert.match(h, new RegExp('interface/' + n.replace('.', '\\.') + '\\?v=e6-status'), f + ' ' + n);
+    // status.js recebeu novo token ao ganhar a seção de consumo da API (cache); os demais seguem com o token da E6
+    for (const n of ['navegacao.js', 'catalogo.js']) assert.match(h, new RegExp('interface/' + n.replace('.', '\\.') + '\\?v=e6-status'), f + ' ' + n);
+    assert.match(h, /interface\/status\.js\?v=e6-uso-api/, f + ' status.js');
     assert.ok(h.indexOf('navegacao.js') < h.indexOf('status.js'), 'navegacao.js antes de status.js');
     assert.ok(h.indexOf('catalogo.js') < h.indexOf('status.js'));
   }
