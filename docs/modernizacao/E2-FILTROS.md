@@ -40,8 +40,14 @@ Ano · Tipo de período (Trimestral, Mensal, Anual) · Trimestre · Mês · Form
 * URLs antigas continuam válidas (`?rede=instagram`, `year`/`quarter`); valores inválidos, 2024 e parâmetros desconhecidos
   são ignorados (nunca viram filtro).
 * A URL é atualizada com `history.replaceState` (sem recarregar a página nem poluir o histórico).
-* Ao voltar de outra página (ex.: RGI) pelo menu, o período, o tipo, o formato e a comparação voltam da `sessionStorage`
-  da aba. A **rede não é restaurada** do armazenamento: ela é definida pelo link clicado (Facebook ou Instagram).
+* Ao voltar de outra página (ex.: RGI), período, tipo, formato e comparação voltam da `sessionStorage` da aba.
+* **Rede:** a última rede é restaurada quando o link não traz escolha explícita (`index.html` puro). Os links do menu
+  são explícitos (`?rede=facebook`, `?rede=instagram`) e prevalecem. Links compartilhados com filtros e sem `rede`
+  abrem o Facebook, independentemente da sessão de quem abre. Parâmetros explícitos da URL sempre vencem a sessão.
+* **Formato ↔ escopo:** o formato Story passa a restaurar também o escopo “stories” do Instagram (cartões de Respostas,
+  navegação etc.); um único ponto (`setFormat`) define ambos na seleção, na troca de rede, no “Limpar” e na URL.
+* O recolhimento dos filtros no celular é lembrado durante a sessão (`metricas:filtros-recolhido`).
+* Limitação: métrica do gráfico/ranking escolhida nos menus internos dos blocos não faz parte da URL.
 
 ## 3. Matriz de regras de comparação
 
@@ -88,8 +94,11 @@ Nunca aparecem `Infinity`, `NaN` ou crescimento artificial. Aumentos e quedas **
   entre redes (a página sempre mostra uma rede). No Instagram “todas as postagens” o painel separa **Feed** e **Stories**.
 * Facebook com stories observados: métricas de desempenho usam só feed/reels (como os cartões); “Postagens” inclui stories e,
   por isso, só é comparada entre períodos com a mesma cobertura de stories.
-* A coluna *Cobertura dos dados* mostra “N de M com valor” por indicador (dado real). O percentual de tempo decorrido nunca
-  é apresentado como cobertura.
+* A coluna *Cobertura dos valores* mostra “N de M registros com valor informado”: são os registros **disponíveis** na base.
+  Isso **não comprova** que todas as publicações do período foram coletadas (a completude do inventário não é verificada).
+  O painel mantém quatro informações distintas: **tempo transcorrido** (calendário), **cobertura dos valores**,
+  **completude do inventário** (“não verificada”) e **disponibilidade da fonte** (planilha, Metricool com data da coleta,
+  inventário alternativo Meta).
 * Os indicadores desta página que não respondem a *Tipo/Trimestre/Mês* têm escopo explicado ou ficam ocultos: no tipo anual
   as seções por trimestre (Análise estratégica, Evolução da conta, Perfil do público) ficam ocultas e o “Comparativo
   histórico” por trimestre não é exibido.
@@ -106,19 +115,20 @@ Nunca aparecem `Infinity`, `NaN` ou crescimento artificial. Aumentos e quedas **
 
 Sem essa aprovação, o painel mantém o bloqueio padrão.
 
-## 6. Decisões que dependem de aprovação
+## 6. Decisões institucionais (revisão do PR #40)
 
-1. Metodologia de recortes parciais equivalentes (seção 5).
-2. Persistir a barra de filtros recolhida/aberta entre visitas no celular (hoje: aberta por padrão).
-3. Incluir **Rede** como seletor na barra (hoje fica no menu/abas para evitar redundância).
-4. Aplicar o filtro de **Formato** também aos relatórios em PDF (hoje respeitam período e rede; o modelo visual do relatório
-   pertence à E7). A exportação XLSX/CSV já respeita o formato.
-5. Restaurar a rede ao voltar de outra página (hoje a rede vem do link clicado).
+1. Comparações de períodos parciais equivalentes: **não implementadas** nesta etapa.
+2. Seletor de rede **não** duplicado na barra.
+3. Estado recolhido dos filtros no celular: memorizado durante a sessão.
+4. Última rede restaurada ao retornar ao painel, salvo escolha explícita no link; parâmetros explícitos da URL têm prioridade.
+5. Recorte institucional desde 2025 mantido.
+6. Filtro de formato no PDF: fica para a E7; o diálogo informa que o PDF abrange todos os formatos da rede. O diálogo
+   de relatório abre com a rede do painel (Facebook ou Instagram) e permite escolher ambas.
 
 ## 7. Limitações conhecidas
 
 * Cobertura = valores informados nas publicações carregadas; o painel não sabe se o inventário de um mês está completo
-  (ex.: fev/2026 no Facebook tem 9 publicações, de 09/02 a 27/02 — é o que a base contém).
+  (ex.: fev/2026 no Facebook tem 9 publicações, de 09/02 a 27/02 — é o que a base contém; o painel declara “Inventário: completude não verificada”).
 * `Atualização dos dados`: a data exibida é a da última coleta do trimestre quando existe no manifesto; trimestres da
   planilha histórica não têm essa data (“n/d”, como já ocorria).
 * Relatório em PDF: o modelo visual não foi alterado; ele herda tipo, ano, trimestre, mês e rede do painel.

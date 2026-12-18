@@ -128,7 +128,7 @@ test('formato indisponível na outra rede é desmarcado com aviso (sem seleciona
 test('seleção volta após visitar outra página (RGI) e retornar pelo menu', {skip}, async () => {
   const {context, page} = await open(1366, 'index.html?ano=2025&tipo=trimestre&tri=2&comparar=anterior');
   await page.click('#app-nav [href="rgi.html"]'); await page.waitForURL(/rgi\.html/);
-  await page.click('#app-nav [href="index.html"]'); await page.waitForSelector('.stat-card');
+  await page.click('#app-nav [href="index.html?rede=facebook"]'); await page.waitForSelector('.stat-card');
   assert.equal(await page.inputValue('#year-select'), '2025');
   assert.equal(await page.inputValue('#period-select'), '2');
   assert.equal(await page.inputValue('#compare-select'), 'anterior');
@@ -200,12 +200,13 @@ test('período em andamento: comparação bloqueada, datas observadas, dias deco
   const text = await panel(page);
   assert.match(text, /Comparação indisponível/);
   assert.match(text, /ainda está em andamento/);
-  assert.match(text, /Em andamento: 79 de 92 dias decorridos \(tempo de calendário, não cobertura de dados\)/);
+  assert.match(text, /Tempo transcorrido: 79 de 92 dias \(calendário; não é cobertura de dados\)/);
   assert.match(text, /Observado: 01\/10\/2026 a \d\d\/12\/2026/);
-  assert.match(text, /\d+ de \d+ com valor/); // cobertura real dos dados, distinta do tempo decorrido
+  assert.match(text, /\d+ de \d+ registros com valor informado/); // cobertura dos valores, distinta do tempo transcorrido
+  assert.match(text, /Inventário: completude não verificada/);
   assert.match(text, /metodologia ainda não aprovada/);
   assert.doesNotMatch(text, /Variação %\b.*[−+]\d/);
-  assert.match(await page.textContent('#filters-selection'), /Tempo decorrido: 79 de 92 dias/);
+  assert.match(await page.textContent('#filters-selection'), /Tempo transcorrido: 79 de 92 dias/);
   await context.close();
 });
 

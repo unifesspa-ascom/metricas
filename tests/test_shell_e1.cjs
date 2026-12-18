@@ -34,7 +34,7 @@ test('index: preserva abas role=tab (#tabs), âncora #strategic-analysis, botão
 
 test('rgi: links para o painel e página atual marcada com aria-current', () => {
   const html = NAV.html('rgi');
-  assert.match(html, /href="index\.html"/);
+  assert.match(html, /href="index\.html\?rede=facebook"/);
   assert.match(html, /href="index\.html\?rede=instagram"/);
   assert.match(html, /href="rgi\.html" aria-current="page"/);
   assert.ok(!/btnReportNav|#strategic-analysis/.test(html), 'itens que só funcionam no painel não aparecem no RGI');
