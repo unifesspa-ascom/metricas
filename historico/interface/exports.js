@@ -2,7 +2,7 @@
 'use strict';
 const valid=n=>Number.isSafeInteger(n)&&n>=0;
 const GROUPS={facebook:'Facebook','instagram-posts':'Instagram Feed','instagram-stories':'Instagram Stories'};
-const METRICS={views:'Visualizações',viewers:'Visualizadores únicos da publicação',reach:'Alcance individual',impressions:'Impressões',likes:'Curtidas',reactions:'Reações',comments:'Comentários',shares:'Compartilhamentos',saved:'Salvamentos',replies:'Respostas',navigation:'Navegação',profile_visits:'Visitas ao perfil',follows:'Seguimentos atribuídos',engagement:'Engajamento informado',interactions:'Interações (contagem)'};
+const METRICS={views:'Visualizações',viewers:'Visualizadores únicos da publicação',reach:'Alcance individual (não somar: a mesma pessoa pode ser contada em várias publicações)',impressions:'Impressões',likes:'Curtidas',reactions:'Reações',comments:'Comentários',shares:'Compartilhamentos',saved:'Salvamentos',replies:'Respostas',navigation:'Navegação',profile_visits:'Visitas ao perfil',follows:'Seguimentos atribuídos',engagement:'Engajamento informado',interactions:'Interações (contagem)'};
 const BASE=[['network','Rede'],['group','Conteúdo'],['id','Identificador'],['date','Data de publicação'],['published_at','Horário de publicação informado'],['format','Formato'],['source_format','Formato informado'],['title','Publicação'],['url','Link']];
 const xml=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c])).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'');
 const EXPECTED={facebook:['views','viewers','reach','reactions','comments','shares'], 'instagram-posts':['views','reach','likes','comments','shares','saved'], 'instagram-stories':['views','reach','likes','replies']};
