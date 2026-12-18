@@ -1,0 +1,338 @@
+#!/usr/bin/env python3
+"""Gera historico/data/catalogo.json (E6): inventário dos arquivos de dados e evidências de execução.
+
+Somente leitura sobre os dados: não altera coletores, arquivos de dados, banco nem credenciais.
+Evidências usadas (nenhuma depende apenas da data de commits):
+  - arquivos: metadados lidos do próprio JSON (data de coleta, contagem, validade);
+  - execuções: resultado das últimas execuções dos workflows (API do GitHub, só campos públicos de status);
+  - Supabase: contagem e última sincronização dos resumos (leitura anônima, a mesma que o painel faz).
+O catálogo nunca contém segredos, tokens, URLs de logs ou identificadores internos de execução.
+Se uma evidência estiver indisponível, preserva a anterior marcando-a como desatualizada (nunca inventa).
+"""
+import argparse
+import datetime as dt
+import json
+import os
+import re
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+CONFIG = ROOT / "historico/interface/status-config.json"
+SAIDA = ROOT / "historico/data/catalogo.json"
+BRT = dt.timezone(dt.timedelta(hours=-3))  # America/Sao_Paulo (sem horário de verão desde 2019)
+SCHEMA = 1
+DIRETORIOS = ("historico/data", "dados")
+CAMPOS_DATA = ("collected_on", "collectedOn", "atualizado", "imported_at", "generated_at")
+FAMILIAS_OPCIONAIS = {  # padrões de arquivo do front e primeiro período esperado
+    "metricool-publicacoes": ("tri", (2026, 4)),
+    "metricool-stories": ("tri", (2026, 4)),
+    "metricool-facebook-stories": ("tri", (2026, 4)),
+    "metricool-account": ("tri", (2026, 4)),
+    "metricool-collabs": ("tri", (2026, 1)),
+    "metricool-strategy": ("tri", (2026, 1)),
+    "metricool-demographics": ("mes", (2026, 1)),
+}
+
+
+def agora():
+    return dt.datetime.now(dt.timezone.utc)
+
+
+def iso(d):
+    return d.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def carregar_config(caminho=CONFIG):
+    return json.loads(Path(caminho).read_text(encoding="utf-8"))
+
+
+def normalizar_data(valor):
+    """Devolve (iso, precisao) ou (None, None). Só data => precisão 'dia' (não inventa horário)."""
+    if not isinstance(valor, str) or not valor:
+        return None, None
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", valor):
+        return valor, "dia"
+    try:
+        d = dt.datetime.fromisoformat(valor.replace("Z", "+00:00"))
+    except ValueError:
+        return None, None
+    if d.tzinfo is None:
+        d = d.replace(tzinfo=BRT)
+    return iso(d), "hora"
+
+
+def periodo_do_nome(nome):
+    m = re.search(r"-(\d{4})-q([1-4])\.json$", nome)
+    if m:
+        return {"tipo": "trimestre", "ano": int(m.group(1)), "trimestre": int(m.group(2))}
+    m = re.search(r"-(\d{4})-(0[1-9]|1[0-2])\.json$", nome)
+    if m:
+        return {"tipo": "mes", "ano": int(m.group(1)), "mes": int(m.group(2))}
+    return None
+
+
+def extrair_data(nome, dados):
+    """Procura a data de coleta no conteúdo. Retorna (valor, campo)."""
+    if nome == "dados/contas.json" and isinstance(dados, dict):
+        obs = dados.get("observations")
+        if isinstance(obs, list) and obs and isinstance(obs[-1], dict):
+            return obs[-1].get("captured_at"), "observations[-1].captured_at"
+    if nome == "dados/stories.json" and isinstance(dados, dict):
+        runs = dados.get("runs")
+        if isinstance(runs, list) and runs and isinstance(runs[-1], dict):
+            return runs[-1].get("finished_at"), "runs[-1].finished_at"
+    if isinstance(dados, dict):
+        for campo in CAMPOS_DATA:
+            if isinstance(dados.get(campo), str):
+                return dados[campo], campo
+    return None, None
+
+
+def contar_registros(dados):
+    if isinstance(dados, list):
+        return len(dados)
+    if not isinstance(dados, dict):
+        return None
+    for chave in ("records", "rows", "stories", "observations"):
+        v = dados.get(chave)
+        if isinstance(v, list):
+            return len(v)
+        if isinstance(v, dict):  # ex.: records por rede; senão, número de chaves (ex.: stories por id)
+            listas = [x for x in v.values() if isinstance(x, list)]
+            return sum(len(x) for x in listas) if listas else len(v)
+    return None
+
+
+def relatorio_coleta(nome, dados):
+    """Resultado da última execução registrada no próprio arquivo (apenas stories)."""
+    if nome == "dados/stories.json" and isinstance(dados, dict):
+        runs = dados.get("runs")
+        if isinstance(runs, list) and runs and isinstance(runs[-1], dict):
+            r = runs[-1]
+            return {k: r.get(k) for k in ("status", "listing_status", "insights_status") if k in r}
+    return None
+
+
+def inventariar_arquivos(raiz=ROOT, excluir=("historico/data/catalogo.json",)):
+    saida = []
+    for diretorio in DIRETORIOS:
+        for caminho in sorted((Path(raiz) / diretorio).glob("*.json")):
+            rel = f"{diretorio}/{caminho.name}"
+            if rel in excluir:
+                continue
+            bruto = caminho.read_bytes()
+            item = {"nome": caminho.name, "caminho": rel, "bytes": len(bruto), "json_valido": True}
+            try:
+                dados = json.loads(bruto.decode("utf-8"))
+            except (ValueError, UnicodeDecodeError):
+                item.update(json_valido=False, registros=None, coletado_em=None, precisao=None, campo_data=None)
+                saida.append(item)
+                continue
+            valor, campo = extrair_data(rel, dados)
+            data, precisao = normalizar_data(valor)
+            item.update(registros=contar_registros(dados), coletado_em=data, precisao=precisao, campo_data=campo if data else None)
+            periodo = periodo_do_nome(caminho.name)
+            if periodo and diretorio == "historico/data":
+                item["periodo"] = periodo
+            coleta = relatorio_coleta(rel, dados)
+            if coleta:
+                item["coleta"] = coleta
+            saida.append(item)
+    return saida
+
+
+def periodo_atual(hoje):
+    return hoje.year, (hoje.month - 1) // 3 + 1, hoje.month
+
+
+def ausentes_esperados(arquivos, hoje):
+    """Arquivos opcionais que o painel poderia pedir e que não existem (ausência esperada, não é falha)."""
+    existentes = {a["nome"] for a in arquivos}
+    ano_atual, _, _ = periodo_atual(hoje)
+    ausentes = []
+    for base, (tipo, (ano0, p0)) in FAMILIAS_OPCIONAIS.items():
+        for ano in range(ano0, ano_atual + 1):
+            if tipo == "tri":
+                for t in range(p0 if ano == ano0 else 1, 5):
+                    if (ano, t) > (hoje.year, (hoje.month - 1) // 3 + 1):
+                        break
+                    nome = f"{base}-{ano}-q{t}.json"
+                    if nome not in existentes:
+                        ausentes.append(nome)
+            else:
+                for m in range(p0 if ano == ano0 else 1, 13):
+                    if (ano, m) > (hoje.year, hoje.month):
+                        break
+                    nome = f"{base}-{ano}-{m:02d}.json"
+                    if nome not in existentes:
+                        ausentes.append(nome)
+    return sorted(ausentes)
+
+
+# ---------- Evidências de execução (GitHub Actions) ----------
+
+def _resumo_execucao(run):
+    return {
+        "conclusao": run.get("conclusion"),
+        "evento": run.get("event"),
+        "iniciada_em": run.get("run_started_at") or run.get("created_at"),
+        "concluida_em": run.get("updated_at"),
+    }
+
+
+def resumir_execucoes(runs):
+    """Reduz a lista de execuções (mais recente primeiro) ao necessário. Cancelada/ignorada não é falha."""
+    concluidas = [r for r in runs if r.get("status") == "completed"]
+    conclusivas = [r for r in concluidas if r.get("conclusion") in ("success", "failure", "timed_out", "startup_failure")]
+    resumo = {"ultima": _resumo_execucao(concluidas[0]) if concluidas else None,
+              "ultima_conclusiva": _resumo_execucao(conclusivas[0]) if conclusivas else None}
+    sucesso = next((r for r in conclusivas if r["conclusion"] == "success"), None)
+    resumo["ultimo_sucesso"] = _resumo_execucao(sucesso) if sucesso else None
+    resumo["falhas_recentes"] = sum(1 for r in conclusivas[:10] if r["conclusion"] != "success")
+    return resumo
+
+
+def http_json(url, cabecalhos, timeout=20):
+    req = urllib.request.Request(url, headers=cabecalhos)
+    with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 (hosts fixos)
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def coletar_execucoes(workflows, repo, token, buscar=http_json):
+    if not (repo and token):
+        return None, "sem_credencial_de_leitura"
+    cab = {"Authorization": "Bearer " + token, "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
+    base = f"https://api.github.com/repos/{repo}/actions/workflows/"
+    saida = {}
+    try:
+        for arquivo in workflows:
+            meta = buscar(base + urllib.parse.quote(arquivo), cab)
+            runs = buscar(base + urllib.parse.quote(arquivo) + "/runs?per_page=30&branch=main&exclude_pull_requests=true", cab)
+            item = {"estado": meta.get("state")}
+            item.update(resumir_execucoes(runs.get("workflow_runs", [])))
+            saida[arquivo] = item
+    except (urllib.error.URLError, OSError, ValueError, KeyError):
+        return None, "api_indisponivel"
+    return saida, None
+
+
+# ---------- Supabase (leitura anônima, a mesma do painel) ----------
+
+def ler_config_supabase(caminho=ROOT / "historico/interface/rgi-config.js"):
+    texto = Path(caminho).read_text(encoding="utf-8")
+    url = re.search(r"RGI_SUPABASE_URL\s*=\s*'([^']+)'", texto)
+    chave = re.search(r"RGI_SUPABASE_KEY\s*=\s*'([^']+)'", texto)
+    return (url.group(1), chave.group(1)) if url and chave else (None, None)
+
+
+def coletar_supabase(tabelas, url, chave, buscar=http_json):
+    if not (url and chave):
+        return None, "configuracao_ausente"
+    cab = {"apikey": chave, "Accept": "application/json"}
+    saida = {}
+    try:
+        for tabela in tabelas:
+            linhas = buscar(f"{url}/rest/v1/{urllib.parse.quote(tabela)}?select=sincronizado_em", cab)
+            datas = []
+            for r in linhas:
+                valor, _ = normalizar_data(r.get("sincronizado_em"))
+                if valor:
+                    datas.append(valor)
+            saida[tabela] = {"linhas": len(linhas), "ultima_sincronizacao": max(datas) if datas else None}
+    except (urllib.error.URLError, OSError, ValueError, TypeError):
+        return None, "supabase_indisponivel"
+    return saida, None
+
+
+# ---------- Montagem ----------
+
+def montar(cfg, hoje=None, anterior=None, repo=None, token=None, supabase=None, raiz=ROOT,
+           buscar_gh=http_json, buscar_sb=http_json):
+    hoje_utc = hoje or agora()
+    hoje_brt = hoje_utc.astimezone(BRT)
+    arquivos = inventariar_arquivos(raiz)
+    workflows = sorted({e["workflow"] for f in cfg["fontes"] for e in [f["evidencia"]] if e.get("workflow")} |
+                       {w for f in cfg["fontes"] for w in f["evidencia"].get("workflows", [])})
+    tabelas = sorted({f["evidencia"]["tabela"] for f in cfg["fontes"] if f["evidencia"].get("tipo") == "supabase"})
+    anterior = anterior or {}
+
+    exec_novo, motivo_exec = coletar_execucoes(workflows, repo, token, buscar_gh)
+    if exec_novo is not None:
+        execucoes = {"disponivel": True, "obtido_em": iso(hoje_utc), "workflows": exec_novo}
+    else:
+        previa = anterior.get("execucoes", {})
+        execucoes = {"disponivel": False, "motivo": motivo_exec, "obtido_em": previa.get("obtido_em"),
+                     "workflows": previa.get("workflows", {})}
+
+    url, chave = supabase if supabase else ler_config_supabase(raiz / "historico/interface/rgi-config.js")
+    sb_novo, motivo_sb = coletar_supabase(tabelas, url, chave, buscar_sb)
+    if sb_novo is not None:
+        sb = {"disponivel": True, "obtido_em": iso(hoje_utc), "tabelas": sb_novo}
+    else:
+        previa = anterior.get("supabase", {})
+        sb = {"disponivel": False, "motivo": motivo_sb, "obtido_em": previa.get("obtido_em"), "tabelas": previa.get("tabelas", {})}
+
+    return {
+        "schema_version": SCHEMA,
+        "gerado_em": iso(hoje_utc),
+        "fuso": "America/Sao_Paulo",
+        "arquivos": arquivos,
+        "ausentes_esperados": ausentes_esperados(arquivos, hoje_brt),
+        "execucoes": execucoes,
+        "supabase": sb,
+    }
+
+
+def sem_volateis(catalogo):
+    c = json.loads(json.dumps(catalogo))
+    c.pop("gerado_em", None)
+    for bloco in ("execucoes", "supabase"):
+        if isinstance(c.get(bloco), dict):
+            c[bloco].pop("obtido_em", None)
+    return c
+
+
+def escrever(catalogo, destino=SAIDA):
+    """Escreve só quando o conteúdo muda além dos carimbos de geração (evita commits vazios e ciclos)."""
+    destino = Path(destino)
+    if destino.exists():
+        try:
+            if sem_volateis(json.loads(destino.read_text(encoding="utf-8"))) == sem_volateis(catalogo):
+                return False
+        except ValueError:
+            pass
+    destino.write_text(json.dumps(catalogo, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    return True
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--saida", default=str(SAIDA))
+    ap.add_argument("--sem-rede", action="store_true", help="não consulta GitHub nem Supabase (usa evidências anteriores)")
+    args = ap.parse_args(argv)
+    destino = Path(args.saida)
+    anterior = {}
+    if destino.exists():
+        try:
+            anterior = json.loads(destino.read_text(encoding="utf-8"))
+        except ValueError:
+            anterior = {}
+    repo = os.environ.get("GITHUB_REPOSITORY")
+    token = os.environ.get("GITHUB_TOKEN")
+    if args.sem_rede:
+        repo = token = None
+    cat = montar(carregar_config(), anterior=anterior, repo=repo, token=token,
+                 supabase=(None, None) if args.sem_rede else None)
+    alterou = escrever(cat, destino)
+    print("catalogo: " + ("atualizado" if alterou else "sem mudanças relevantes; arquivo preservado"))
+    print(f"catalogo: {len(cat['arquivos'])} arquivos; execuções={'ok' if cat['execucoes']['disponivel'] else cat['execucoes']['motivo']};"
+          f" supabase={'ok' if cat['supabase']['disponivel'] else cat['supabase']['motivo']}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

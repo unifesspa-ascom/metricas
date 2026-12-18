@@ -15,13 +15,14 @@ test('registro da navegação: sete destinos aprovados, em cinco grupos, na orde
   for (const d of NAV.DESTINOS) assert.ok(NAV.GRUPOS.some(g => g.id === d.grupo) && NAV.ICONES[d.icone], d.id);
 });
 
-test('E1 não exibe destinos ainda não implementados (Visão geral = E3, Status das coletas = E6)', () => {
-  for (const pagina of ['index', 'rgi']) {
+test('Destinos ainda não implementados não são exibidos (Visão geral = E3); Status das coletas liberado na E6', () => {
+  for (const pagina of ['index', 'rgi', 'status']) {
     const html = NAV.html(pagina);
-    assert.ok(!/Visão geral|Status das coletas/.test(html), pagina);
-    assert.ok(!NAV.agrupados(pagina).some(g => g.id === 'navegacao' || g.id === 'sistema'), 'grupos vazios não aparecem');
+    assert.ok(!/Visão geral/.test(html), pagina);
+    assert.ok(/href="status\.html"/.test(html) && /Status das coletas/.test(html), pagina + ' mostra Status das coletas');
+    assert.ok(!NAV.agrupados(pagina).some(g => g.id === 'navegacao'), 'grupos vazios não aparecem');
   }
-  assert.deepEqual(NAV.DESTINOS.filter(d => !d.pronto).map(d => d.etapa).sort(), ['E3', 'E6']);
+  assert.deepEqual(NAV.DESTINOS.filter(d => !d.pronto).map(d => d.etapa).sort(), ['E3']);
 });
 
 test('index: preserva abas role=tab (#tabs), âncora #strategic-analysis, botão #btnReportNav e link rgi.html', () => {
@@ -50,11 +51,11 @@ test('páginas: botão de menu acessível, aside .app-nav, scripts e CSS com o t
     for (const name of ['shell.css', 'painel.css', 'navegacao.js']) {
       const u = [...h.matchAll(/(?:src|href)="([^"]*)"/g)].map(m => m[1]).filter(x => x.split('?')[0].endsWith(name));
       assert.equal(u.length, 1, f + ' ' + name);
-      assert.ok(u[0].endsWith('?v=' + (name === 'navegacao.js' ? 'e1-foco' : TOKEN)), f + ' ' + u[0]);
+      assert.ok(u[0].endsWith('?v=' + (name === 'navegacao.js' ? 'e6-status' : TOKEN)), f + ' ' + u[0]);
     }
   }
   const idx = read('index.html');
-  assert.ok(/interface\/app\.js\?v=e2-filtros/.test(idx));
+  assert.ok(/interface\/app\.js\?v=e6-status/.test(idx));
   assert.ok(idx.indexOf('navegacao.js') < idx.indexOf('interface/app.js'), 'navegacao.js precisa carregar antes de app.js (cria #tabs)');
   assert.ok(/strategy\.css\?v=e1-shell/.test(idx) && /rgi\.css\?v=e1-shell/.test(read('rgi.html')));
 });

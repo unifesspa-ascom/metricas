@@ -92,8 +92,8 @@ test('desktop: menu lateral com Clipping — 48–49px por item, ícones 21px, g
     sel: getComputedStyle(document.querySelector('#tab-facebook')).backgroundColor + '|' + getComputedStyle(document.querySelector('#tab-facebook')).borderColor,
     font: getComputedStyle(document.querySelector('#tab-facebook')).fontSize + ' ' + getComputedStyle(document.querySelector('#tab-facebook')).fontWeight
   }));
-  assert.deepEqual(m.labels, ['Redes sociais', 'Inteligência estratégica', 'Prestação de contas']);
-  assert.deepEqual(m.items, ['Facebook', 'Instagram', 'Análise estratégica', 'Relatórios', 'Indicador RGI']);
+  assert.deepEqual(m.labels, ['Redes sociais', 'Inteligência estratégica', 'Prestação de contas', 'Sistema']);
+  assert.deepEqual(m.items, ['Facebook', 'Instagram', 'Análise estratégica', 'Relatórios', 'Indicador RGI', 'Status das coletas']);
   assert.ok(m.h.every(h => h >= 48 && h <= 49), 'min-height 48px do Clipping (49px com a borda de 1px): ' + m.h.join()); assert.ok(m.icon.every(w => w === 21));
   assert.equal(m.sel, 'rgb(234, 240, 253)|rgb(29, 78, 216)'); assert.equal(m.font, '13px 800');
   await context.close();

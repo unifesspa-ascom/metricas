@@ -19,7 +19,7 @@ const DESTINOS=[
  {id:'analise',grupo:'estrategia',rotulo:'Análise estratégica',icone:'grafico',pronto:true,tipo:'link',href:'#strategic-analysis',paginas:['index']},
  {id:'relatorios',grupo:'contas',rotulo:'Relatórios',icone:'relatorio',pronto:true,tipo:'acao',botao:'btnReportNav',paginas:['index']},
  {id:'rgi',grupo:'contas',rotulo:'Indicador RGI',icone:'rgi',pronto:true,tipo:'link',href:'rgi.html',paginas:['index','rgi']},
- {id:'status',grupo:'sistema',rotulo:'Status das coletas',icone:'pulso',pronto:false,etapa:'E6'}
+ {id:'status',grupo:'sistema',rotulo:'Status das coletas',icone:'pulso',pronto:true,tipo:'link',href:'status.html',paginas:['index','rgi','status']}
 ];
 // Ícones: mesmos traçados e estilo do Clipping (viewBox 24, traço 1,8, 21 px). Constantes internas, sem dados externos.
 const ICONES={
@@ -40,7 +40,7 @@ function itemHTML(d,pagina,redeAtiva){
  const ic=svg(d.icone),nome='<span>'+esc(d.rotulo)+'</span>';
  if(d.tipo==='rede'&&pagina==='index')return ''; // abas renderizadas por app.js (role=tab)
  if(d.tipo==='acao')return '<button class="nav-item" id="'+d.botao+'" type="button">'+ic+nome+'</button>';
- const atual=d.id==='rgi'&&pagina==='rgi'?' aria-current="page"':'';
+ const atual=d.id===pagina?' aria-current="page"':'';
  return '<a class="nav-item" href="'+esc(d.href)+'"'+atual+'>'+ic+nome+'</a>';
 }
 function iconeRede(rede){return svg(rede);}

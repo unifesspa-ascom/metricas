@@ -574,8 +574,11 @@ function mount(){
  // quarter determines which files are requested, without a hard-coded end year.
  const today=civilToday(),lastYear=Number(today.slice(0,4)),lastQuarter=Math.ceil(Number(today.slice(5,7))/3),snapshotNames=[];
  for(let y=2026;y<=lastYear;y++)for(let q=y===2026?4:1;q<=(y===lastYear?lastQuarter:4);q++)snapshotNames.push('metricool-publicacoes-'+y+'-q'+q);
- const snapshotLoad=Promise.all(snapshotNames.map(name=>loadDocuments([name]).then(d=>d[name]).catch(()=>null)));
- const supplementLoad=loadDocuments(['facebook-views-supermetrics-2026-q4']).then(d=>d['facebook-views-supermetrics-2026-q4']).catch(()=>null);
+ // E6: o catálogo (quando existe e é recente) informa quais arquivos opcionais existem; sem ele, tudo é pedido como antes.
+ const catalogLoad=typeof CATALOGO==='undefined'?Promise.resolve(null):CATALOGO.carregar(historicalAsset('data/catalogo.json'));
+ const optionalDocument=name=>catalogLoad.then(catalog=>typeof CATALOGO==='undefined'||CATALOGO.permitido(catalog,name+'.json',new Date())?loadDocuments([name]).then(d=>d[name]):null).catch(()=>null);
+ const snapshotLoad=Promise.all(snapshotNames.map(optionalDocument));
+ const supplementLoad=optionalDocument('facebook-views-supermetrics-2026-q4');
  const metaViewsLoad=fetch(historicalAsset('../../dados/posts.json'),{cache:'no-cache',signal:AbortSignal.timeout(12000)}).then(r=>{if(!r.ok)throw Error('Coleta de publicações Meta indisponível');return r.json();}).catch(()=>null);
  const facebookStoryLoad=typeof RGI_SUPABASE_URL==='undefined'?Promise.resolve([]):fetch(RGI_SUPABASE_URL+'/rest/v1/metricas_facebook_stories_resumos?select=ano,trimestre,resumo,sincronizado_em&order=ano,trimestre',{headers:{apikey:RGI_SUPABASE_KEY},cache:'no-store',signal:AbortSignal.timeout(12000)}).then(r=>{if(!r.ok)throw Error('Stories Facebook indisponíveis');return r.json();}).catch(()=>null);
  Promise.all([loadDocuments(['manifest','summary','validation','facebook']),snapshotLoad,facebookStoryLoad,supplementLoad,metaViewsLoad]).then(([documents,snapshots,fbStories,supplement,metaViews])=>{
