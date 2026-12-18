@@ -434,7 +434,7 @@
    "registros": null
   },
   {
-   "bytes": 448074,
+   "bytes": 450330,
    "caminho": "dados/stories.json",
    "campo_data": "runs[-1].finished_at",
    "coleta": {
@@ -442,7 +442,7 @@
     "listing_status": "complete",
     "status": "complete"
    },
-   "coletado_em": "2026-12-18T17:43:25Z",
+   "coletado_em": "2026-12-18T21:58:25Z",
    "estrutura": {
     "problemas": [],
     "valida": true
@@ -454,19 +454,32 @@
    "uso_api": {
     "categorias": {
      "app": null,
-     "business_use_case": null,
+     "business_use_case": {
+      "instagram": {
+       "call_count_max": 1,
+       "tempo_recuperacao_max_min": 0,
+       "total_cputime_max": 1,
+       "total_time_max": 1
+      },
+      "pages": {
+       "call_count_max": 1,
+       "tempo_recuperacao_max_min": 0,
+       "total_cputime_max": 1,
+       "total_time_max": 1
+      }
+     },
      "page": null
     },
-    "cobertura": "nenhuma",
-    "execucoes_com_medicao": 0,
+    "cobertura": "parcial",
+    "execucoes_com_medicao": 1,
     "execucoes_janela": 4,
     "janela_horas": 24,
-    "maior_percentual": null,
-    "nivel": "nd",
-    "respostas_com_cabecalho": 0,
-    "respostas_total": 0,
-    "ultima_execucao": "2026-12-18T17:43:25.704310+00:00",
-    "ultima_medicao": null
+    "maior_percentual": 1,
+    "nivel": "normal",
+    "respostas_com_cabecalho": 4,
+    "respostas_total": 4,
+    "ultima_execucao": "2026-12-18T21:58:25.350035+00:00",
+    "ultima_medicao": "2026-12-18T21:58:25.349991+00:00"
    }
   }
  ],
@@ -926,7 +939,7 @@
  },
  "execucoes": {
   "disponivel": true,
-  "obtido_em": "2026-12-18T21:53:09Z",
+  "obtido_em": "2026-12-18T21:58:47Z",
   "workflows": {
    "audit-social-sources.yml": {
     "cadencia": {
@@ -1210,8 +1223,8 @@
    },
    "update-stories.yml": {
     "cadencia": {
-     "agendadas": 51,
-     "execucoes": 52,
+     "agendadas": 52,
+     "execucoes": 53,
      "intervalo_maximo_horas": 28.9,
      "intervalo_mediano_horas": 12.9,
      "janela_dias": 30
@@ -1220,32 +1233,32 @@
     "falhas_recentes": 0,
     "ocorrencias": [],
     "ultima": {
-     "concluida_em": "2026-12-18T17:43:30Z",
+     "concluida_em": "2026-12-18T21:58:30Z",
      "conclusao": "success",
      "evento": "schedule",
-     "iniciada_em": "2026-12-18T17:43:02Z"
+     "iniciada_em": "2026-12-18T21:58:08Z"
     },
     "ultima_conclusiva": {
-     "concluida_em": "2026-12-18T17:43:30Z",
+     "concluida_em": "2026-12-18T21:58:30Z",
      "conclusao": "success",
      "evento": "schedule",
-     "iniciada_em": "2026-12-18T17:43:02Z"
+     "iniciada_em": "2026-12-18T21:58:08Z"
     },
     "ultimo_sucesso": {
-     "concluida_em": "2026-12-18T17:43:30Z",
+     "concluida_em": "2026-12-18T21:58:30Z",
      "conclusao": "success",
      "evento": "schedule",
-     "iniciada_em": "2026-12-18T17:43:02Z"
+     "iniciada_em": "2026-12-18T21:58:08Z"
     }
    }
   }
  },
  "fuso": "America/Sao_Paulo",
- "gerado_em": "2026-12-18T21:53:09Z",
+ "gerado_em": "2026-12-18T21:58:47Z",
  "schema_version": 1,
  "supabase": {
   "disponivel": true,
-  "obtido_em": "2026-12-18T21:53:09Z",
+  "obtido_em": "2026-12-18T21:58:47Z",
   "tabelas": {
    "metricas_facebook_stories_resumos": {
     "linhas": 1,
