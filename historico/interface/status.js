@@ -295,23 +295,35 @@ function usoApiLinhas(uso){
  if(c.business_use_case&&typeof c.business_use_case==='object')for(const t of Object.keys(c.business_use_case).sort())bloco('Caso de uso: '+t+' (X-Business-Use-Case-Usage)',c.business_use_case[t],true);
  return linhas;
 }
-function usoApiHTML(catalogo,cfg){
+function usoApiHTML(catalogo,cfg,agora){
  const arq=catalogo&&Array.isArray(catalogo.arquivos)?catalogo.arquivos.find(a=>a&&a.caminho==='dados/stories.json'):null,uso=arq&&arq.uso_api;
  const aviso='<p class="status-nota-geral">Percentuais de uso informados pela Meta nos cabeçalhos das requisições que o coletor de stories do Instagram já faz (sem requisições adicionais). Os limites <strong>50% (atenção)</strong> e <strong>80% (crítico)</strong> são limites operacionais preventivos internos, <strong>não limites oficiais da Meta</strong>. Máximos das últimas 24 h de execuções; os volumes de chamadas por permissão do painel da Meta não são somados nem equivalem a cota.</p>';
  const linhas=usoApiLinhas(uso);
  const inst=uso&&uso.ultima_medicao?instante(uso.ultima_medicao):null;
  const medidas=uso&&Number.isFinite(uso.execucoes_com_medicao)?uso.execucoes_com_medicao:0,total=uso&&Number.isFinite(uso.execucoes_janela)?uso.execucoes_janela:0;
  const todos=linhas.flatMap(l=>USO_COLUNAS.map(([k])=>l.b[k]));
- const geral=nivelUso(todos,cfg),[cor,simb,rot]=USO_NIVEIS[geral];
- const selo='<span class="status-selo" data-cor="'+cor+'" data-uso-nivel="'+geral+'"><span aria-hidden="true">'+simb+'</span> '+rot+'</span>';
+ // Atualidade: uma medição antiga nunca é apresentada como atual (limite em status-config.json → consumo_api.desatualizada_horas).
+ const limiteH=(cfg&&cfg.consumo_api&&Number.isFinite(cfg.consumo_api.desatualizada_horas)?cfg.consumo_api.desatualizada_horas:6);
+ const idadeH=inst&&agora?(agora.getTime()-inst.ms)/36e5:null;
+ const antiga=linhas.length>0&&(!inst||idadeH===null||idadeH>limiteH||idadeH<-1);
+ // Cobertura: respostas da API com cabeçalhos válidos ÷ respostas recebidas (janela de 24 h).
+ const u=uso&&typeof uso==='object'?uso:{};
+ const rt=Number.isFinite(u.respostas_total)?u.respostas_total:null,rv=Number.isFinite(u.respostas_com_cabecalho)?u.respostas_com_cabecalho:null;
+ const cob=u.cobertura==='integral'||u.cobertura==='parcial'||u.cobertura==='nenhuma'?u.cobertura:(medidas>0&&medidas===total?'integral':medidas>0?'parcial':'nenhuma');
+ const geral=nivelUso(todos,cfg),[cor0,simb0,rot0]=USO_NIVEIS[geral];
+ const [cor,simb,rot]=antiga?['cinza','⏱','Desatualizado']:(geral==='normal'&&cob!=='integral')?['cinza','~','Baixo, cobertura parcial']:[cor0,simb0,rot0];
+ const selo='<span class="status-selo" data-cor="'+cor+'" data-uso-nivel="'+geral+'" data-uso-atualidade="'+(antiga?'desatualizada':'atual')+'" data-uso-cobertura="'+cob+'"><span aria-hidden="true">'+simb+'</span> '+rot+'</span>';
+ const cobTxt={integral:'integral',parcial:'parcial',nenhuma:'ausente'}[cob];
+ const cobHTML='<p class="status-uso-cobertura" data-uso-cobertura="'+cob+'"><strong>Cobertura das medições: '+cobTxt+'.</strong> '+(rt!==null&&rv!==null?rv+' de '+rt+' respostas da API trouxeram cabeçalhos de uso válidos'+(rt?' ('+Math.round(rv/rt*100)+'%)':''):'Quantidade de respostas indisponível (N/D)')+'; '+medidas+' de '+total+' execuções com medição.'+(cob!=='integral'?' <strong>Consumo baixo com cobertura parcial não garante disponibilidade da API.</strong>':'')+'</p>';
+ const idadeTxt=antiga?'<p class="status-uso-antiga" role="note"><strong>Medição desatualizada.</strong> '+(inst?'A última medição válida é de '+esc(formatar(inst))+(idadeH!==null&&idadeH>=0?' ('+esc(idadeTexto(idadeH))+')':'')+' e não representa o consumo atual.':'Não há data de medição válida.')+'</p>':'';
  if(!linhas.length){
-  return aviso+'<p class="status-uso-resumo">'+selo+' <strong>Sem informações de uso.</strong> Nenhuma execução recente registrou cabeçalhos de uso (N/D, não é zero). Última medição disponível: <strong>n/d</strong>.</p>';
+  return aviso+'<p class="status-uso-resumo">'+selo+' <strong>Sem informações de uso.</strong> Nenhuma execução recente registrou cabeçalhos de uso (N/D, não é zero). Última medição disponível: <strong>n/d</strong>.</p>'+cobHTML;
  }
  const corpo=linhas.map(l=>{
   const n=nivelUso(USO_COLUNAS.map(([k])=>l.b[k]),cfg),[c2,s2,r2]=USO_NIVEIS[n];
   const rec=l.extra&&num(l.b.tempo_recuperacao_max_min)&&l.b.tempo_recuperacao_max_min>0?'<br><span class="status-uso-rec">Recuperação de acesso estimada: '+esc(l.b.tempo_recuperacao_max_min)+' min</span>':'';
   return '<tr data-uso-nivel="'+n+'"><th scope="row">'+esc(l.rotulo)+rec+'</th>'+USO_COLUNAS.map(([k])=>'<td>'+esc(pct(l.b[k]))+'</td>').join('')+'<td><span class="status-selo" data-cor="'+c2+'"><span aria-hidden="true">'+s2+'</span> '+r2+'</span></td></tr>';}).join('');
- return aviso+'<p class="status-uso-resumo">'+selo+' Situação geral pelo maior percentual observado. Última medição disponível: <strong>'+esc(formatar(inst))+'</strong>. Execuções com medição nas últimas '+esc(uso.janela_horas||24)+' h: '+medidas+' de '+total+'.</p>'+
+ return aviso+'<p class="status-uso-resumo">'+selo+' Situação geral pelo maior percentual observado entre todas as dimensões disponíveis. Última medição válida: <strong>'+(inst?esc(formatar(inst)):'n/d')+'</strong>. Janela: últimas '+esc(u.janela_horas||24)+' h de execuções.</p>'+idadeTxt+cobHTML+
   '<div class="status-matriz-rolagem" tabindex="0" role="region" aria-label="Consumo observado da Graph API, role para ver todas as colunas"><table class="status-matriz status-uso"><caption>Consumo observado da Graph API (maior percentual por categoria)</caption><thead><tr><th scope="col">Categoria</th>'+USO_COLUNAS.map(([,t])=>'<th scope="col">'+esc(t)+'</th>').join('')+'<th scope="col">Nível</th></tr></thead><tbody>'+corpo+'</tbody></table></div>';
 }
 const RESULTADOS={failure:'Falha',timed_out:'Tempo esgotado',cancelled:'Cancelada',startup_failure:'Falha ao iniciar',action_required:'Ação necessária'};
@@ -348,7 +360,7 @@ function paginaHTML(cfg,catalogo,agora){
   '<section aria-label="Resumo"><p class="status-legenda"><span class="status-selo" data-cor="verde"><span aria-hidden="true">✔</span> Atualizada</span> <span class="status-selo" data-cor="amarelo"><span aria-hidden="true">!</span> Atenção (atraso ou coleta parcial)</span> <span class="status-selo" data-cor="vermelho"><span aria-hidden="true">✖</span> Falha confirmada</span> <span class="status-selo" data-cor="cinza"><span aria-hidden="true">?</span> Sem informação suficiente ou atual</span></p>'+cards+
   '<p class="status-nota-geral"><strong>Automação externa:</strong> '+esc(cfg.automacao_externa.descricao+' '+cfg.automacao_externa.limitacao)+'</p><p class="status-nota-geral">Atraso não é o mesmo que falha. Resultados vazios podem ser válidos. Um trimestre em andamento não é atraso. O horário usado é o de Brasília.</p></section>'+
   '<section aria-labelledby="st-operacionais"><h2 id="st-operacionais">Fontes operacionais</h2>'+filtrosHTML()+'<div class="status-lista" id="status-lista">'+lista.map(i=>cartaoOperacional(porId[i.id],i)).join('')+'</div><p class="status-vazio" id="status-vazio" hidden>Nenhuma fonte corresponde aos filtros escolhidos.</p></section>'+
-  '<section aria-labelledby="st-api"><h2 id="st-api">Consumo observado da API (Graph)</h2>'+usoApiHTML(catalogo,cfg)+'</section>'+
+  '<section aria-labelledby="st-api"><h2 id="st-api">Consumo observado da API (Graph)</h2>'+usoApiHTML(catalogo,cfg,agora)+'</section>'+
   '<section aria-labelledby="st-matriz"><h2 id="st-matriz">Cobertura histórica desde 2025</h2>'+matrizHTML(catalogo,cfg,agora)+'</section>'+
   '<section aria-labelledby="st-ocorrencias"><h2 id="st-ocorrencias">Histórico de ocorrências</h2>'+ocorrenciasHTML(catalogo,cfg)+'</section>'+
   '<section aria-labelledby="st-preservadas"><h2 id="st-preservadas">Fontes históricas, suplementos e rotinas legadas</h2><p class="status-nota-geral">Preservadas por decisão institucional. Não entram nas contagens acima, nos filtros nem no contador do menu.</p><div class="status-lista">'+preservadas.map(i=>cartaoPreservado(porId[i.id],i)).join('')+'</div></section>';

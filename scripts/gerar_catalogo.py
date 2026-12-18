@@ -141,12 +141,20 @@ def resumo_uso_api(dados):
     except ValueError:
         return None
     cat = {"app": None, "page": None, "business_use_case": None}
-    medidas, ultima = 0, None
+    medidas, ultima, resp_total, resp_valid = 0, None, 0, 0
     for r in na_janela:
         u = r.get("meta_usage")
-        if not isinstance(u, dict) or not isinstance(u.get("respostas_com_cabecalho"), int) or u["respostas_com_cabecalho"] <= 0:
+        if not isinstance(u, dict) or not isinstance(u.get("respostas_com_cabecalho"), int) or isinstance(u.get("respostas_com_cabecalho"), bool) or u["respostas_com_cabecalho"] <= 0:
+            if isinstance(u, dict) and isinstance(u.get("respostas"), int) and not isinstance(u.get("respostas"), bool) and u["respostas"] > 0:
+                resp_total += u["respostas"]       # respostas recebidas sem nenhum cabecalho legivel: entram no denominador
             continue
         medidas += 1
+        if isinstance(u.get("respostas"), int) and u["respostas"] >= u["respostas_com_cabecalho"]:
+            resp_total += u["respostas"]
+            resp_valid += u["respostas_com_cabecalho"]
+        else:
+            resp_total += u["respostas_com_cabecalho"]   # contagem inconsistente: nao inventa cobertura alem do observado
+            resp_valid += u["respostas_com_cabecalho"]
         ultima = max([x for x in (ultima, u.get("observado_em")) if isinstance(x, str)], default=None)
         for nome in ("app", "page"):
             b = u.get(nome)
@@ -164,7 +172,45 @@ def resumo_uso_api(dados):
                 for m in METRICAS_USO + ("tempo_recuperacao_max_min",):
                     alvo[m] = _max_uso(alvo[m], b.get(m))
     return {"janela_horas": JANELA_USO_API_H, "execucoes_janela": len(na_janela), "execucoes_com_medicao": medidas,
-            "ultima_medicao": ultima, "categorias": cat}
+            "ultima_medicao": ultima, "ultima_execucao": fim.astimezone(dt.timezone.utc).isoformat(),
+            "respostas_total": resp_total, "respostas_com_cabecalho": resp_valid,
+            "cobertura": cobertura_uso(medidas, len(na_janela), resp_total, resp_valid),
+            **classificar_uso(cat), "categorias": cat}
+
+
+def cobertura_uso(medidas, execucoes, resp_total, resp_valid):
+    """'nenhuma' (nenhum cabecalho valido), 'parcial' (parte das respostas/execucoes sem cabecalho valido) ou 'integral'."""
+    if resp_valid <= 0 or medidas <= 0:
+        return "nenhuma"
+    return "integral" if resp_valid == resp_total and medidas == execucoes else "parcial"
+
+
+def limites_uso():
+    try:
+        c = json.loads(CONFIG.read_text(encoding="utf-8")).get("consumo_api", {})
+        a, k = c.get("atencao_percentual"), c.get("critico_percentual")
+        if all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in (a, k)) and 0 < a < k:
+            return a, k
+    except (OSError, ValueError):
+        pass
+    return 50, 80
+
+
+def classificar_uso(cat):
+    """Maior percentual observado entre TODAS as dimensoes disponiveis (app, pagina, cada caso de uso x 3 metricas).
+    nivel: nd | normal (< atencao) | atencao | critico. Limites internos preventivos (status-config.json), nao oficiais da Meta."""
+    valores = []
+    for nome in ("app", "page"):
+        if isinstance(cat.get(nome), dict):
+            valores += [cat[nome].get(m) for m in METRICAS_USO]
+    for b in (cat.get("business_use_case") or {}).values():
+        if isinstance(b, dict):
+            valores += [b.get(m) for m in METRICAS_USO]
+    validos = [v for v in valores if isinstance(v, (int, float)) and not isinstance(v, bool)]
+    if not validos:
+        return {"maior_percentual": None, "nivel": "nd"}
+    maior, (atencao, critico) = max(validos), limites_uso()
+    return {"maior_percentual": maior, "nivel": "critico" if maior >= critico else "atencao" if maior >= atencao else "normal"}
 
 
 TIPOS = {"str": str, "list": list, "dict": dict, "int": int}

@@ -201,7 +201,7 @@ test('navegação: Status das coletas visível nas três páginas; páginas carr
     const h = read(f);
     // status.js recebeu novo token ao ganhar a seção de consumo da API (cache); os demais seguem com o token da E6
     for (const n of ['navegacao.js', 'catalogo.js']) assert.match(h, new RegExp('interface/' + n.replace('.', '\\.') + '\\?v=e6-status'), f + ' ' + n);
-    assert.match(h, /interface\/status\.js\?v=e6-uso-api/, f + ' status.js');
+    assert.match(h, /interface\/status\.js\?v=e6-uso-cobertura/, f + ' status.js');
     assert.ok(h.indexOf('navegacao.js') < h.indexOf('status.js'), 'navegacao.js antes de status.js');
     assert.ok(h.indexOf('catalogo.js') < h.indexOf('status.js'));
   }

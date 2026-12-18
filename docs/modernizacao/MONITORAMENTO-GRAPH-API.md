@@ -38,7 +38,9 @@ Não alterados: workflow `update-stories.yml`, dados históricos, fórmulas, RGI
 - No catálogo (`dados/stories.json` → `uso_api`): `{janela_horas: 24, execucoes_janela, execucoes_com_medicao, ultima_medicao, categorias: {app, page, business_use_case: {<tipo>: {...}}}}`.
 
 ## 4. Segurança
-Nunca gravados: tokens, credenciais, URLs, cabeçalhos completos, IDs de aplicativo/conta/página/empresa (as chaves do `X-Business-Use-Case-Usage`, que são IDs, são **descartadas**), corpos de resposta. O `type` do caso de uso só é guardado se casar `^[a-z][a-z0-9_]{0,39}$` (senão `"outro"`), com no máximo 20 tipos. Valores numéricos precisam ser finitos, ≥ 0 e ≤ 10.000. Os logs do coletor não ganharam nenhuma linha nova. Testes verificam a ausência de token, URL, ID de conta, `access_token` e cookies no que é gravado.
+Nunca gravados: tokens, credenciais, URLs, cabeçalhos completos, IDs de aplicativo/conta/página/empresa (as chaves do `X-Business-Use-Case-Usage`, que são IDs, são **descartadas**), corpos de resposta. O `type` do caso de uso só é guardado se casar `^[a-z][a-z0-9_]{0,39}$` (senão `"outro"`), com no máximo 20 tipos. Valores numéricos precisam ser finitos, ≥ 0 e ≤ 10.000. Os logs do coletor não ganharam nenhuma linha nova.
+
+**Verificação final (revisão do PR #45).** O caminho completo cabeçalho → `meta_usage` (repositório) → `uso_api` (catálogo) → interface só carrega números e rótulos de categoria (`app`, `page`, tipo validado/`outro`), datas e contadores; nenhum texto livre vindo da resposta chega a algum desses destinos. Testes automatizados cobrem, no coletor e no catálogo: valores textuais/`NaN`/infinitos, cabeçalhos com token, URL, cookie ou corpo, JSON malformado e profundamente aninhado, cabeçalho de 200 mil caracteres, bytes não UTF-8, tipos de dado inesperados e IDs de conta como chave. Em todos, nem o documento gravado, nem o resumo do catálogo, nem a saída do coletor (stdout/stderr) contêm os marcadores sensíveis. Na interface, todo valor passa por escape (`esc`) e números inválidos viram N/D.
 
 ## 5. Compatibilidade e tolerância a falhas
 - Campo **aditivo**: registros anteriores seguem sem `meta_usage` (= N/D); o validador existente preserva campos extras e a regra do workflow ("execuções anteriores idênticas") continua valendo.
@@ -46,21 +48,32 @@ Nunca gravados: tokens, credenciais, URLs, cabeçalhos completos, IDs de aplicat
 - Sem requisições adicionais: os testes comparam o número de chamadas HTTP com `requests_used` e verificam o orçamento.
 
 ## 6. Status das coletas
-Seção "Consumo observado da API (Graph)": tabela por categoria (aplicativo, página, cada caso de uso) × `call_count`, `total_cputime`, `total_time`, com nível por linha e geral (pelo maior percentual), data/hora da **última medição disponível** (Brasília) e quantas execuções das últimas 24 h tiveram medição.
+Seção "Consumo observado da API (Graph)": tabela por categoria (aplicativo, página, cada caso de uso) × `call_count`, `total_cputime`, `total_time`, com nível por linha e geral.
+
+**Classificação.** O nível geral é pelo **maior percentual observado entre todas as dimensões disponíveis** (aplicativo, página e cada caso de uso × as três métricas); uma dimensão ausente não anula as presentes e zero legítimo é 0%, não N/D. Os limites abaixo são **critérios internos de monitoramento preventivo, não limites oficiais da Meta**, e estão identificados assim na página, no `status-config.json` e aqui. No catálogo, `uso_api.nivel` e `uso_api.maior_percentual` trazem o mesmo cálculo.
+
 | Nível | Regra (limites **internos preventivos**, não oficiais da Meta) |
 |---|---|
 | Normal ✔ | < 50% |
 | Atenção ! | 50% a < 80% |
 | Crítico ✖ | ≥ 80% |
 | N/D – | sem informação (nenhuma medição) |
+
+**Atualidade.** A página mostra a data e hora (Brasília) da **última medição válida** (`ultima_medicao`) e, quando ela tem mais de `consumo_api.desatualizada_horas` (**6 h**, o dobro da cadência de 3 h) — ou a data é inválida/futura —, troca o selo para **"Desatualizado"**, exibe "Medição desatualizada. A última medição válida é de … (há N h) e não representa o consumo atual." e nunca apresenta o valor como atual. O catálogo também grava `ultima_execucao` (fim da última coleta), para distinguir "coleta recente sem cabeçalhos" de "coleta parada".
+
+**Cobertura.** O catálogo traz `respostas_total` (respostas da API recebidas nas execuções das últimas 24 h) e `respostas_com_cabecalho` (as que trouxeram cabeçalhos de uso válidos), mais `cobertura`: `integral` (todas as respostas e todas as execuções da janela com cabeçalho válido), `parcial` (parte sem cabeçalho válido, inclusive execuções sem medição) ou `nenhuma` (nenhum cabeçalho válido; aparece como "ausente"). A página mostra "X de Y respostas da API trouxeram cabeçalhos de uso válidos (P%)" e, quando não integral, a ressalva em negrito: **"Consumo baixo com cobertura parcial não garante disponibilidade da API."** Nesse caso o selo de normalidade fica cinza ("Baixo, cobertura parcial"), nunca verde; consumo atenção/crítico continua sendo sinalizado normalmente.
+
 Informativa: **não** altera a classificação das fontes, o resumo nem o contador do menu. Limites em `status-config.json` → `consumo_api`.
 Exemplo visual (valores de **fixture de teste**, não medições reais): `capturas-uso-api/uso-api-1366.png` e `uso-api-390.png`.
 
 ## 7. Como usar a informação
 Hoje todas as execuções anteriores são N/D (a seção mostrará "Sem informações de uso" até a primeira coleta com a instrumentação). Após o merge, cada coleta de 3 h passa a registrar os percentuais; se a Meta enviar os cabeçalhos, a página e o avaliador do experimento horário (PR #44, `scripts/avaliar_cadencia_stories.py`) poderão usar `meta_usage` — essa ligação é **etapa futura** e não faz parte deste PR. Se a Meta não enviar os cabeçalhos (algumas respostas não os trazem), a página continuará em N/D, o que também é uma informação (e justifica a verificação manual no painel da Meta).
 
-## 8. Interação com o PR #44 (anotação para a revisão)
-O PR #44 (`decidir_publicacao_catalogo.py`) ainda não está na `main`. Quando ambos forem mesclados, `uso_api` muda a cada coleta; recomenda-se tratá-lo como campo volátil naquela decisão (publicar na hora só quando o **nível** mudar). Essa pequena adaptação fica para depois do merge do #44, para não acoplar as duas revisões.
+## 8. Interação com o PR #44 (anotação para a revisão; PR #44 não é alterado)
+O PR #44 (`decidir_publicacao_catalogo.py`) ainda não está na `main`. Quando ambos forem mesclados, `uso_api` muda a cada coleta. Orientação documentada (a ser aplicada lá, depois de seu merge):
+- **Volátil para atualizações rotineiras:** `uso_api` (valores máximos, contagens, `ultima_medicao`, `ultima_execucao`, `respostas_*`) pode ser ignorado ao decidir se uma mudança *apenas rotineira* do catálogo deve ser publicada, preservando o intervalo mínimo de publicação.
+- **Atualização imediata** (não volátil) quando houver: (1) **mudança de classificação** — `uso_api.nivel` muda (`nd`/`normal`/`atencao`/`critico`) ou `cobertura` muda de/para `nenhuma`; (2) **consumo crítico** (`nivel = "critico"`, em qualquer coleta enquanto durar); (3) **recuperação** — saída do nível crítico/atenção para um nível inferior.
+Assim o painel não atrasa um alerta, e coletas normais não geram commits só por variação de percentual.
 
 ## 9. Reversão
 Reverter o PR (um merge commit). Os registros já gravados com `meta_usage` continuam válidos (campos extras são preservados pelo validador) e nenhum dado é perdido ou reescrito. Reversão parcial: remover só a seção do Status (a coleta continua gravando o campo, inofensivo).

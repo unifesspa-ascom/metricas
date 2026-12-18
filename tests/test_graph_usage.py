@@ -221,6 +221,22 @@ class Coletor(unittest.TestCase):
         self.assertLessEqual(len(sess.calls), 3); self.assertEqual(run["request_limit"], 3)
         self.assertEqual(run["meta_usage"]["respostas"], len(sess.calls))      # so conta respostas ja obtidas
 
+    def test_cenarios_de_erro_e_cabecalhos_inesperados_nao_vazam_para_documento_nem_logs(self):
+        hostis = [
+            {"X-App-Usage": "{\"call_count\": \"EAABsegredo\", \"total_time\": 1e999}", "Authorization": "Bearer PRIVATE_TOKEN"},
+            {"X-App-Usage": "https://graph.facebook.com/?access_token=EAAB", "X-Page-Usage": "SECRET_BODY"},
+            {"X-Business-Use-Case-Usage": json.dumps({"act_999": [{"type": "PRIVATE_TOKEN EAAB", "call_count": 1}, {"type": "https://x", "call_count": 2}, "SECRET_BODY", 7, None]})},
+            {"X-Business-Use-Case-Usage": "{" * 5000, "X-App-Usage": "[" * 5000},
+            {"X-App-Usage": "x" * 200000, "Set-Cookie": "SECRET_BODY"},
+            {"X-App-Usage": b"\xff\xfe", "X-Page-Usage": 5, "X-Business-Use-Case-Usage": ["act_999"]},
+        ]
+        for h in hostis:
+            self.out.truncate(0); self.out.seek(0)
+            _, run, _ = self.coletar(h)
+            alvo = json.dumps(run.get("meta_usage", {}), default=str) + self.out.getvalue()
+            for sec in SEGREDOS + ("EAABsegredo", "act_999"):
+                self.assertNotIn(sec, alvo, sec)
+
     def test_documento_gravado_nao_contem_informacao_sensivel(self):
         h = {"X-App-Usage": app(), "X-Business-Use-Case-Usage": bus(uso(), conta="act_999"), "Set-Cookie": "SECRET_BODY", "Authorization": "Bearer PRIVATE_TOKEN"}
         res, run, _ = self.coletar(h)
@@ -275,6 +291,69 @@ class ResumoCatalogo(unittest.TestCase):
     def test_catalogo_gerado_traz_uso_api_so_para_stories(self):
         arquivos = gc.inventariar_arquivos(ROOT, esquemas=())
         self.assertEqual([a["caminho"] for a in arquivos if "uso_api" in a], ["dados/stories.json"])
+
+    # --- PR #45, verificacao final: cobertura, maior percentual e seguranca no catalogo ---
+    def test_cobertura_integral_parcial_e_nenhuma(self):
+        integral = gc.resumo_uso_api({"runs": [self.run_("2026-12-19T10:00:00+00:00", self.mu(10)), self.run_("2026-12-19T09:00:00+00:00", self.mu(5))]})
+        self.assertEqual((integral["cobertura"], integral["respostas_total"], integral["respostas_com_cabecalho"]), ("integral", 6, 6))
+        mu = self.mu(10); mu["respostas"], mu["respostas_com_cabecalho"], mu["respostas_ilegiveis"] = 10, 4, 6
+        parcial = gc.resumo_uso_api({"runs": [self.run_("2026-12-19T10:00:00+00:00", mu)]})
+        self.assertEqual((parcial["cobertura"], parcial["respostas_total"], parcial["respostas_com_cabecalho"]), ("parcial", 10, 4))
+        legado = gc.resumo_uso_api({"runs": [self.run_("2026-12-19T10:00:00+00:00", self.mu(10)), {"finished_at": "2026-12-19T09:00:00+00:00"}]})
+        self.assertEqual(legado["cobertura"], "parcial")           # execucao sem medicao na janela => nao integral
+        sem = {"schema": 1, "respostas": 7, "respostas_com_cabecalho": 0, "respostas_ilegiveis": 7}
+        nenhuma = gc.resumo_uso_api({"runs": [self.run_("2026-12-19T10:00:00+00:00", sem)]})
+        self.assertEqual((nenhuma["cobertura"], nenhuma["respostas_total"], nenhuma["respostas_com_cabecalho"], nenhuma["nivel"]), ("nenhuma", 7, 0, "nd"))
+        self.assertIsNone(nenhuma["maior_percentual"]); self.assertIsNone(nenhuma["ultima_medicao"])
+
+    def test_contagem_inconsistente_nao_inventa_cobertura(self):
+        mu = self.mu(10); mu["respostas"], mu["respostas_com_cabecalho"] = 1, 5
+        r = gc.resumo_uso_api({"runs": [self.run_("2026-12-19T10:00:00+00:00", mu)]})
+        self.assertLessEqual(r["respostas_com_cabecalho"], r["respostas_total"])
+
+    def test_ultima_execucao_registra_o_fim_da_ultima_coleta(self):
+        r = gc.resumo_uso_api({"runs": [self.run_("2026-12-19T10:00:00+00:00", self.mu(1)), self.run_("2026-12-19T13:00:00Z", {"respostas": 0})]})
+        self.assertEqual(r["ultima_execucao"], "2026-12-19T13:00:00+00:00")
+        self.assertEqual(r["ultima_medicao"], "2026-12-19T10:00:00+00:00")   # medicao antiga nao e a da ultima execucao
+
+    def test_nivel_usa_o_maior_percentual_entre_todas_as_dimensoes(self):
+        def mu(app_c, page_c, tipo_c, cpu=1, t=1):
+            m = self.mu(tipo_c, cpu=0); m["app"] = {"respostas": 3, "call_count_max": app_c, "total_cputime_max": 0, "total_time_max": 0}
+            m["page"] = {"respostas": 3, "call_count_max": page_c, "total_cputime_max": 0, "total_time_max": 0}
+            tp = m["business_use_case"]["tipos"]["instagram"]; tp.update({"call_count_max": tipo_c, "total_cputime_max": cpu, "total_time_max": t}); return m
+        def n(m):
+            return gc.resumo_uso_api({"runs": [self.run_("2026-12-19T10:00:00+00:00", m)]})
+        self.assertEqual((n(mu(10, 10, 10))["nivel"], n(mu(10, 10, 10))["maior_percentual"]), ("normal", 10))
+        self.assertEqual(n(mu(49, 49, 49))["nivel"], "normal"); self.assertEqual(n(mu(50, 0, 0, 0, 0))["nivel"], "atencao")
+        self.assertEqual(n(mu(0, 79, 0, 0, 0))["nivel"], "atencao")
+        self.assertEqual(n(mu(0, 0, 0, 80, 0))["nivel"], "critico")            # so cpu de um caso de uso
+        self.assertEqual(n(mu(0, 0, 0, 0, 95))["maior_percentual"], 95)        # so total_time
+        self.assertEqual(n(mu(0, 85, 5))["nivel"], "critico")                  # so a pagina
+        self.assertEqual(n(mu(0, 0, 0, 0, 0))["maior_percentual"], 0)          # zero legitimo != N/D
+
+    def test_limites_sao_os_internos_de_50_e_80(self):
+        self.assertEqual(gc.limites_uso(), (50, 80))
+        cfg = json.loads((ROOT / "historico" / "interface" / "status-config.json").read_text(encoding="utf-8"))["consumo_api"]
+        self.assertIn("NAO sao limites oficiais da Meta", cfg["_doc"])
+
+    def test_catalogo_nao_carrega_nada_alem_de_agregados_mesmo_com_cabecalhos_hostis(self):
+        hostil = {"respostas": 5, "respostas_com_cabecalho": 5, "respostas_ilegiveis": 0, "observado_em": "2026-12-19T10:00:00+00:00",
+                  "app": {"respostas": 5, "call_count_max": 3, "total_cputime_max": 1, "total_time_max": 1, "access_token": "EAABsecreto", "url": "https://graph.facebook.com/x?access_token=EAAB"},
+                  "page": None, "token": "PRIVATE_TOKEN", "business_use_case": {"respostas": 5, "tipos": {"act_999": {"call_count_max": 1, "total_cputime_max": 1, "total_time_max": 1, "tempo_recuperacao_max_min": 1, "extra": "SECRET_BODY"},
+                  "instagram": {"call_count_max": float("inf"), "total_cputime_max": "EAAB", "total_time_max": True, "tempo_recuperacao_max_min": None}}}}
+        r = gc.resumo_uso_api({"runs": [self.run_("2026-12-19T10:00:00+00:00", hostil)], "access_token": "PRIVATE_TOKEN"})
+        # so valores numericos e rotulos de categoria; nenhum campo desconhecido ou valor textual livre
+        texto = json.dumps(r)
+        for s in ("EAAB", "PRIVATE_TOKEN", "SECRET_BODY", "https://", "access_token", "token"):
+            self.assertNotIn(s, texto, s)
+        self.assertEqual(set(r), {"janela_horas", "execucoes_janela", "execucoes_com_medicao", "ultima_medicao", "ultima_execucao", "respostas_total",
+                                  "respostas_com_cabecalho", "cobertura", "maior_percentual", "nivel", "categorias"})
+
+    def test_entradas_inesperadas_nunca_levantam(self):
+        for d in (None, [], "x", {"runs": "x"}, {"runs": [None, 5, "x", {"finished_at": 7}]}, {"runs": [{"finished_at": "lixo"}]},
+                  {"runs": [{"finished_at": "2026-12-19T10:00:00Z", "meta_usage": "x"}]},
+                  {"runs": [{"finished_at": "2026-12-19T10:00:00Z", "meta_usage": {"respostas": "9", "respostas_com_cabecalho": [1], "app": 3}}]}):
+            gc.resumo_uso_api(d)
 
 
 if __name__ == "__main__":
