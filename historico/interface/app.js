@@ -598,11 +598,14 @@ function mount(){
   try{if(!Array.isArray(fbStories))throw Error('Stories Facebook indisponíveis');data=addFacebookStoryObservations(data,fbStories);}catch(error){console.warn(error);data={...data,manifest:{...data.manifest,facebookStoryLoadFailed:true}};}
   Object.assign(state,initialPeriod());
   const wanted=typeof location!=='undefined'?initialFilters():{};
+  const acaoInicial=typeof location!=='undefined'?new URLSearchParams(location.search).get('acao'):null; // lida antes de render() reescrever a URL
   applyFilters(wanted);
   if(facebookStorySource(state,data.manifest))state.metric='count';
   if(wanted.rede!=='instagram'&&wanted.formato)setFormat(wanted.formato);
   render();
   if(wanted.rede==='instagram')selectNetwork('instagram',()=>{if(wanted.formato)setFormat(wanted.formato);});
+  // Destinos do menu vindos de outras páginas: ?acao=relatorios abre o relatório; #strategic-analysis leva à análise.
+  try{if(acaoInicial==='relatorios')$('btnReport').click();if(location.hash==='#strategic-analysis'){const sec=document.getElementById('strategic-analysis');if(sec&&!sec.hidden){sec.scrollIntoView();if(!sec.hasAttribute('tabindex'))sec.setAttribute('tabindex','-1');sec.focus({preventScroll:true});}}}catch(error){}
  }).catch(error=>{$('content').innerHTML='<div class="panel empty"><strong>Não foi possível carregar a base histórica</strong>'+esc(error.message)+'. Sirva esta pasta por HTTP, conforme o README.</div>';});
 }
 return {GROUPS,addMetricoolQuarter,addMetaFeedFallback,addFacebookMetaViews,addFacebookViewsSupplement,addStoryObservations,addFacebookStoryObservations,coverageNote,valid,fmt,esc,safeURL,selectRecords,metricSum,ranking,monthly,distribution,commonQuarters,comparison,summaryCSV,validationNotes,validationBadge,validateBundle,civilToday,navigationPeriods,periodState,yearSelection,networkTabsHTML,periodStatusHTML,initialPeriod,periodOptions,uniqueRecords,isCollab,filterContent,metricValue,quarterMonthly,niceAxis,percentChange,individualMetricsHTML,reportMetric,reportModel,reportLabel,reportBars,reportMonthly,reportHighlights,reportDocument,historicalAsset,reportPoints,reportAxisLabel,mount};

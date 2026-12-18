@@ -38,7 +38,10 @@ test('rgi: links para o painel e página atual marcada com aria-current', () => 
   assert.match(html, /href="index\.html\?rede=facebook"/);
   assert.match(html, /href="index\.html\?rede=instagram"/);
   assert.match(html, /href="rgi\.html" aria-current="page"/);
-  assert.ok(!/btnReportNav|#strategic-analysis/.test(html), 'itens que só funcionam no painel não aparecem no RGI');
+  // Ajuste da E6: destinos que dependem do painel viram links para ele (e ativam a função lá)
+  assert.match(html, /href="index\.html#strategic-analysis"/);
+  assert.match(html, /href="index\.html\?acao=relatorios"/);
+  assert.ok(!/btnReportNav/.test(html), 'o botão de ação existe só no painel');
 });
 
 test('páginas: botão de menu acessível, aside .app-nav, scripts e CSS com o token de cache da E1', () => {
