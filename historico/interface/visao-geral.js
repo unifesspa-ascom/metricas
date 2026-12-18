@@ -254,7 +254,7 @@ function html(m,deps){
  const cmp=m.comparar==='nenhuma'?'<p class="vg-cmp" data-comparacao="nenhuma">Comparação: nenhuma selecionada.</p>'
   :m.redes.some(r=>r.comparacao.ok)?'<p class="vg-cmp" data-comparacao="ok">Comparação: '+esc(deps.nomeModo?deps.nomeModo(m.comparar):m.comparar)+' · base: '+esc(m.redes.find(r=>r.comparacao.ok).comparacao.base)+'. As variações descrevem diferença numérica e não indicam melhora ou piora. Seguidores (estoque da conta) são exibidos sem variação.</p>'
   :'<p class="vg-cmp vg-cmp-bloqueada" data-comparacao="bloqueada" role="note"><strong>Comparação indisponível.</strong> '+esc(m.comparacaoGlobal?m.comparacaoGlobal.motivo:'Sem período de comparação válido.')+'</p>';
- return '<div class="vg" data-vista="visao-geral">'+
+ return '<div class="vg" data-vista="visao-geral" data-periodo="'+esc(p.rotuloCurto)+'" data-comparar="'+esc(m.comparar)+'">'+
   '<div class="vg-como"><h2 class="vg-h2" id="vg-como-ler">Como ler</h2><p>'+esc(m.comoLer)+'</p>'+metodologia(m,esc)+'</div>'+
   cabecalho+cmp+faixaStatus(m.status,esc)+
   '<div class="vg-redes">'+m.redes.map(r=>blocoRede(r,m,esc)).join('')+'</div></div>';
