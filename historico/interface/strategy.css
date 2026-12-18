@@ -18,7 +18,6 @@
 .strategy-report{margin:20px 0;padding:20px;background:#fff;color:#182b3a}
 .strategy-report h2,.strategy-report h3{break-after:avoid}
 .strategy-report .strategy-scroll td,.strategy-report .strategy-scroll th{white-space:normal}
-.side-navigation button.side-link{font:inherit;text-align:left;background:none;border:0;cursor:pointer;width:100%}
 @media print{
  #strategic-analysis{display:none!important}
  .strategy-report{margin:0 0 8mm;padding:0;break-before:page;page-break-before:always}

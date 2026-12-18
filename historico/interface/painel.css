@@ -1,40 +1,6 @@
-/* Identidade visual compartilhada com o Clipping ASCOM. Apenas tela; os PDFs mantêm o layout próprio. */
+/* Componentes de conteúdo do painel (cartões, painéis, títulos). O shell (cabeçalho, menu lateral, grade de página)
+   fica em shell.css, que replica as definições do Clipping ASCOM. Apenas tela; os PDFs mantêm o layout próprio. */
 @media screen {
-  :root { --bg:#eef0ef; --surface:#fff; --ink:#17251d; --muted:#586a5e; --line:#d7dcd8; --accent:#1d4ed8; --accent-soft:#eaf0fd; --shadow:0 14px 36px -26px rgba(4,32,16,.45); font-family:Montserrat,Arial,Helvetica,sans-serif; }
-  .metrics-shell { display:grid; grid-template-columns:220px minmax(0,1fr); grid-template-rows:auto 1fr; min-height:100vh; }
-  .metrics-shell .top { grid-column:1/-1; background:white; border-bottom:1px solid var(--line); }
-  .metrics-shell .top .wrap { max-width:1600px; padding:0 16px; }
-  .metrics-shell .top-in { padding:14px 0; gap:14px; }
-  .metrics-shell .brand { gap:14px; }
-  .metrics-shell .brand img { height:44px; width:auto; }
-  .metrics-shell .brand h1 { font-size:18px; line-height:1.2; font-weight:800; letter-spacing:normal; }
-  .metrics-shell .brand p { margin:0; font-size:12.5px; color:var(--muted); }
-  .metrics-shell .header-actions { display:flex; flex-wrap:wrap; gap:8px; }
-  .sidebar { background:white; border-right:1px solid var(--line); padding:24px 14px; min-width:0; }
-  .side-navigation { position:sticky; top:20px; }
-  .side-navigation, .metrics-shell .tabs { display:flex; align-items:stretch; flex-direction:column; gap:8px; padding:0; margin:0; }
-  .side-label { margin:0 12px 4px; font-size:11px; font-weight:800; letter-spacing:.09em; text-transform:uppercase; color:var(--muted); }
-  .side-navigation hr { width:96%; border:0; border-top:1px solid var(--line); margin:8px auto 0; }
-  .metrics-shell .side-navigation :is(.tab,.side-link) {
-    display:flex; gap:10px; align-items:center; text-align:left; border:1px solid transparent;
-    border-radius:10px; background:transparent; color:var(--ink); padding:13px 12px;
-    font:700 13px/1.25 Montserrat,Arial,sans-serif; min-height:48px; text-decoration:none; cursor:pointer;
-  }
-  .metrics-shell .side-navigation :is(.tab,.side-link):hover { background:#f0f4fa; color:#163fb0; }
-  .metrics-shell .side-navigation :is([aria-selected=true],[aria-current=page]) {
-    border-color:var(--accent); background:var(--accent-soft); color:#163fb0; font-weight:800;
-  }
-  .side-navigation :is(.tab,.side-link)::before {
-    content:""; flex:0 0 20px; height:20px; background:currentColor; mask:var(--icon) center/contain no-repeat;
-  }
-  .side-navigation :is(#tab-facebook,[href="index.html"]) { --icon:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round' stroke-linecap='round'><path d='M14 22v-9h3l.5-4H14V7c0-1 .5-1.5 1.5-1.5H18V2h-3c-3 0-5 2-5 5v2H7v4h3v9z'/></svg>"); }
-  .side-navigation :is(#tab-instagram,[href$="instagram"]) { --icon:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round' stroke-linecap='round'><rect x='2' y='2' width='20' height='20' rx='5'/><circle cx='12' cy='12' r='4'/><path d='M17.5 6.5h.01'/></svg>"); }
-  .side-navigation :is([href="#strategic-analysis"]) { --icon:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round' stroke-linecap='round'><path d='M3 3v18h18M6 15l5-6 4 3 6-8'/></svg>"); }
-  .side-navigation :is(#btnReportNav) { --icon:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round' stroke-linecap='round'><path d='M5 2h9l5 5v15H5zM14 2v6h5M9 17v-3m3 3v-6m3 6v-2'/></svg>"); }
-  .side-navigation :is([href="rgi.html"]) { --icon:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round' stroke-linecap='round'><path d='M9 4H4v18h16V4h-5M9 2h6v4H9zM8 12l2 2 6-5M8 18h8'/></svg>"); }
-  .metrics-shell main.wrap { width:100%; max-width:1450px; min-width:0; margin:0 auto; padding:24px 24px 36px; }
-  .metrics-shell .header-actions .button { justify-content:center; min-height:42px; font-size:12px; border-radius:10px; }
-  .metrics-shell .button.primary { background:#1d4ed8; border-color:#1d4ed8; color:white; }
   .metrics-shell .page-heading { margin:0 0 18px; }
   .metrics-shell .page-heading h2 { font-size:24px; font-weight:800; }
   .metrics-shell .stat-card,.metrics-shell .panel { border-radius:14px; box-shadow:var(--shadow); }
@@ -44,17 +10,7 @@
     .metrics-shell .cards-combined>.stat-card{grid-column:auto!important}
   }
   @media(max-width:850px){
-    .metrics-shell { display:block; }
-    .sidebar { border:0; border-bottom:1px solid var(--line); padding:10px 16px; }
-    .side-navigation, .metrics-shell .tabs { flex-direction:row; flex-wrap:wrap; gap:4px; }
-    .side-label, .side-navigation hr { display:none; }
-    .metrics-shell .side-navigation :is(.tab,.side-link) { padding:8px; min-height:40px; font-size:12px; gap:6px; width:auto; }
-    .metrics-shell .brand img { width:min(125px,35vw); height:auto; }
-    .metrics-shell .brand h1 { font-size:15px; }
-    .metrics-shell .brand p { font-size:11px; }
     .metrics-shell .page-heading h2 { font-size:22px; }
-    .metrics-shell main.wrap { padding:20px 16px; }
   }
   @media(max-width:390px){.metrics-shell .cards{grid-template-columns:1fr}}
 }
-@media print{.sidebar,.brand p{display:none!important}}
