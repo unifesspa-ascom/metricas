@@ -15,10 +15,11 @@ on:
       - 'historico/interface/status-config.json'
       - 'scripts/gerar_catalogo.py'
       - '!historico/data/catalogo.json'
+  # 'Observar stories do Instagram' (a cada hora, na proposta) fica de fora: o catalogo ja e regerado a cada 3 h
+  # e as regras de stories (6 h / 12 h) toleram essa idade; evita dobrar commits e builds do Pages a cada coleta.
   workflow_run:
     workflows:
       - 'Atualizar Metricas'
-      - 'Observar stories do Instagram'
       - 'Observacoes de conta Meta'
       - 'Auditoria cruzada das redes'
     types: [completed]

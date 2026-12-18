@@ -385,6 +385,6 @@ test('cadência observada da rotina agendada aparece como evidência, sem altera
   const c = cat({arquivos: [{nome: 'stories.json', caminho: 'dados/stories.json', json_valido: true, registros: 3, coletado_em: ago(2), precisao: 'hora', estrutura: OK, coleta: {status: 'complete'}}], execucoes: exec({workflows: w})});
   const r = cls('meta-stories', c);
   const nota = r.notas.find(n => n.tipo === 'cadencia');
-  assert.match(nota.texto, /51 execuções agendadas \(previstas: cerca de 240\)/); assert.match(nota.texto, /28,9 h/);
+  assert.match(nota.texto, /51 execuções agendadas \(previstas: cerca de 720\)/); assert.match(nota.texto, /28,9 h/);
   assert.equal(r.nivel, 'atualizada'); assert.deepEqual([CFG.limites['3h'].atualizada_horas, CFG.limites['3h'].atencao_horas], [6, 12]);
 });

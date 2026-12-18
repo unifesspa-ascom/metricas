@@ -60,8 +60,8 @@
    "origem": "Meta Graph API",
    "coleta": "GitHub Actions",
    "armazenamento": "Repositório (dados/stories.json)",
-   "atualizacao": "Workflow agendado a cada 3 horas",
-   "frequencia_texto": "A cada 3 horas",
+   "atualizacao": "Workflow agendado a cada hora",
+   "frequencia_texto": "A cada hora",
    "evidencia": {
     "tipo": "workflow",
     "workflow": "update-stories.yml",
@@ -75,7 +75,7 @@
     "instagram"
    ],
    "origem_grupo": "Meta Graph API",
-   "agendamento_por_dia": 8
+   "agendamento_por_dia": 24
   },
   {
    "id": "meta-contas",
