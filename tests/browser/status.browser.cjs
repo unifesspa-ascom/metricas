@@ -200,13 +200,84 @@ test('matriz de cobertura histórica e ocorrências são exibidas com texto aces
 
 test('catálogo corrompido ou com JSON inválido de fonte não quebra a página e vira falha apenas da fonte afetada', {skip}, async () => {
   const quebrar = c => { c.arquivos.find(a => a.caminho === 'dados/posts.json').json_valido = false; return c; };
+  // Referência estável: mesmo catálogo e relógio, sem a corrupção. A quantidade de alertas reais varia com os dados
+  // coletados; o teste exige apenas que a corrupção acrescente EXATAMENTE 1 falha (a da fonte afetada) ao contador.
+  const base = await abrir('status.html', {relogio: doDia()});
+  await base.page.waitForSelector('.status-card');
+  const vermelhosBase = await base.page.$$eval('.status-card[data-status=vermelho]', e => e.length);
+  const badgeBase = Number(await base.page.textContent('.nav-badge'));
+  await base.context.close();
   const a = await abrir('status.html', {catalogo: quebrar, relogio: doDia()});
   await a.page.waitForSelector('.status-card');
-  assert.equal(await a.page.$$eval('.status-card[data-status=vermelho]', e => e.length), 1);
-  assert.equal(await a.page.textContent('.nav-badge'), '4');   // 3 atrasos reais (stories) + 1 falha de integridade
+  assert.equal(await a.page.$$eval('.status-card[data-status=vermelho]', e => e.length), vermelhosBase + 1);
+  assert.equal(Number(await a.page.textContent('.nav-badge')), badgeBase + 1);
   assert.deepEqual(a.errors, []); await a.context.close();
   const b = await abrir('status.html', {catalogo: '{corrompido', relogio: doDia()});
   await b.page.waitForSelector('.status-card');
   assert.match(await b.page.textContent('.status-aviso'), /Monitoramento indisponível/);
   assert.deepEqual(b.errors, []); await b.context.close();
+});
+
+// ---- Consumo observado da API (Graph): fixtures estáveis, independentes dos dados reais ----
+const comUso = uso => c => { const a = c.arquivos.find(x => x.caminho === 'dados/stories.json'); if (a) a.uso_api = uso; return c; };
+const USO = (app, bus) => ({janela_horas: 24, execucoes_janela: 8, execucoes_com_medicao: 6, ultima_medicao: '2026-12-19T13:30:00+00:00', categorias: {app, page: null, business_use_case: bus}});
+const B = (c, cpu, t, r) => ({call_count_max: c, total_cputime_max: cpu, total_time_max: t, ...(r === undefined ? {} : {tempo_recuperacao_max_min: r})});
+
+test('seção de consumo da API: normal, atenção, crítico e N/D, sem alterar o contador do menu', {skip}, async () => {
+  const casos = [['normal', USO(B(10, 5, 3), {instagram: B(20, 8, 6, 0)})], ['atencao', USO(B(10, 5, 3), {instagram: B(65, 8, 6, 0)})],
+    ['critico', USO(B(85, 5, 3), {instagram: B(20, 8, 6, 9), pages: B(1, 1, 1)})], ['nd', null]];
+  let badge = null;
+  for (const [nivel, uso] of casos) {
+    const {context, page, errors} = await abrir('status.html', {catalogo: comUso(uso), relogio: doDia()});
+    await page.waitForSelector('#st-api');
+    assert.equal(await page.getAttribute('[data-uso-nivel]', 'data-uso-nivel'), nivel === 'nd' ? 'nd' : await page.getAttribute('p.status-uso-resumo .status-selo', 'data-uso-nivel'));
+    assert.equal(await page.getAttribute('p.status-uso-resumo .status-selo', 'data-uso-nivel'), nivel);
+    const txt = await page.textContent('section[aria-labelledby=st-api]');
+    assert.match(txt, /não limites oficiais da Meta/);
+    if (nivel === 'nd') assert.match(txt, /Sem informações de uso/); else assert.match(txt, /19\/12\/2026 às 10:30/);
+    const b = await page.textContent('.nav-badge').catch(() => '');
+    if (badge === null) badge = b; else assert.equal(b, badge, 'o contador do menu não depende do consumo da API');
+    assert.deepEqual(errors, []); await context.close();
+  }
+});
+
+test('seção de consumo da API: axe 0 violações, sem rolagem horizontal da página e exemplo visual', {skip: skip || (axeSource ? false : 'axe-core não instalado')}, async () => {
+  const uso = USO(B(34, 12, 9), {instagram: B(52, 20, 10, 0), pages: B(12, 3, 2)});
+  for (const width of [1366, 390]) {
+    const {context, page} = await abrir('status.html', {width, catalogo: comUso(uso), relogio: doDia()});
+    await page.waitForSelector('section[aria-labelledby=st-api] table'); await page.addScriptTag({content: axeSource});
+    const r = await page.evaluate(() => axe.run(document, {runOnly: {type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']}}));
+    assert.deepEqual(r.violations.map(v => v.id + ': ' + v.nodes.map(n => n.target.join(' ')).join(' | ')), [], 'axe ' + width);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) <= 1, 'sem rolagem horizontal ' + width);
+    assert.equal(await page.getAttribute('section[aria-labelledby=st-api] .status-matriz-rolagem', 'role'), 'region');
+    if (process.env.CAPTURA_USO_API) await page.locator('section[aria-labelledby=st-api]').screenshot({path: path.join(process.env.CAPTURA_USO_API, 'uso-api-' + width + '.png')});
+    await context.close();
+  }
+});
+
+test('consumo da API: medição desatualizada e cobertura parcial/ausente em desktop e celular (axe, sem rolagem)', {skip: skip || (axeSource ? false : 'axe-core não instalado')}, async () => {
+  const base = USO(B(20, 5, 3), {instagram: B(30, 8, 6, 0)});
+  const casos = {
+    integral: {...base, respostas_total: 24, respostas_com_cabecalho: 24, cobertura: 'integral', execucoes_com_medicao: 8, ultima_medicao: new Date(Date.parse(CATALOGO_REAL.gerado_em) + 30 * 6e4).toISOString()},
+    parcial: {...base, respostas_total: 24, respostas_com_cabecalho: 6, cobertura: 'parcial', ultima_medicao: new Date(Date.parse(CATALOGO_REAL.gerado_em) + 30 * 6e4).toISOString()},
+    antiga: {...base, respostas_total: 24, respostas_com_cabecalho: 24, cobertura: 'integral', ultima_medicao: '2026-12-17T10:00:00+00:00'},
+  };
+  for (const width of [1366, 390]) for (const [nome, uso] of Object.entries(casos)) {
+    const {context, page, errors} = await abrir('status.html', {width, catalogo: comUso(uso), relogio: doDia()});
+    await page.waitForSelector('section[aria-labelledby=st-api] table');
+    const sec = await page.textContent('section[aria-labelledby=st-api]');
+    const selo = await page.locator('p.status-uso-resumo .status-selo');
+    if (nome === 'antiga') {
+      assert.equal(await selo.getAttribute('data-uso-atualidade'), 'desatualizada'); assert.match(sec, /Desatualizado/);
+      assert.match(sec, /Medição desatualizada\. A última medição válida é de 17\/12\/2026 às 07:00/); assert.match(sec, /não representa o consumo atual/);
+    } else assert.equal(await selo.getAttribute('data-uso-atualidade'), 'atual');
+    if (nome === 'parcial') { assert.match(sec, /6 de 24 respostas da API trouxeram cabeçalhos de uso válidos \(25%\)/); assert.match(sec, /Consumo baixo com cobertura parcial não garante disponibilidade da API/); assert.match(sec, /Baixo, cobertura parcial/); }
+    if (nome === 'integral') { assert.match(sec, /24 de 24 respostas/); assert.doesNotMatch(sec, /não garante disponibilidade/); }
+    await page.addScriptTag({content: axeSource});
+    const r = await page.evaluate(() => axe.run(document, {runOnly: {type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']}}));
+    assert.deepEqual(r.violations.map(v => v.id + ': ' + v.nodes.map(n => n.target.join(' ')).join(' | ')), [], 'axe ' + width + ' ' + nome);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) <= 1, 'sem rolagem horizontal ' + width + ' ' + nome);
+    if (process.env.CAPTURA_USO_API) await page.locator('section[aria-labelledby=st-api]').screenshot({path: path.join(process.env.CAPTURA_USO_API, 'uso-api-' + nome + '-' + width + '.png')});
+    assert.deepEqual(errors, []); await context.close();
+  }
 });

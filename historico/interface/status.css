@@ -55,3 +55,6 @@
 .status-ocorrencias td{text-align:left;white-space:normal}
 .status-em-andamento{color:#2f3b34;font-weight:500;font-size:11px;display:block}
 .status-legenda-matriz{display:flex;flex-wrap:wrap;gap:14px;margin:8px 0;font-size:12px;color:#3f4b52}
+
+.status-uso-resumo{margin:0 0 10px;font-size:13px}.status-uso td{font-variant-numeric:tabular-nums}.status-uso th[scope=row]{text-align:left;white-space:normal;min-width:190px}.status-uso-rec{font-weight:400;color:#4a3200;font-size:12px}
+.status-uso-cobertura,.status-uso-antiga{margin:0 0 10px;font-size:13px;line-height:1.5}.status-uso-antiga{padding:8px 10px;border-left:4px solid #5c6370;background:#eef0f3;color:#1f2430}.status-uso-cobertura[data-uso-cobertura=parcial],.status-uso-cobertura[data-uso-cobertura=nenhuma]{padding:8px 10px;border-left:4px solid #8a5a00;background:#fff6e0;color:#3d2a00}
