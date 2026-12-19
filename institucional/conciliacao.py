@@ -45,14 +45,14 @@ def store_manual(cur, rows, batch_id=None):
 
 
 def _candidates(cur, d0, d1):
-    cur.execute("""select p.id, p.published_date_belem, p.published_at_original::date,
+    cur.execute("""select p.id, p.published_date_belem, p.published_at_original::date, p.external_id, p.shortcode,
                           max(case when l.metric='reach' then l.value end), max(case when l.metric='likes' then l.value end),
                           max(case when l.metric='comments' then l.value end), max(case when l.metric='shares' then l.value end)
                    from inst_core.publication p left join inst_core.last_valid_measurement l on l.publication_id = p.id
                    where p.network='instagram' and p.kind='feed' and p.inclusion_status <> 'excluded'
                      and (p.published_date_belem between %s and %s or p.published_at_original::date between %s and %s)
                    group by p.id""", (d0 - dt.timedelta(1), d1 + dt.timedelta(1), d0 - dt.timedelta(1), d1 + dt.timedelta(1)))
-    return [dict(id=a, belem=b, orig=c, reach=d, likes=e, comments=f, shares=g) for a, b, c, d, e, f, g in cur.fetchall()]
+    return [dict(id=a, belem=b, orig=c, external_id=x, shortcode=sc, reach=d, likes=e, comments=f, shares=g) for a, b, c, x, sc, d, e, f, g in cur.fetchall()]
 
 
 def _cost(m, p):
@@ -98,16 +98,20 @@ def match(cur, manual_ids_rows):
         if i in asg:
             j, cost, (tot, n, ex) = asg[i]
             others_m, others_p = n_by_m[i] - 1, n_by_p[j] - 1
-            if n == 4 and ex == 4:
-                cls = "comprovada"
+            link = (m.get("url") or m.get("id") or "")
+            sc = N.shortcode(str(link)) if link else None
+            if link and (str(link) == str(cands[j].get("external_id")) or (sc and sc == cands[j].get("shortcode"))):
+                cls = "identidade_comprovada"          # ID ou link do levantamento == publicação do banco
+            elif n == 4 and ex == 4:
+                cls = "metricas_exatas"                # métricas idênticas; NÃO prova identidade (sem ID/link)
             elif n >= 3 and others_m == 0 and others_p == 0:
                 cls = "provavel"
             elif n >= 3 and tot <= 0.15 and (others_m == 0 or others_p == 0):
                 cls = "provavel"
             else:
                 cls = "ambigua"
-            pid = cands[j]["id"] if cls in ("comprovada", "provavel") else None
-            note = f"candidatos concorrentes: {others_m}/{others_p}"
+            pid = cands[j]["id"] if cls in ("identidade_comprovada", "metricas_exatas", "provavel") else None
+            note = f"candidatos concorrentes: {others_m}/{others_p}; candidato_publicacao={cands[j]['id']}"
         else:
             cls, pid, cost, note = ("informacao_insuficiente" if comp < 2 else "sem_correspondencia"), None, None, None
         cur.execute("insert into inst_core.manual_match(manual_record_id, publication_id, class, cost, note) values (%s,%s,%s,%s,%s)", (mid, pid, cls, cost, note))

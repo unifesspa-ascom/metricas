@@ -19,11 +19,26 @@
 ## Testes de segurança e integridade (automatizados)
 `tests/test_institucional_protecao.py` (20), `…_importadores.py` (10), `…_conciliacao_planilha.py` (8): exclusão e truncamento bloqueados; lote bruto e medições imutáveis; vazio não substitui valor válido; ausência não vira zero; disponibilidade exige evidência; homologado imutável e retificação versionada; período fechado; um registro automático por linha manual; visão pública sem dados administrativos; recusa de DSN de produção e de caminho público para planilha interna; recálculo sem erros (LibreOffice).
 
-## Estimativa de custos operacionais (a confirmar com a tabela vigente dos fornecedores)
-- Banco: a base completa 2025–2026 (7,4 mil publicações, 51 mil medições, 8,6 mil valores diários, brutos) ocupa **cerca de 36 MB**; cabe com folga em qualquer plano. Recomenda-se plano pago (≈ US$ 25/mês, valor de referência de lista) apenas por **backups diários e não pausa por inatividade**; o plano gratuito serve para teste.
-- Execução: importadores e planilha rodam em segundos; podem usar GitHub Actions (minutos gratuitos do repositório) ou execução local.
-- Armazenamento dos arquivos brutos privados: megabytes; custo desprezível.
-- Metricool/Supermetrics: custo já existente; a arquitetura permite reduzir a dependência (CSV oficiais do Meta entram por importação).
+## Proteções efetivas do banco × verificações do CLI
+| Proteção | Onde é aplicada | Efetiva sem o CLI? |
+|---|---|---|
+| Tabelas brutas, medições, séries diárias, histórico, auditoria, decisões e identificadores só de inclusão (gatilhos) | Banco | Sim, vale para qualquer cliente, inclusive o proprietário |
+| Publicação nunca excluída; vazio não substitui valor; mudança de disponibilidade exige evidência | Banco | Sim |
+| Homologado imutável; correção só por `inst_hom.rectify` (nova versão); período fechado só aceita retificação | Banco | Sim |
+| Papéis `inst_publico`, `inst_importador`, `inst_homologador`, `inst_leitor_admin` com privilégio mínimo; `PUBLIC` sem acesso | Banco | Sim |
+| Público só enxerga `public_occurrence` e `public_indicator` (indicador homologado **com decisão explícita de publicação**) | Banco | Sim |
+| Recusa de DSN do Supabase sem `INSTITUCIONAL_PERMITIR_PRODUCAO` | CLI | **Não** — é apenas uma salvaguarda contra acidente |
+| Planilha interna recusa caminho público | CLI | **Não** |
+
+A variável de ambiente nunca é a única barreira: na implantação a credencial de escrita em produção só deve existir no ambiente autorizado,
+e a conexão de importação usa o papel `inst_importador` (sem poder de homologar, apagar ou publicar).
+
+## Backup e restauração (demonstrado em banco temporário)
+`pg_dump -Fc` → `createdb restaurado` → `pg_restore`; confere contagem e `md5` do conteúdo de 12 tabelas (bruto, tratado, medições, auditoria, homologação) e
+verifica que as proteções continuam ativas no banco restaurado (`tests/test_institucional_papeis_backup.py`). Em produção usar backup diário do provedor **e** um `pg_dump` agendado guardado fora do projeto.
+
+## Custos e escolha do Supabase
+Ver `docs/institucional/SUPABASE.md`.
 
 ## Pendências que dependem de decisão
-Ver `docs/institucional/README.md` e o relatório da Entrega 1.
+Ver o relatório da Entrega 1.

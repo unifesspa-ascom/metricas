@@ -19,6 +19,46 @@ COMMENTS_PT = {"enabled": "Habilitados", "disabled": "Desabilitados", "unavailab
 KIND_PT = {"feed": "Feed/Reels", "reel": "Reel", "story": "Story"}
 
 
+INC, PAR, DEP = "Incorporada", "Incorporada parcialmente", "Depende de implementação"
+COBERTURA_V21 = [
+    (1, "Resumo executivo", INC, "Resumo", "Totais por fórmula sobre a aba Publicações."),
+    (2, "Homologação institucional", INC, "Homologação, Retificações; inst_hom.*", "Versões preservadas; decisão de publicação separada."),
+    (3, "Ocorrências institucionais", INC, "Ocorrências; inst_core.occurrence", "Visibilidade pública/administrativa obrigatória."),
+    (4, "Disponibilidade das publicações", INC, "Publicações (colunas de disponibilidade); inst_core.availability_history", "1.008 desconhecidas permanecem desconhecidas; evidência obrigatória para mudar o estado."),
+    (5, "Cobertura de comentários", PAR, "inst_core.publication.comments_state/comments_observed_at", "Campo no modelo e nos testes; coletor de produção não alterado (aguarda autorização)."),
+    (6, "Fontes × arquivamento", DEP, "-", "Análise derivada; reconstruir sobre availability_history quando houver observações."),
+    (7, "Recuperação de arquivados", PAR, "Documento V2.1 §recuperação", "Procedimento documental; não é dado do banco."),
+    (8, "Consolidação 2025", INC, "Consolidação", "COUNTIFS sobre Publicações."),
+    (9, "Consolidação 2026", INC, "Consolidação", "COUNTIFS sobre Publicações."),
+    (10, "Comparação painel × base", DEP, "-", "Depende de integração com o painel atual (Entrega 2)."),
+    (11, "Conciliação entre fontes", PAR, "Lotes de importação, Identificadores externos", "Equivalência de IDs e eventos de lote; comparação entre fontes por indicador pendente."),
+    (12, "Divergências e pendências", PAR, "batch_event, inclusion_note, Qualidade e investigação", "Pendências textuais ficam nos relatórios."),
+    (13, "Publicações FB", INC, "Publicações", "Rede = facebook."),
+    (14, "Publicações IG", INC, "Publicações", "Rede = instagram."),
+    (15, "Colaborações T4-2026", INC, "Publicações (autoria colaboração)", "Mesmo dia/formato não exclui; ver nota de conferência."),
+    (16, "Inventário de colaborações", INC, "Publicações; inst_core.publication.collaborator", "-"),
+    (17, "Diagnóstico colaborações T4", PAR, "Relatório de divergências", "Texto analítico, não tabela do banco."),
+    (18, "Stories FB", DEP, "-", "Sem fonte estruturada importada nesta entrega."),
+    (19, "Stories IG", INC, "Publicações (kind=story)", "Fuso dos stories da planilha histórica não convertido (não comprovado)."),
+    (20, "Conciliação Stories IG", DEP, "-", "Conciliação de stories contra levantamento manual não implementada."),
+    (21, "Conciliação manual", INC, "Conciliação manual", "Classes: identidade comprovada, métricas exatas, provável, ambígua, sem correspondência, insuficiente."),
+    (22, "Comparação mensal manual", DEP, "-", "Agregação mensal derivada."),
+    (23, "Pendências conferência manual", INC, "Conciliação manual (classes ambígua/sem correspondência)", "-"),
+    (24, "Inventário sem registro manual", PAR, "Consulta sobre manual_match", "Reproduz 35 no IG T1/2026; aba dedicada pendente."),
+    (25, "Diário FB", INC, "Diário (Insights)", "Valores informados; posições sem valor ficam indisponíveis."),
+    (26, "Diário IG", INC, "Diário (Insights)", "-"),
+    (27, "Histórico de seguidores", INC, "Diário (Insights)", "Fluxo diário informado pela plataforma, não estoque."),
+    (28, "Interações calc × Insights", DEP, "-", "Cálculo derivado."),
+    (29, "Reações FB — diagnóstico", DEP, "-", "Definição: soma das reações nativas; totais históricos divergentes sem homologação."),
+    (30, "Proposta correção série FB", DEP, "-", "Deslocamento de 1 dia documentado; correção não aplicada ao bruto."),
+    (31, "Dicionário de indicadores", PAR, "Hierarquia de fontes; metric_name", "Dicionário completo permanece documental."),
+    (32, "Procedência dos dados", INC, "Lotes de importação", "SHA-256, fonte, período, data de importação."),
+    (33, "Registro de validações", INC, "inst_core.audit_log; Homologação", "-"),
+    (34, "Histórico de alterações", INC, "inst_core.audit_log; Retificações", "-"),
+    (35, "Critérios de fechamento", INC, "inst_hom.period_closure", "Período fechado só aceita retificação."),
+]
+
+
 def _sheet(wb, name, title, cols, rows, widths, text_cols=(), sub=None):
     ws = wb.create_sheet(name[:31])
     ws["A1"] = title; ws["A1"].font = Font(bold=True, size=14, color=GREEN)
@@ -114,6 +154,22 @@ def generate(cur, path, variant="interna", generated_at=None):
                [list(r) for r in cur.fetchall()], [10, 11, 7, 12, 14, 10, 9, 11, 14, 22, 24, 22, 10], text_cols=(12,), sub="Aproximação não é identificação comprovada.")
         cur.execute("select publication_id, state, changed_at, reason, evidence from inst_core.availability_history order by id desc limit 5000")
         # (histórico de disponibilidade não é exportado em massa nesta versão; vide banco)
+        cur.execute("select perspective, indicator, level, source, criteria from inst_core.source_hierarchy order by perspective, indicator, level, source")
+        _sheet(wb, "Hierarquia de fontes", "Hierarquia de fontes por indicador e perspectiva", ["Perspectiva", "Indicador", "Nível", "Fonte", "Critério"],
+               [list(r) for r in cur.fetchall()], [24, 28, 8, 46, 90], sub="A: desempenho da conta no período · B: produção e desempenho dos conteúdos publicados no período. Fonte incompleta não elimina registros válidos de outras fontes.")
+        cur.execute("""select p.network, p.external_id, i.source, i.raw_id, i.account_id, i.post_id from inst_core.external_identifier i join inst_core.publication p on p.id=i.publication_id
+                       where i.publication_id in (select publication_id from inst_core.external_identifier group by 1 having count(distinct raw_id) > 1) order by p.network, p.external_id, i.raw_id""")
+        _sheet(wb, "Identificadores externos", "Identificadores equivalentes preservados (mesma publicação, formatos distintos)", ["Rede", "ID institucional (texto)", "Fonte", "ID bruto (texto)", "Conta/página", "Publicação"],
+               [list(r) for r in cur.fetchall()], [11, 24, 28, 34, 20, 24], text_cols=(2, 4, 5, 6), sub="IDs originais nunca são removidos; equivalência só entre prefixo da conta institucional e ID sem prefixo.")
+        cur.execute("select availability, quality, count(*) from inst_core.measurement group by 1,2 order by 1,2")
+        q_rows = [list(r) for r in cur.fetchall()]
+        cur.execute("""select p.network, p.external_id, p.published_date_belem, m.metric, m.value, m.source from inst_core.measurement_under_investigation m join inst_core.publication p on p.id=m.publication_id order by 3""")
+        inv = [["Zero em investigação", *map(str, r)] for r in cur.fetchall()]
+        _sheet(wb, "Qualidade e investigação", "Qualidade das medições", ["Situação/qualidade", "Detalhe 1", "Detalhe 2", "Detalhe 3", "Detalhe 4", "Detalhe 5", "Detalhe 6"],
+               [[f"{a} / {b}", n] for a, b, n in q_rows] + inv, [34, 14, 14, 14, 14, 14, 14],
+               sub="Zero informado permanece zero; zero implausível fica sinalizado; ausência, erro de coleta e métrica não suportada são estados distintos.")
+        _sheet(wb, "Cobertura V2.1", "Matriz de cobertura das 35 abas da V2.1", ["Nº", "Aba da V2.1", "Situação", "Onde está no novo sistema", "Observação"],
+               [list(r) for r in COBERTURA_V21], [5, 36, 26, 56, 90])
     # Ocorrências
     cur.execute(f"select title, category, start_date, end_date, dates_status, networks, indicators, description, evidence, confirmation, visibility from inst_core.occurrence {'where visibility=%s and confirmation in (%s,%s)' if publica else ''} order by start_date nulls last, id",
                 ("public", "confirmed", "documented") if publica else None)

@@ -31,6 +31,15 @@ Sem PostgreSQL/psycopg2 os testes de banco são ignorados (skip).
 - Insights: vazios ficam `unavailable`, negativos preservados; a série vigente usa o lote mais recente **sem apagar o anterior**, e um lote vazio não substitui valor válido.
 - Planilha histórica: horários do Pacífico comprovados para posts (convertidos para `America/Belem`, original preservado); **stories não são convertidos** (fuso não comprovado).
 - Deduplicação por `shortcode` do link entre planilha, Metricool, colaborações e Graph.
-- Colaborações: `collab_third_party`; mesmo colaborador+data+tipo com IDs distintos → `inclusion_status='under_review'` (fora dos totais até conferência).
+- Colaborações: `collab_third_party`; mesmo colaborador+data+formato **não** prova duplicidade: IDs e links distintos contam individualmente (nota de conferência opcional em `inclusion_note`).
 - `impressions` ≠ `views`; `reactions` da planilha fica em `reactions_export` (não homologado).
 - `python -m institucional manifesto|verificar`: manifesto com hash dos arquivos históricos, gravado em `.institucional-privado/` (ignorado pelo Git).
+
+## Ajustes da revisão (19/12/2026)
+- **IDs do Facebook**: `inst_core.external_identifier` guarda todo ID original; `<página institucional>_<post>` e `<post>` são equivalentes somente para contas listadas em `inst_core.account`. Resultado: FB T3/2026 = 45, T4 = 31, 2026 = 220.
+- **Bruto da Graph API**: Facebook e Instagram integralmente preservados (a segunda chamada de `store_raw` reiniciava a numeração).
+- **Zeros**: valor bruto preservado; ausente = indisponível; `collection_error` e `unsupported` distintos; `zero_under_investigation` apenas onde há evidência (alcance 0 com curtidas > 0: 4 posts do Instagram, 25/09 a 16/10/2026). Nenhuma outra fonte ou período recebe essa interpretação.
+- **Conciliação manual**: classes `identidade_comprovada` (só por ID/link), `metricas_exatas`, `provavel`, `ambigua`, `sem_correspondencia`, `informacao_insuficiente`. Nada é homologado automaticamente.
+- **Hierarquia de fontes** (`inst_core.source_hierarchy`, visão `last_valid_measurement`): 1 Meta Insights/Graph API · 2 Supermetrics/Metricool · 3 levantamentos manuais · 4 relatórios consolidados. Fonte oficial sem valor não elimina o valor válido de outra fonte.
+- **Papéis e publicação** (migração 005), **backup/restauração**, custos: ver `IMPLANTACAO.md` e `SUPABASE.md`.
+- Comentários: `comments_state` (`enabled|disabled|unavailable|unknown`) + `comments_observed_at` (o `is_comment_enabled` aprovado). O coletor de produção **não** foi alterado.

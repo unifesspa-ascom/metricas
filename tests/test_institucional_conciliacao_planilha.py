@@ -29,6 +29,10 @@ def make_manual(path, rows):
         ws.append([dt.datetime.fromisoformat(d) if d != last else None, n] + m); last = d
     wb.save(path)
 
+from institucional import importadores as I  # noqa: E402
+
+OBS = dt.datetime(2026, 12, 18, tzinfo=dt.timezone.utc)
+
 
 class Conciliacao(PgTestCase):
     def test_pareamento_um_para_um_simbolos_e_classes(self):
@@ -55,7 +59,7 @@ class Conciliacao(PgTestCase):
         pub(self.cur, "9", "https://www.instagram.com/p/ZZZ/", "2025-04-03", 1000, 50, 2, 3)
         rows = [dict(period="T2/2025", sheet="Abril", line=i, date=dt.date(2025, 4, 3), date_corrected=dt.date(2025, 4, 3), tokens={}, reach=1000, likes=50, comments=2, shares=3) for i in (2, 3)]
         res = C.match(self.cur, list(zip(C.store_manual(self.cur, rows), rows)))
-        self.assertEqual(sum(v for k, v in res.items() if k in ("comprovada", "provavel")), 1)
+        self.assertEqual(sum(v for k, v in res.items() if k in ("metricas_exatas", "provavel", "identidade_comprovada")), 1)
         self.cur.execute("select count(*) from inst_core.manual_match where publication_id is not null"); self.assertEqual(self.cur.fetchone()[0], 1)
 
     def test_correcao_documentada_de_data_preserva_original(self):
@@ -136,6 +140,31 @@ class Planilha(PgTestCase):
             db.guard_production("postgresql://u:p@db.projeto.supabase.co:5432/postgres")
         with self.assertRaises(ValueError):
             integridade.assert_private_path(str(ROOT / "docs/planilha-interna.xlsx"))
+
+
+class ConciliacaoClasses(PgTestCase):
+    def _pub(self, ext, url, d, reach, likes, com, sh):
+        pid, _ = I.upsert_publication(self.cur, "instagram", "feed", ext, permalink=url, date_only=dt.date.fromisoformat(d), origin="t", seen_at=OBS)
+        I.add_measurements(self.cur, pid, OBS, "graph_api", None, {"reach": reach, "likes": likes, "comments": com, "shares": sh})
+        return pid
+
+    def test_metricas_exatas_nao_provam_identidade_e_nao_homologam(self):
+        from institucional import conciliacao as C
+        self._pub("1", "https://www.instagram.com/p/AAA/", "2025-04-03", 1000, 50, 2, 3)
+        rows = [dict(period="T2/2025", sheet="Abril", line=2, date=dt.date(2025, 4, 3), date_corrected=dt.date(2025, 4, 3), tokens={}, reach=1000, likes=50, comments=2, shares=3)]
+        res = C.match(self.cur, list(zip(C.store_manual(self.cur, rows), rows)))
+        self.assertEqual(res, {"metricas_exatas": 1})
+        self.assertNotIn("identidade_comprovada", res)
+        self.cur.execute("select count(*) from inst_hom.homologation")
+        self.assertEqual(self.cur.fetchone()[0], 0)   # nenhuma homologação automática por aproximação
+
+    def test_identidade_comprovada_somente_por_id_ou_link(self):
+        from institucional import conciliacao as C
+        self._pub("1", "https://www.instagram.com/p/AAA/", "2025-04-03", 1000, 50, 2, 3)
+        rows = [dict(period="T2/2025", sheet="Abril", line=2, date=dt.date(2025, 4, 3), date_corrected=dt.date(2025, 4, 3), tokens={}, reach=1000, likes=50, comments=2, shares=3,
+                     url="https://www.instagram.com/p/AAA/")]
+        res = C.match(self.cur, list(zip(C.store_manual(self.cur, rows), rows)))
+        self.assertEqual(res, {"identidade_comprovada": 1})
 
 
 if __name__ == "__main__":
