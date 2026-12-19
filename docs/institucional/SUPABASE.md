@@ -1,28 +1,28 @@
-# Avaliação de hospedagem no Supabase (somente leitura)
+# Hospedagem da base institucional (Supabase) — critérios genéricos
 
-Consultas feitas apenas em modo leitura: lista de organizações/projetos, plano da organização e tamanho do banco existente (`SELECT`). Nada foi criado, alterado ou migrado.
+Este documento é público. Dados operacionais (projetos, regiões, tamanhos, limites da conta) ficam em documentação privada da instituição.
 
-## Fatos observados
-- Organização com **um** projeto (`clipping-unifesspa`, região sa-east-1, ativo), no **plano gratuito**; banco atual ≈ **12,5 MB**; sem os schemas `inst_*`.
-- Base institucional completa (2025–2026, dados brutos incluídos) em teste local: ≈ **41 MB** (7,4 mil publicações, ≈ 52 mil medições, ≈ 9 mil valores diários, ≈ 9 mil registros brutos).
-- Preços e limites (fontes oficiais consultadas em 19/12/2026): plano gratuito com 500 MB de banco por projeto, pausa por inatividade (cerca de uma semana), sem backups para download; plano Pro a US$ 25/mês por organização, com US$ 10 de crédito de computação, 8 GB de disco, backups diários por 7 dias e sem pausa por inatividade. Valores sujeitos a alteração: confirmar em [supabase.com/pricing](https://supabase.com/pricing) antes de decidir.
-- **Não foi possível consultar** (limitação da leitura): o limite de projetos ativos do plano gratuito para esta organização, a situação de faturamento e se o projeto atual já recebe atividade suficiente para não ser pausado.
+## Princípios
+- A base institucional **não** compartilha banco com o RGI/stories: preferir um projeto separado em plano gratuito; alternativa: schemas `inst_*` isolados, sem tocar no schema `public`.
+- Nenhum plano pago sem decisão expressa. Limites e preços mudam: conferir a página oficial de preços antes de decidir.
+- A capacidade do plano gratuito (ordem de centenas de MB por projeto) é folgada para o volume previsto; o crescimento é lento e deve ser monitorado.
+- Limitações do plano gratuito a considerar: pausa por inatividade e ausência de backup para download.
 
-## Crescimento estimado (ordem de grandeza)
-Base atual 41 MB para ~2 anos. Crescimento ≈ 20 MB/ano (publicações, medições, Insights) + snapshots de stories. Projeção: 12 meses ≈ 60 MB; 36 meses ≈ 100 MB; 60 meses ≈ 140 MB; cenário pessimista (3× o ritmo) < 300 MB. Todos abaixo de 500 MB.
+## Pré-requisitos antes de criar qualquer projeto
+1. Confirmar no painel do provedor se a conta ainda pode criar um projeto gratuito (o limite é por pessoa, somando organizações).
+2. Definir região próxima dos usuários.
+3. Definir backup independente, restauração testada e política de credenciais (abaixo).
+4. Obter autorização expressa para criar o projeto e aplicar migrações.
 
-## Comparação
-| Critério | A. Projeto atual, schemas isolados | B. Projeto separado, gratuito | C. Projeto separado, pago |
-|---|---|---|---|
-| Segurança | Boa com papéis, mas compartilha o projeto cujo schema `public` é exposto à API | Boa; superfície própria | Boa; superfície própria |
-| Isolamento | Lógico (schemas/papéis) | Total | Total |
-| Capacidade | Folgada (12,5 + 41 MB de 500 MB) | Folgada | Folgada (8 GB) |
-| Custo adicional | 0 | 0 (se o limite de projetos permitir; **não verificado**) | ≈ US$ 25/mês por organização |
-| Backups | Sem download no gratuito: usar `pg_dump` agendado | Idem | Diários (7 dias) + `pg_dump` |
-| Disponibilidade | Pausa se inativo | Pausa se inativo (7 dias) | Sem pausa |
-| Complexidade | Baixa | Média (segundo projeto, segredos) | Média |
-| Risco ao painel atual | Médio (mesma instância, mesmo orçamento de conexões/disco) | Baixo | Baixo |
-| Manutenção | Uma instância | Duas | Duas |
+## Backup externo
+- `pg_dump -Fc` diário, por rotina agendada com credencial somente leitura.
+- Arquivo **criptografado** antes de sair do ambiente, guardado em armazenamento privado fora do provedor e do repositório; chaves de criptografia guardadas separadamente.
+- Retenção mínima de 30 dias (diários) e 12 meses (mensais).
+- Monitoramento: a rotina falha de forma visível (alerta por e-mail/issue) se o arquivo não for gerado, estiver vazio ou for menor que o esperado.
+- Verificação periódica: restaurar em banco temporário e comparar contagens e somas de verificação.
 
-## Recomendação
-Não contratar plano pago agora. Preferir **B** (projeto separado gratuito) para validação, por isolar o risco ao painel e ao RGI; se o limite do plano gratuito impedir um segundo projeto, usar **A** apenas com as migrações 001–005 revisadas, o papel `inst_importador` e sem tocar no schema `public`. Contratar o plano Pro (C) quando a base passar a ser a fonte oficial: o ganho é backup diário e ausência de pausa. Em qualquer opção, manter `pg_dump` agendado e guardado fora do projeto. Nenhuma das opções foi executada.
+## Restauração
+Demonstrada em banco temporário (contagem e `md5` de 12 tabelas iguais; proteções ativas após restaurar). Em produção, ensaiar sempre em projeto descartável.
+
+## Credenciais
+Uma credencial por papel (`inst_importador`, `inst_homologador`, `inst_leitor_admin`); `inst_publico` sem login. Nenhuma chave de serviço no código, no navegador ou no repositório; segredos apenas em cofre/segredos da automação; rotação periódica e na troca de responsáveis.
