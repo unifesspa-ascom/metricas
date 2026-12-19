@@ -79,7 +79,7 @@ def _sheet(wb, name, title, cols, rows, widths, text_cols=(), sub=None):
     return ws
 
 
-def generate(cur, path, variant="interna", generated_at=None):
+def generate(cur, path, variant="interna", generated_at=None, comparacao=None):
     if variant not in ("interna", "publica"):
         raise ValueError("variant deve ser 'interna' ou 'publica'")
     if variant == "publica":
@@ -88,16 +88,16 @@ def generate(cur, path, variant="interna", generated_at=None):
         original, session = cur.fetchone()
         cur.execute("set role inst_publico")
         try:
-            return _generate(cur, path, variant, generated_at)
+            return _generate(cur, path, variant, generated_at, comparacao)
         finally:
             if original == session:
                 cur.execute("reset role")
             else:
                 cur.execute("select set_config('role', %s, false)", (original,))
-    return _generate(cur, path, variant, generated_at)
+    return _generate(cur, path, variant, generated_at, comparacao)
 
 
-def _generate(cur, path, variant, generated_at):
+def _generate(cur, path, variant, generated_at, comparacao=None):
     wb = Workbook(); wb.remove(wb.active)
     wb.properties.creator = "Ascom/Unifesspa (geração automática)"; wb.properties.lastModifiedBy = None; wb.properties.title = "Base institucional de métricas"
     now = (generated_at or dt.datetime.now(dt.timezone.utc)).isoformat(timespec="seconds")
@@ -175,7 +175,7 @@ def _generate(cur, path, variant, generated_at):
         _sheet(wb, "Hierarquia de fontes", "Hierarquia de fontes por indicador e perspectiva", ["Perspectiva", "Indicador", "Nível", "Fonte", "Critério"],
                [list(r) for r in cur.fetchall()], [24, 28, 8, 46, 90], sub="A: desempenho da conta no período · B: produção e desempenho dos conteúdos publicados no período. Fonte incompleta não elimina registros válidos de outras fontes.")
         cur.execute("""select p.network, p.external_id, i.source, i.raw_id, i.account_id, i.post_id from inst_core.external_identifier i join inst_core.publication p on p.id=i.publication_id
-                       where i.publication_id in (select publication_id from inst_core.external_identifier group by 1 having count(distinct raw_id) > 1) order by p.network, p.external_id, i.raw_id""")
+                       where i.entity_type not in ('link','component') and i.publication_id in (select publication_id from inst_core.external_identifier where entity_type not in ('link','component') group by 1 having count(distinct raw_id) > 1) order by p.network, p.external_id, i.raw_id""")
         _sheet(wb, "Identificadores externos", "Identificadores equivalentes preservados (mesma publicação, formatos distintos)", ["Rede", "ID institucional (texto)", "Fonte", "ID bruto (texto)", "Conta/página", "Publicação"],
                [list(r) for r in cur.fetchall()], [11, 24, 28, 34, 20, 24], text_cols=(2, 4, 5, 6), sub="IDs originais nunca são removidos; equivalência só entre prefixo da conta institucional e ID sem prefixo.")
         cur.execute("select availability, quality, count(*) from inst_core.measurement group by 1,2 order by 1,2")
@@ -187,6 +187,44 @@ def _generate(cur, path, variant, generated_at):
                sub="Zero informado permanece zero; zero implausível fica sinalizado; ausência, erro de coleta e métrica não suportada são estados distintos.")
         _sheet(wb, "Cobertura V2.1", "Matriz de cobertura das 35 abas da V2.1", ["Nº", "Aba da V2.1", "Situação", "Onde está no novo sistema", "Observação"],
                [list(r) for r in COBERTURA_V21], [5, 36, 26, 56, 90])
+        # --- metodologia (006)
+        cur.execute("""select metric_key, version, institutional_name, platform_name, definition, network, measured_object, granularity, window_kind, aggregation_rule,
+                       add_over_time, add_across_publications, add_across_networks, primary_origin, channel, collected_at, valid_from, valid_to, coverage, limitations, doc_reference
+                       from inst_core.metric_definition order by measured_object, metric_key, version""")
+        _sheet(wb, "Dicionário de indicadores", "Dicionário de indicadores (versionado)",
+               ["Chave", "Versão", "Nome institucional", "Nome na plataforma", "Definição", "Rede", "Objeto medido", "Granularidade", "Janela", "Regra de agregação", "Soma no tempo?", "Soma entre publicações?",
+                "Soma entre redes?", "Origem primária", "Ferramenta", "Consultada em", "Vigência desde", "Vigência até", "Cobertura", "Limitações", "Referência oficial"],
+               [["sim" if v is True else "não" if v is False else v for v in r] for r in cur.fetchall()],
+               [24, 8, 30, 28, 60, 10, 14, 14, 16, 20, 10, 12, 10, 10, 22, 12, 12, 12, 34, 60, 50],
+               sub="Mudanças de definição criam nova versão; o histórico mantém a versão vigente na data da medição. Nenhuma métrica não aditiva é somada.")
+        _sheet(wb, "Regras de agregação", "Regras de agregação (aplicadas no banco, na consolidação, na homologação e na exportação)", ["Dimensão", "Regra"],
+               [["Tempo", "Somar dias/meses/trimestres só para métricas aditivas no tempo e com cobertura completa; alcance único, contas engajadas, estoques e taxas: valor oficial da janela ou n/d."],
+                ["Publicações", "Somar publicações só quando a métrica é aditiva entre publicações; a soma do alcance das publicações NÃO é o alcance único da conta."],
+                ["Redes", "Alcance, seguidores e estoques de Facebook e Instagram nunca formam público institucional único."],
+                ["Fontes", "A mesma métrica de ferramentas diferentes nunca é somada; usa-se a fonte de maior nível (hierarquia)."],
+                ["Snapshots", "Medições acumuladas da mesma publicação em datas diferentes nunca são somadas; vale a última válida."],
+                ["Taxas", "Percentuais e razões não são somados nem tiram média de médias; recalcular a partir de numerador e denominador."],
+                ["Ausência", "n/d não é zero; cobertura incompleta devolve n/d com o motivo."]], [16, 120])
+        cur.execute("select source, primary_origin, channel, independence_group from inst_core.source_provenance order by source")
+        _sheet(wb, "Procedência das fontes", "Origem primária × ferramenta de obtenção", ["Fonte registrada", "Origem primária", "Ferramenta/canal", "Grupo de independência"],
+               [list(r) for r in cur.fetchall()], [26, 18, 30, 24],
+               sub="Fontes do mesmo grupo (ex.: Metricool e Supermetrics reproduzindo a Meta) NÃO são confirmações independentes.")
+        cur.execute("select metric_key, network, channel, granularity, window_description, availability, evidence, verified_at from inst_core.metric_availability order by metric_key, network, channel")
+        _sheet(wb, "Disponibilidade dos indicadores", "Matriz de disponibilidade por indicador, rede, fonte, granularidade e janela",
+               ["Indicador", "Rede", "Fonte", "Granularidade", "Janela", "Disponibilidade", "Evidência", "Verificada em"], [list(r) for r in cur.fetchall()],
+               [26, 11, 22, 14, 18, 26, 80, 12], sub="Lacunas permanecem n/d; nenhuma estimativa foi usada.")
+        cur.execute("""select f.class, f.status, a.network, a.external_id, b.external_id, f.evidence from inst_core.duplicate_finding f
+                       join inst_core.publication a on a.id=f.publication_a join inst_core.publication b on b.id=f.publication_b order by f.class, f.id""")
+        pend = [["Duplicidade " + r[0], *r[1:]] for r in cur.fetchall()]
+        cur.execute("""select 'Conciliação manual', x.class, m.period, m.sheet || ' linha ' || m.line, coalesce(p.external_id, ''), coalesce(x.note, '') from inst_core.manual_match x
+                       join inst_core.manual_record m on m.id=x.manual_record_id left join inst_core.publication p on p.id=x.publication_id
+                       where x.class in ('ambigua','sem_correspondencia','informacao_insuficiente') order by m.period, m.sheet, m.line""")
+        pend += [list(r) for r in cur.fetchall()]
+        _sheet(wb, "Pendências de conciliação", "Pendências de conciliação e duplicidade", ["Tipo", "Situação/classe", "Rede/período", "ID A / referência", "ID B / publicação", "Evidência"],
+               pend, [28, 22, 14, 26, 26, 90], text_cols=(4, 5), sub="Possíveis duplicidades NÃO são unificadas; dependem de decisão humana.")
+        if comparacao:
+            _sheet(wb, "Comparação c/ versão anterior", "Comparação com a versão anterior", ["Rede", "Formato", "Ano", "Trimestre", "Antes", "Depois", "Diferença"],
+                   comparacao, [12, 12, 8, 10, 10, 10, 10], sub="Toda diferença é explicada e rastreável no relatório da migração.")
     # Ocorrências e homologação
     if publica:
         # Variante pública: SOMENTE as visões públicas autorizadas (inst_core.public_occurrence e inst_hom.public_indicator).
@@ -227,5 +265,7 @@ def _generate(cur, path, variant, generated_at):
         for i, (e, n) in enumerate(ev, 12):
             ws.cell(row=i, column=1, value=e); ws.cell(row=i, column=2, value=n)
     ws.column_dimensions["A"].width = 60; ws.column_dimensions["B"].width = 18
+    from institucional import agregacao
+    agregacao.verificar_exportacao(wb)
     wb.save(path)
     return path

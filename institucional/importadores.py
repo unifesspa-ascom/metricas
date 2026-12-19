@@ -51,43 +51,56 @@ def institutional_accounts(cur, network):
 
 
 def resolve_publication(cur, network, external_id, kind=None, permalink=None):
-    """Localiza a publicação institucional por: shortcode do link; identificador externo já registrado; ID exato;
-    e, somente para o Facebook, a forma equivalente <conta institucional>_<publicação> <-> <publicação>.
-    Nunca remove prefixos às cegas: contas diferentes (ou não institucionais) nunca são unificadas."""
-    kf, ka = ("and kind=%s", (kind,)) if kind else ("", ())
+    """Localiza a publicação institucional. Ordem das evidências (todas comprovam identidade; nenhuma é semelhança de legenda,
+    horário, formato, colaborador ou métricas):
+      1. shortcode do link (Instagram);  2. chave normalizada do link permanente;  3. ID exato;
+      4. identificador externo já registrado;  5. somente Facebook: <conta institucional>_<publicação> <-> <publicação>.
+    Feed e reel pertencem à mesma família (um conteúdo importado como feed numa fonte e reel noutra é a mesma publicação);
+    story nunca se mistura. Contas diferentes e redes diferentes nunca são unificadas."""
+    fam = N.kind_family(kind) if kind else ["feed", "reel", "story"]
     sc = N.shortcode(permalink)
     if sc:
-        cur.execute(f"select id from inst_core.publication where network=%s and shortcode=%s {kf}", (network, sc) + ka)
+        cur.execute("select id from inst_core.publication where network=%s and shortcode=%s and kind = any(%s) order by id limit 1", (network, sc, fam))
         r = cur.fetchone()
         if r:
             return r[0]
+    lk = N.link_key(network, permalink)
+    if lk:
+        r = _by_identifier(cur, network, lk, fam)
+        if r:
+            return r
     raw = str(external_id)
-    cur.execute(f"select id from inst_core.publication where network=%s and external_id=%s {kf}", (network, raw) + ka)
+    cur.execute("select id from inst_core.publication where network=%s and external_id=%s and kind = any(%s) order by id limit 1", (network, raw, fam))
     r = cur.fetchone()
     if r:
         return r[0]
-    cur.execute("select publication_id from inst_core.external_identifier where network=%s and raw_id=%s", (network, raw))
-    r = cur.fetchone()
+    r = _by_identifier(cur, network, raw, fam)
     if r:
-        return r[0]
+        return r
     if network == "facebook":
         account, post = N.split_external_id(network, raw)
         accounts = institutional_accounts(cur, network)
         cands = []
         if account is None:
-            cands = [f"{a}_{post}" for a in accounts] + []
+            cands = [f"{a}_{post}" for a in accounts]
         elif account in accounts:
             cands = [post]
         for c in cands:
-            cur.execute(f"select id from inst_core.publication where network=%s and external_id=%s {kf}", (network, c) + ka)
+            cur.execute("select id from inst_core.publication where network=%s and external_id=%s and kind = any(%s) order by id limit 1", (network, c, fam))
             r = cur.fetchone()
             if r:
                 return r[0]
-            cur.execute("select publication_id from inst_core.external_identifier where network=%s and raw_id=%s", (network, c))
-            r = cur.fetchone()
+            r = _by_identifier(cur, network, c, fam)
             if r:
-                return r[0]
+                return r
     return None
+
+
+def _by_identifier(cur, network, raw, fam):
+    cur.execute("""select i.publication_id from inst_core.external_identifier i join inst_core.publication p on p.id=i.publication_id
+                   where i.network=%s and i.raw_id=%s and p.kind = any(%s) order by i.publication_id limit 1""", (network, raw, fam))
+    r = cur.fetchone()
+    return r[0] if r else None
 
 
 def register_identifier(cur, pid, network, source, raw_id, entity_type="post"):
@@ -139,7 +152,21 @@ def upsert_publication(cur, network, kind, external_id, *, permalink=None, fmt=N
     if created and found:
         cur.execute("update inst_core.publication set availability_state='found_in_source', availability_evidence=%s where id=%s", ("localizada na fonte " + (origin or "") + " na data da consulta", pid))
     register_identifier(cur, pid, network, origin, external_id, "media" if kind != "story" else "story")
+    lk = N.link_key(network, permalink)
+    if lk:
+        register_identifier(cur, pid, network, origin, lk, "link")
     return pid, created
+
+
+def register_components(cur, pid, components, source):
+    """Carrossel: uma publicação, componentes preservados (ordem e tipo). O ID de um componente resolve para a publicação-mãe."""
+    for i, comp in enumerate(components or [], 1):
+        cid = str(comp["id"] if isinstance(comp, dict) else comp)
+        mt = comp.get("media_type") if isinstance(comp, dict) else None
+        cur.execute("""insert into inst_core.publication_component(publication_id, ordinal, component_id, media_type, source) values (%s,%s,%s,%s,%s)
+                       on conflict do nothing""", (pid, i, cid, mt, source))
+        cur.execute("select network from inst_core.publication where id=%s", (pid,))
+        register_identifier(cur, pid, cur.fetchone()[0], source, cid, "component")
 
 
 def add_measurements(cur, pid, observed_at, source, batch_id, metrics):
@@ -284,6 +311,7 @@ def import_graph_posts(cur, path, observed_at):
             pid, c = upsert_publication(cur, net, "feed", p["id"], permalink=p.get("url"), fmt=p.get("tipo"), date_only=p["data"], authorship="own_api",
                                         origin="Graph API", seen_at=observed_at)
             created += c
+            register_components(cur, pid, p.get("children") or p.get("componentes"), "graph_api")
             m = graph_post_metrics(net, p)
             add_measurements(cur, pid, observed_at, "graph_api", bid, m)
     return {"batch_id": bid, "new": True, "created": created}
