@@ -9,6 +9,9 @@ import unittest
 
 
 def _bin(name):
+    base = os.environ.get("INST_PG_BIN")      # permite fixar a versão do PostgreSQL (ex.: 17 no CI)
+    if base and os.path.exists(os.path.join(base, name)):
+        return os.path.join(base, name)
     for p in glob.glob("/usr/lib/postgresql/*/bin/" + name):
         return p
     return shutil.which(name)

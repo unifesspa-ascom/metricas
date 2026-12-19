@@ -568,6 +568,56 @@ class LegadoPre006(unittest.TestCase):
             pg.stop()
 
 
+class DuplicidadeDecisoes(PgTestCase):
+    def _trio(self):
+        ids = []
+        for n in ("801", "802", "803"):
+            pid, _ = I.upsert_publication(self.cur, "facebook", "feed", n, permalink=f"https://www.facebook.com/x/posts/pfbid{n}", origin="Graph API",
+                                          published_original="2025-06-02T10:18:00", origin_tz="America/Belem", seen_at=OBS)
+            ids.append(pid)
+        return ids
+
+    def test_horario_isolado_e_evidencia_fraca_e_trio_vira_um_grupo(self):
+        ids = self._trio()
+        self.assertEqual(D.detect(self.cur)["possivel"], 3)               # três pares...
+        self.cur.execute("select count(*) from inst_core.duplicate_finding where evidence like %s", ("evidência fraca (horário isolado)%",)); self.assertEqual(self.cur.fetchone()[0], 3)
+        g = D.agrupar(self.cur)
+        self.assertEqual(len(g), 1); self.assertEqual(g[0]["publicacoes"], sorted(ids)); self.assertEqual(g[0]["prioridade"], "baixa")   # ...uma pendência de baixa prioridade
+
+    def test_outro_sinal_preserva_a_investigacao_com_prioridade_alta(self):
+        ids = self._trio(); D.detect(self.cur)
+        D.registrar_sinal(self.cur, ids[0], ids[1], "legenda e mídia idênticas conferidas por pessoa")
+        g = D.agrupar(self.cur)
+        self.assertEqual(g[0]["prioridade"], "alta")
+
+    def test_decisao_falso_positivo_preserva_historico_e_nao_altera_totais(self):
+        ids = self._trio(); D.detect(self.cur)
+        self.cur.execute("select count(*) from inst_core.publication where inclusion_status='included'"); antes = self.cur.fetchone()[0]
+        r = D.aplicar_decisoes(self.cur, [{"rede": "facebook", "ids": ["801", "802", "803"], "decisao": "falso_positivo", "decidido_em": "2026-12-19", "motivo": "conferência independente: IDs, links, legendas e métricas distintos"}])
+        self.assertEqual(r["descartados"], 3)
+        self.cur.execute("select status, evidence from inst_core.duplicate_finding order by id")
+        for st, ev in self.cur.fetchall():
+            self.assertEqual(st, "descartada"); self.assertIn("evidência fraca (horário isolado)", ev); self.assertIn("falso positivo", ev)   # análise original preservada
+        self.assertEqual(D.agrupar(self.cur), [])
+        self.assertEqual(D.detect(self.cur)["possivel"], 0)                 # nova detecção não reabre a decisão
+        self.cur.execute("select count(*) from inst_core.duplicate_finding"); self.assertEqual(self.cur.fetchone()[0], 3)
+        self.cur.execute("select count(*) from inst_core.publication where inclusion_status='included'"); self.assertEqual(self.cur.fetchone()[0], antes)
+        self.assertEqual(D.aplicar_decisoes(self.cur, [{"rede": "facebook", "ids": ["801", "802"], "decisao": "falso_positivo", "decidido_em": "2026-12-19", "motivo": "x"}])["descartados"], 0)   # idempotente
+
+    def test_decisao_com_id_inexistente_falha_em_modo_estrito(self):
+        self._trio(); D.detect(self.cur)
+        with self.assertRaises(LookupError):
+            D.aplicar_decisoes(self.cur, [{"rede": "facebook", "ids": ["801", "999"], "decisao": "falso_positivo", "decidido_em": "2026-12-19", "motivo": "x"}])
+        with self.assertRaises(ValueError):
+            D.aplicar_decisoes(self.cur, [{"rede": "facebook", "ids": ["801"], "decisao": "excluir", "decidido_em": "2026-12-19", "motivo": "x"}])
+
+    def test_importador_nao_aplica_decisoes(self):
+        self._trio(); D.detect(self.cur)
+        self.cur.execute("set role inst_importador")
+        self.fails("update inst_core.duplicate_finding set status='descartada'", contains="permission denied")
+        self.cur.execute("reset role")
+
+
 class NormalizacaoLinks(unittest.TestCase):
     def test_link_key(self):
         self.assertEqual(N.link_key("instagram", "https://www.instagram.com/p/AbC/"), N.link_key("instagram", "https://instagram.com/reel/AbC/?igsh=1"))
