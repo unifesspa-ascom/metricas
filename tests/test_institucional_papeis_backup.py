@@ -31,7 +31,7 @@ def mk_occ(cur, title, vis):
 
 
 def mk_hom(cur, homologated):
-    cur.execute("insert into inst_hom.homologation(indicator, period_type, period_label, technical_status) values ('i','year','2026','validated') returning id")
+    cur.execute("insert into inst_hom.homologation(indicator, period_type, period_label, technical_status, aggregation_method, unique_criterion, coverage_status) values ('i','year','2026','validated','contagem','Publicação única por rede e identificador externo','completo') returning id")
     hid = cur.fetchone()[0]
     if homologated:
         cur.execute("update inst_hom.homologation set institutional_status='homologated', approved_by='Ascom (teste)', approved_at=now() where id=%s", (hid,))
@@ -166,7 +166,9 @@ class BackupRestauracao(PgTestCase):
         r = psycopg2.connect(f"host=127.0.0.1 port={port} user=postgres dbname=restaurado")
         rc = r.cursor()
         tabelas = ["inst_raw.import_batch", "inst_raw.raw_record", "inst_core.publication", "inst_core.measurement", "inst_core.external_identifier",
-                   "inst_core.occurrence", "inst_core.availability_history", "inst_core.audit_log"]
+                   "inst_core.occurrence", "inst_core.availability_history", "inst_core.audit_log",
+                   "inst_core.metric_definition", "inst_core.metric_availability", "inst_core.source_provenance", "inst_core.period_metric",
+                   "inst_core.duplicate_finding", "inst_core.publication_component", "inst_core.publication_link", "inst_core.manual_audit_finding"]
         for t in tabelas:
             cur.execute(f"select count(*), coalesce(md5(string_agg(x::text, '|' order by x::text)), '') from {t} x")
             a = cur.fetchone()
@@ -176,6 +178,11 @@ class BackupRestauracao(PgTestCase):
         with self.assertRaises(psycopg2.Error) as ctx:
             rc.execute("delete from inst_core.publication")
         self.assertIn("não pode ser excluída", str(ctx.exception))
+        r.rollback()
+        rc = r.cursor()
+        with self.assertRaises(psycopg2.Error) as c2:
+            rc.execute("delete from inst_core.metric_definition")
+        self.assertIn("não pode ser excluída", str(c2.exception))
         r.rollback()
         rc = r.cursor()
         with self.assertRaises(psycopg2.Error):

@@ -82,7 +82,7 @@ class OcorrenciasHomologacao(PgTestCase):
 
     def test_proposta_homologacao_retificacao_e_fechamento(self):
         from institucional import homologacao as H
-        hid = H.propose(self.cur, "publicacoes", "facebook", "feed+reels", "year", "2025", 527, "validated", "inventário")
+        hid = H.propose(self.cur, "publicacoes", "facebook", "feed+reels", "year", "2025", 527, "validated", "inventário", method="contagem", unique_criterion="Publicação única por rede e identificador externo; duplicadas comprovadas excluídas", coverage_status="completo")
         self.cur.execute("select institutional_status from inst_hom.homologation where id=%s", (hid,)); self.assertEqual(self.cur.fetchone()[0], "pending")
         self.assertTrue(H.homologate(self.cur, hid)); self.assertFalse(H.homologate(self.cur, hid))
         H.close_period(self.cur, "year", "2025", "Ascom")
@@ -96,7 +96,7 @@ class Planilha(PgTestCase):
         pub(self.cur, "c1", "https://www.instagram.com/p/COL/", "2026-10-10", None, 5, 0, None, auth="collab_third_party")
         self.cur.execute("update inst_core.publication set inclusion_status='under_review' where external_id='c1'")
         ocorrencias.seed(self.cur)
-        hid = H.propose(self.cur, "publicacoes", "facebook", "feed+reels", "year", "2025", 527, "validated", "inventário")
+        hid = H.propose(self.cur, "publicacoes", "facebook", "feed+reels", "year", "2025", 527, "validated", "inventário", method="contagem", unique_criterion="Publicação única por rede e identificador externo; duplicadas comprovadas excluídas", coverage_status="completo")
         H.homologate(self.cur, hid)
         self.cur.execute("insert into inst_hom.publication_decision(homologation_id, decided_by) values (%s,'Ascom (teste)')", (hid,))
         H.propose(self.cur, "reacoes", "facebook", None, "year", "2025", 1661, "investigating", "planilha")
@@ -178,8 +178,8 @@ class PlanilhaPublicaSegura(PgTestCase):
     SEGREDOS = ["JUSTIFICATIVA-INTERNA", "APROVADOR-SECRETO", "EVIDENCIA-ADMIN", "OCORRENCIA-ADMIN", "/tmp/", ".institucional-privado", "Aprovado por", "Justificativa", "Evidência"]
 
     def _hom(self, ind, homologated=True, publish=False, value=1):
-        self.cur.execute("""insert into inst_hom.homologation(indicator, period_type, period_label, value, technical_status, justification)
-                            values (%s,'year','2026',%s,'validated','JUSTIFICATIVA-INTERNA') returning id""", (ind, value))
+        self.cur.execute("""insert into inst_hom.homologation(indicator, period_type, period_label, value, technical_status, justification, aggregation_method, unique_criterion, coverage_status)
+                            values (%s,'year','2026',%s,'validated','JUSTIFICATIVA-INTERNA','contagem','Publicação única por rede e identificador externo','completo') returning id""", (ind, value))
         hid = self.cur.fetchone()[0]
         if homologated:
             self.cur.execute("update inst_hom.homologation set institutional_status='homologated', approved_by='APROVADOR-SECRETO', approved_at=now() where id=%s", (hid,))

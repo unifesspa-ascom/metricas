@@ -71,6 +71,30 @@ def shortcode(url):
     return m.group(1) if m else None
 
 
+_FB_LINK = [re.compile(p) for p in (r"/posts/(\d+)", r"/reel/(\d+)", r"/reels/(\d+)", r"/videos/(\d+)", r"[?&]story_fbid=(\d+)", r"[?&]v=(\d+)")]
+
+
+def link_key(network, url):
+    """Chave normalizada do link permanente (sem consulta, sem barra final, sem www/m.). Instagram: shortcode (igual para /p/ e /reel/);
+    Facebook: ID da publicação/vídeo/reel quando presente no link. Devolve None se o link não identifica a publicação."""
+    if not url:
+        return None
+    if network == "instagram":
+        sc = shortcode(url)
+        return f"instagram:link:{sc}" if sc else None
+    if network == "facebook":
+        for pat in _FB_LINK:
+            m = pat.search(url)
+            if m:
+                return f"facebook:link:{m.group(1)}"
+    return None
+
+
+def kind_family(kind):
+    """Feed e reel são o mesmo universo de conteúdo; story é separado."""
+    return ["story"] if kind == "story" else ["feed", "reel"]
+
+
 def quarter_of(d):
     return (d.month - 1) // 3 + 1
 

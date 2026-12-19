@@ -49,7 +49,7 @@ class FacebookIds(PgTestCase):
         # ambos os identificadores originais preservados
         self.cur.execute("select count(*) from inst_core.external_identifier where network='facebook' and account_id=%s", (PAGE,))
         self.assertEqual(self.cur.fetchone()[0], 7)
-        self.cur.execute("select count(distinct raw_id) from inst_core.external_identifier where network='facebook'")
+        self.cur.execute("select count(distinct raw_id) from inst_core.external_identifier where network='facebook' and entity_type not in ('link','component')")
         self.assertEqual(self.cur.fetchone()[0], 14)
 
     def test_ordem_inversa_prefixado_primeiro(self):
