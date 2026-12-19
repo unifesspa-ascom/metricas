@@ -49,24 +49,17 @@ jobs:
           mkdir -p "$RUNNER_TEMP/bkp"
           /usr/lib/postgresql/17/bin/pg_dump --version
           PATH="/usr/lib/postgresql/17/bin:$PATH" python -B -m institucional backup --saida "$RUNNER_TEMP/bkp" --destinatario "${{ vars.BACKUP_AGE_PUBLIC_KEY }}"
-      - name: Enviar ao Google Drive institucional e aplicar retenção
+      - name: Enviar ao Drive institucional e conferir o arquivo remoto
         env:
           GDRIVE_SA_JSON: ${{ secrets.GDRIVE_BACKUP_SA_JSON }}
           GDRIVE_FOLDER_ID: ${{ secrets.GDRIVE_BACKUP_FOLDER_ID }}
         run: |
+          # Credencial de ENVIO: papel "Colaborador" no Drive compartilhado (envia e edita, mas NÃO apaga). A retenção usa outro workflow.
           umask 077
           printf '%s' "$GDRIVE_SA_JSON" > "$RUNNER_TEMP/sa.json"
-          export RCLONE_CONFIG_DRIVE_TYPE=drive RCLONE_CONFIG_DRIVE_SCOPE=drive RCLONE_CONFIG_DRIVE_SERVICE_ACCOUNT_FILE="$RUNNER_TEMP/sa.json" RCLONE_CONFIG_DRIVE_ROOT_FOLDER_ID="$GDRIVE_FOLDER_ID"
+          export RCLONE_CONFIG_DRIVE_TYPE=drive RCLONE_CONFIG_DRIVE_SCOPE=drive RCLONE_CONFIG_DRIVE_SERVICE_ACCOUNT_FILE="$RUNNER_TEMP/sa.json" RCLONE_CONFIG_DRIVE_ROOT_FOLDER_ID="$GDRIVE_FOLDER_ID" RCLONE_CONFIG_DRIVE_TEAM_DRIVE="${{ vars.GDRIVE_BACKUP_SHARED_DRIVE_ID }}"
           rclone copy "$RUNNER_TEMP/bkp" drive: --checksum
-          rclone lsf drive: --files-only | grep -E '^inst-[0-9TZ]+\.dump\.age$' | sort > "$RUNNER_TEMP/remoto.txt"
-          python -B - <<'PY' > "$RUNNER_TEMP/remover.txt"
-          import os, sys
-          sys.path.insert(0, '.')
-          from institucional import backup
-          nomes = open(os.environ['RUNNER_TEMP'] + '/remoto.txt').read().split()
-          print('\n'.join(backup.politica_retencao(nomes)['remover']))
-          PY
-          while read -r f; do [ -n "$f" ] && rclone deletefile "drive:$f" && rclone deletefile "drive:$f.json"; done < "$RUNNER_TEMP/remover.txt"
+          rclone check "$RUNNER_TEMP/bkp" drive: --one-way --download   # confere o conteúdo remoto; falha => job falha => nada é apagado
           rm -f "$RUNNER_TEMP/sa.json"
       - name: Alerta de falha (issue)
         if: ${{ failure() }}
@@ -75,35 +68,3 @@ jobs:
         run: |
           gh issue create --repo "${{ github.repository }}" --title "Falha no backup institucional ($(date -u +%F))" \
             --body "O backup institucional falhou. Veja a execução: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-
-  verificar-frescor:
-    # Alerta independente: se não houver backup recente no Drive, abre issue (rodar após o backup ou em horário próprio).
-    if: ${{ vars.BACKUP_HABILITADO == 'sim' }}
-    needs: backup
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-      - name: Conferir idade do backup mais recente
-        env:
-          GDRIVE_SA_JSON: ${{ secrets.GDRIVE_BACKUP_SA_JSON }}
-          GDRIVE_FOLDER_ID: ${{ secrets.GDRIVE_BACKUP_FOLDER_ID }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          sudo apt-get install -y -q rclone
-          umask 077; printf '%s' "$GDRIVE_SA_JSON" > "$RUNNER_TEMP/sa.json"
-          export RCLONE_CONFIG_DRIVE_TYPE=drive RCLONE_CONFIG_DRIVE_SCOPE=drive RCLONE_CONFIG_DRIVE_SERVICE_ACCOUNT_FILE="$RUNNER_TEMP/sa.json" RCLONE_CONFIG_DRIVE_ROOT_FOLDER_ID="$GDRIVE_FOLDER_ID"
-          rclone lsf drive: --files-only | grep -E '^inst-[0-9TZ]+\.dump\.age$' | sort > "$RUNNER_TEMP/remoto.txt"
-          rm -f "$RUNNER_TEMP/sa.json"
-          python -B - <<'PY' || gh issue create --repo "${{ github.repository }}" --title "Backup institucional desatualizado ($(date -u +%F))" --body "Nenhum backup com menos de 36 horas encontrado no Drive institucional."
-          import datetime as dt, os, sys
-          sys.path.insert(0, '.')
-          from institucional import backup
-          nomes = open(os.environ['RUNNER_TEMP'] + '/remoto.txt').read().split()
-          datas = [backup._data(n) for n in nomes if backup._data(n)]
-          sys.exit(0 if backup.frescor(datas, dt.datetime.now(dt.timezone.utc)) else 1)
-          PY

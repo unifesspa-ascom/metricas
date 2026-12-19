@@ -1,0 +1,45 @@
+name: Backup institucional - retenção (manual, com aprovação)
+
+# NÃO ATIVADO. Só o botão manual; exige aprovação de um revisor no Environment "backup-retencao", que guarda a ÚNICA credencial
+# com poder de apagar (papel "Gerente de conteúdo"). Assim, a credencial usada todo dia para enviar backups não consegue apagá-los.
+on:
+  workflow_dispatch:
+    inputs:
+      arquivo_novo:
+        description: "Nome do backup mais recente que já foi enviado e conferido (inst-AAAAMMDDTHHMMSSZ.dump.age)"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  retencao:
+    if: ${{ vars.BACKUP_HABILITADO == 'sim' }}
+    runs-on: ubuntu-latest
+    environment: backup-retencao
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Aplicar a retenção (30 diárias + 12 mensais), só se o arquivo novo estiver no destino
+        env:
+          GDRIVE_SA_JSON: ${{ secrets.GDRIVE_RETENCAO_SA_JSON }}
+          GDRIVE_FOLDER_ID: ${{ secrets.GDRIVE_BACKUP_FOLDER_ID }}
+          NOVO: ${{ inputs.arquivo_novo }}
+        run: |
+          echo "$NOVO" | grep -Eq '^inst-[0-9]{8}T[0-9]{6}Z\.dump\.age$' || { echo "Nome inválido"; exit 1; }
+          sudo apt-get install -y -q rclone
+          umask 077; printf '%s' "$GDRIVE_SA_JSON" > "$RUNNER_TEMP/sa.json"
+          export RCLONE_CONFIG_DRIVE_TYPE=drive RCLONE_CONFIG_DRIVE_SCOPE=drive RCLONE_CONFIG_DRIVE_SERVICE_ACCOUNT_FILE="$RUNNER_TEMP/sa.json" RCLONE_CONFIG_DRIVE_ROOT_FOLDER_ID="$GDRIVE_FOLDER_ID" RCLONE_CONFIG_DRIVE_TEAM_DRIVE="${{ vars.GDRIVE_BACKUP_SHARED_DRIVE_ID }}"
+          rclone lsf drive: --files-only | grep -E '^inst-[0-9TZ]+\.dump\.age$' | sort > "$RUNNER_TEMP/remoto.txt"
+          # Conferência do arquivo novo NO DESTINO: tamanho remoto == tamanho do manifesto (que o job de backup já conferiu por conteúdo).
+          rclone cat "drive:$NOVO.json" > "$RUNNER_TEMP/manifesto.json"
+          TAM_REMOTO=$(rclone size "drive:$NOVO" --json | python -c 'import json,sys; print(json.load(sys.stdin)["bytes"])') || TAM_REMOTO=-1
+          TAM_MANIFESTO=$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["bytes"])' "$RUNNER_TEMP/manifesto.json")
+          VERIF=""; [ "$TAM_REMOTO" = "$TAM_MANIFESTO" ] && VERIF="--verificado"
+          python -B -m institucional plano-remocao --remotos "$RUNNER_TEMP/remoto.txt" --novo "$NOVO" $VERIF > "$RUNNER_TEMP/remover.txt"
+          while read -r f; do [ -n "$f" ] && rclone deletefile "drive:$f" && rclone deletefile "drive:$f.json"; done < "$RUNNER_TEMP/remover.txt"
+          rm -f "$RUNNER_TEMP/sa.json"

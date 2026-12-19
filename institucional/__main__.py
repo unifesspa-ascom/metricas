@@ -16,6 +16,7 @@ def main(argv=None):
     sub.choices["importar"].add_argument("--raiz", default=".")
     sub.choices["importar"].add_argument("--insights-dir", help="pasta com os CSV do Meta Insights (privada)")
     sub.choices["importar"].add_argument("--observado-em", default="2026-12-18")
+    pr = sub.add_parser("plano-remocao"); pr.add_argument("--remotos", required=True, help="arquivo com a lista de nomes no destino"); pr.add_argument("--novo", required=True); pr.add_argument("--verificado", action="store_true")
     bk = sub.add_parser("backup"); bk.add_argument("--saida", required=True); bk.add_argument("--destinatario", required=True, help="chave PÚBLICA age (age1...)")
     bk.add_argument("--agora", help="ISO-8601 UTC (testes)")
     pl = sub.add_parser("planilha"); pl.add_argument("--dsn", required=True); pl.add_argument("--saida", required=True); pl.add_argument("--variante", default="interna", choices=["interna", "publica"])
@@ -25,6 +26,10 @@ def main(argv=None):
     a = ap.parse_args(argv)
     if a.cmd in ("migrar", "importar", "planilha", "semear"):
         db.guard_production(a.dsn)
+    if a.cmd == "plano-remocao":
+        from . import backup
+        print("\n".join(backup.plano_remocao(pathlib.Path(a.remotos).read_text().split(), a.novo, a.verificado)))
+        return 0
     if a.cmd == "backup":
         from . import backup  # conexão exclusivamente por variáveis PGHOST/PGPORT/PGUSER/PGPASSWORD/PGDATABASE do ambiente (nunca por argumento)
         agora = dt.datetime.fromisoformat(a.agora) if a.agora else None

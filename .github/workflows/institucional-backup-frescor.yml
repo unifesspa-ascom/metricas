@@ -1,0 +1,52 @@
+name: Backup institucional - alerta de backup desatualizado
+
+# NÃO ATIVADO: somente manual. Workflow PRÓPRIO e independente do de backup: se o backup falhar, não rodar, for desativado pelo GitHub
+# (agendamentos são desligados após 60 dias sem atividade no repositório) ou perder credencial, este alerta ainda dispara.
+# Para ativar (após autorização): descomentar o schedule abaixo e manter BACKUP_HABILITADO=sim.
+on:
+  workflow_dispatch:
+  # schedule:
+  #   - cron: '43 12 * * *'   # diário, depois do horário do backup
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  frescor:
+    if: ${{ vars.BACKUP_HABILITADO == 'sim' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Conferir idade do backup mais recente (falha de leitura também alerta)
+        env:
+          GDRIVE_SA_JSON: ${{ secrets.GDRIVE_BACKUP_SA_JSON }}
+          GDRIVE_FOLDER_ID: ${{ secrets.GDRIVE_BACKUP_FOLDER_ID }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sudo apt-get install -y -q rclone
+          umask 077; printf '%s' "$GDRIVE_SA_JSON" > "$RUNNER_TEMP/sa.json"
+          export RCLONE_CONFIG_DRIVE_TYPE=drive RCLONE_CONFIG_DRIVE_SCOPE=drive RCLONE_CONFIG_DRIVE_SERVICE_ACCOUNT_FILE="$RUNNER_TEMP/sa.json" RCLONE_CONFIG_DRIVE_ROOT_FOLDER_ID="$GDRIVE_FOLDER_ID" RCLONE_CONFIG_DRIVE_TEAM_DRIVE="${{ vars.GDRIVE_BACKUP_SHARED_DRIVE_ID }}"
+          MOTIVO=""
+          if ! rclone lsf drive: --files-only > "$RUNNER_TEMP/todos.txt" 2> "$RUNNER_TEMP/erro.txt"; then MOTIVO="Não foi possível ler o Drive institucional."; fi
+          rm -f "$RUNNER_TEMP/sa.json"
+          if [ -z "$MOTIVO" ]; then
+            grep -E '^inst-[0-9TZ]+\.dump\.age$' "$RUNNER_TEMP/todos.txt" | sort > "$RUNNER_TEMP/remoto.txt" || true
+            python -B - <<'PY' || MOTIVO="Nenhum backup com menos de 36 horas encontrado no Drive institucional."
+          import datetime as dt, os, sys
+          sys.path.insert(0, '.')
+          from institucional import backup
+          nomes = open(os.environ['RUNNER_TEMP'] + '/remoto.txt').read().split()
+          datas = [backup._data(n) for n in nomes if backup._data(n)]
+          sys.exit(0 if backup.frescor(datas, dt.datetime.now(dt.timezone.utc)) else 1)
+          PY
+          fi
+          if [ -n "$MOTIVO" ]; then
+            gh issue create --repo "${{ github.repository }}" --title "Backup institucional desatualizado ($(date -u +%F))" --body "$MOTIVO Execução: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            exit 1
+          fi

@@ -54,7 +54,7 @@ def executar(destino, destinatario_age, agora=None, pg_dump="pg_dump", conexao_a
     tmp = pathlib.Path(os.environ.get("TMPDIR", "/tmp")) / ("inst-bkp-" + os.urandom(6).hex()); tmp.mkdir(mode=0o700)
     try:
         bruto = tmp / "dump"
-        subprocess.run([pg_dump, "-Fc", "--no-owner", "--no-privileges", "-n", "inst_raw", "-n", "inst_core", "-n", "inst_hom", "-f", str(bruto), *conexao_args], check=True, capture_output=True)
+        subprocess.run([pg_dump, "-Fc", "--no-owner", "-n", "inst_raw", "-n", "inst_core", "-n", "inst_hom", "-f", str(bruto), *conexao_args], check=True, capture_output=True)
         lista = subprocess.run([pg_restore, "-l", str(bruto)], check=True, capture_output=True, text=True).stdout
         itens = sum(1 for l in lista.splitlines() if l and not l.startswith(";"))
         if itens == 0:
@@ -67,6 +67,17 @@ def executar(destino, destinatario_age, agora=None, pg_dump="pg_dump", conexao_a
         return manifesto
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+MAX_REMOCOES = 5
+
+
+def plano_remocao(remotos, novo, verificado, maximo=MAX_REMOCOES):
+    """Retenção segura: só remove algo se o arquivo NOVO está no destino E teve a integridade conferida lá (`verificado`).
+    Falha de envio ou conferência => lista vazia (nenhum backup anterior é apagado). Limita remoções por execução."""
+    if not verificado or novo not in set(remotos):
+        return []
+    return politica_retencao(list(remotos))["remover"][:maximo]
 
 
 def verificar_arquivo(caminho, manifesto):

@@ -15,6 +15,24 @@ from institucional import backup as B  # noqa: E402
 U = dt.timezone.utc
 
 
+class RetencaoSegura(unittest.TestCase):
+    def test_falha_de_envio_ou_conferencia_nunca_apaga_anteriores(self):
+        antigos = [B.nome_arquivo(dt.datetime(2026, 1, 1, 3, tzinfo=U) + dt.timedelta(days=i)) for i in range(80)]
+        novo = B.nome_arquivo(dt.datetime(2026, 12, 19, 3, tzinfo=U))
+        self.assertEqual(B.plano_remocao(antigos, novo, verificado=True), [])                 # novo não está no destino
+        self.assertEqual(B.plano_remocao(antigos + [novo], novo, verificado=False), [])       # presente, mas sem conferência
+        r = B.plano_remocao(antigos + [novo], novo, verificado=True)
+        self.assertTrue(0 < len(r) <= B.MAX_REMOCOES); self.assertNotIn(novo, r)
+
+    def test_plano_via_cli_sem_verificacao_nao_remove(self):
+        import tempfile
+        antigos = [B.nome_arquivo(dt.datetime(2026, 1, 1, 3, tzinfo=U) + dt.timedelta(days=i)) for i in range(80)]
+        f = pathlib.Path(tempfile.mkdtemp()) / "remoto.txt"; f.write_text("\n".join(antigos))
+        raiz = pathlib.Path(__file__).resolve().parents[1]
+        out = subprocess.run([sys.executable, "-B", "-m", "institucional", "plano-remocao", "--remotos", str(f), "--novo", antigos[-1]], cwd=raiz, capture_output=True, text=True, check=True).stdout
+        self.assertEqual(out.strip(), "")
+
+
 class Retencao(unittest.TestCase):
     def nomes(self, dias, ini=dt.datetime(2026, 12, 19, 3, tzinfo=U)):
         return [B.nome_arquivo(ini - dt.timedelta(days=i)) for i in range(dias)]
@@ -83,9 +101,19 @@ class CriptografiaRestauracao(unittest.TestCase):
         _bin = self._bin
         subprocess.run(["su", "postgres", "-c", f"{_bin('createdb')} -h 127.0.0.1 -p {self.pg.port} -U postgres restaurado"], check=True, capture_output=True)
         os.chmod(self.tmp, 0o755); os.chmod(dec, 0o644)
+        papeis = pathlib.Path(__file__).resolve().parents[1] / "institucional/recuperacao/papeis.sql"          # passo 1 da restauração: papéis
+        import psycopg2 as _pg
+        _c = _pg.connect(f"host=127.0.0.1 port={self.pg.port} user=postgres dbname=restaurado"); _c.autocommit = True; _c.cursor().execute(papeis.read_text()); _c.close()
         subprocess.run(["su", "postgres", "-c", f"{_bin('pg_restore')} -h 127.0.0.1 -p {self.pg.port} -U postgres -d restaurado {dec}"], check=True, capture_output=True)
         import psycopg2
         r = psycopg2.connect(f"host=127.0.0.1 port={self.pg.port} user=postgres dbname=restaurado").cursor()
+        acl = """select md5(string_agg(c.oid::regclass::text||coalesce(c.relacl::text,''), '|' order by c.oid::regclass::text)) from pg_class c
+                 join pg_namespace n on n.oid=c.relnamespace where n.nspname like 'inst\\_%' and c.relkind in ('r','v','S')"""
+        fns = """select md5(string_agg(p.oid::regprocedure::text||coalesce(p.proacl::text,'')||coalesce(p.proconfig::text,'')||md5(p.prosrc), '|' order by p.oid::regprocedure::text))
+                 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname like 'inst\\_%' and p.prokind='f'"""
+        trg = "select count(*) from pg_trigger t join pg_class c on c.oid=t.tgrelid join pg_namespace n on n.oid=c.relnamespace where n.nspname like 'inst\\_%' and not t.tgisinternal"
+        for q in (acl, fns, trg):      # permissões, funções (corpo + search_path), gatilhos e visões/sequências sobrevivem à restauração
+            r.execute(q); b = r.fetchone(); self.cur.execute(q); self.assertEqual(self.cur.fetchone(), b, q[:40])
         for t in ("inst_core.occurrence", "inst_core.metric_definition", "inst_hom.homologation"):
             r.execute(f"select count(*), coalesce(md5(string_agg(x::text,'|' order by x::text)),'') from {t} x"); b = r.fetchone()
             self.cur.execute(f"select count(*), coalesce(md5(string_agg(x::text,'|' order by x::text)),'') from {t} x"); self.assertEqual(self.cur.fetchone(), b, t)
@@ -108,7 +136,23 @@ if __name__ == "__main__":
 
 class WorkflowInativo(unittest.TestCase):
     def setUp(self):
-        self.texto = (pathlib.Path(__file__).resolve().parents[1] / ".github/workflows/institucional-backup.yml").read_text(encoding="utf-8")
+        w = pathlib.Path(__file__).resolve().parents[1] / ".github/workflows"
+        self.texto = (w / "institucional-backup.yml").read_text(encoding="utf-8")
+        self.retencao = (w / "institucional-backup-retencao.yml").read_text(encoding="utf-8")
+        self.frescor = (w / "institucional-backup-frescor.yml").read_text(encoding="utf-8")
+
+    def test_tres_workflows_sem_agendamento_ativo(self):
+        import re
+        for t in (self.texto, self.retencao, self.frescor):
+            self.assertIsNone(re.search(r"^\s*schedule:", t, re.M))
+
+    def test_credencial_de_envio_nao_apaga_e_frescor_e_independente(self):
+        self.assertNotIn("deletefile", self.texto); self.assertNotIn("rclone delete", self.texto)
+        self.assertIn("rclone check", self.texto)                                  # conferência do arquivo remoto
+        self.assertIn("environment: backup-retencao", self.retencao); self.assertIn("deletefile", self.retencao)
+        self.assertIn("--verificado", self.retencao)
+        self.assertNotIn("needs:", self.frescor); self.assertNotIn("needs:", self.texto)   # alerta não depende do job de backup
+        self.assertIn("Não foi possível ler o Drive", self.frescor)                  # falha de leitura também alerta
 
     def test_sem_agendamento_ativo_e_condicionado_a_variavel(self):
         import re
