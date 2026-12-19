@@ -18,18 +18,20 @@
   <link rel="stylesheet" href="historico/interface/account-metrics.css?v=2">
   <link rel="stylesheet" href="historico/interface/strategy.css?v=e1-shell">
   <link rel="stylesheet" href="historico/interface/shell.css?v=e1-shell">
-  <link rel="stylesheet" href="historico/interface/filtros.css?v=e2-filtros">
-  <script src="historico/interface/navegacao.js?v=e6-status" defer></script>
+  <link rel="stylesheet" href="historico/interface/filtros.css?v=e3-r2">
+  <link rel="stylesheet" href="historico/interface/visao-geral.css?v=e3-r2">
+  <script src="historico/interface/navegacao.js?v=e3-visao-geral" defer></script>
   <script src="historico/interface/catalogo.js?v=e6-status" defer></script>
   <script src="historico/interface/status.js?v=e6-uso-cobertura" defer></script>
-  <script src="historico/interface/periodos.js?v=e2-filtros" defer></script>
+  <script src="historico/interface/periodos.js?v=e3-r2" defer></script>
   <script src="historico/interface/strategy.js?v=e6-status" defer></script>
-  <script src="historico/interface/accounts.js?v=recorte-2025" defer></script>
+  <script src="historico/interface/visao-geral.js?v=e3-r2" defer></script>
+  <script src="historico/interface/accounts.js?v=e3-visao-geral" defer></script>
   <script src="historico/interface/audience.js?v=3" defer></script>
   <script src="historico/interface/features.js?v=recorte-2025" defer></script>
   <script src="historico/interface/exports.js?v=recorte-2025" defer></script>
   <script src="historico/interface/rgi-config.js" defer></script>
-  <script src="historico/interface/app.js?v=e6-status" data-data-root="../data/" data-assets-root="../assets/" defer></script>
+  <script src="historico/interface/app.js?v=e3-r2" data-data-root="../data/" data-assets-root="../assets/" defer></script>
 </head>
 <body class="metrics-shell" data-pagina="index">
   <a class="skip" href="#content">Pular para o painel</a>
@@ -58,7 +60,7 @@
         <label for="period-select">Trimestre <select id="period-select"></select></label>
         <label for="month-select">Mês <select id="month-select"></select></label>
         <label for="format-select">Formato <select id="format-select"></select></label>
-        <label for="compare-select">Comparar com <select id="compare-select"><option value="nenhuma">Sem comparação</option><option value="anterior">Período imediatamente anterior</option><option value="ano-anterior">Mesmo período do ano anterior</option></select></label>
+        <label for="compare-select">Comparar com <select id="compare-select"><option value="nenhuma">Sem comparação</option><option value="anterior">Trimestre anterior</option><option value="ano-anterior">Mesmo trimestre do ano anterior</option></select></label>
         <button type="button" class="filter-reset" id="filters-reset">Limpar filtros</button>
       </div>
       <p class="filter-selection" id="filters-selection" role="status" aria-live="polite"></p>

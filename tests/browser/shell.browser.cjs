@@ -13,7 +13,7 @@ const skip = chromium ? false : 'playwright não instalado (npm i playwright)';
 const ROOT = path.join(__dirname, '..', '..');
 const TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png'};
 const WIDTHS = [320, 375, 390, 412, 768, 1024, 1366, 1920];
-const PAGES = [['index.html', 'Facebook'], ['index.html?rede=instagram', 'Instagram'], ['rgi.html', 'RGI']];
+const PAGES = [['index.html?rede=facebook', 'Facebook'], ['index.html?rede=instagram', 'Instagram'], ['rgi.html', 'RGI']];
 let server, base, browser;
 before(async () => {
   if (skip) return;
@@ -71,7 +71,7 @@ for (const w of WIDTHS) for (const [url, nome] of PAGES) {
 
 test('desktop: cabeçalho em toda a largura, menu rente à borda esquerda e conteúdo fluido (sem limite de 1360px)', {skip}, async () => {
   for (const w of [1366, 1920, 2560]) {
-    const {context, page} = await open(w, 'index.html');
+    const {context, page} = await open(w, 'index.html?rede=facebook');
     const g = await page.evaluate(() => { const r = s => document.querySelector(s).getBoundingClientRect(); const wrap = r('.top > .wrap'), nav = r('#app-nav'), main = r('main.wrap'), img = r('.brand img'), toggle = getComputedStyle(document.querySelector('#nav-toggle')).display; return {W: innerWidth, wrapW: wrap.width, wrapL: wrap.left, navL: nav.left, navW: nav.width, mainW: main.width, mainR: main.right, imgH: img.height, toggle}; });
     assert.equal(g.wrapW, g.W, 'cabeçalho ocupa toda a largura'); assert.equal(g.wrapL, 0);
     assert.equal(g.navL, 0); assert.equal(g.navW, 220);
@@ -83,7 +83,7 @@ test('desktop: cabeçalho em toda a largura, menu rente à borda esquerda e cont
 });
 
 test('desktop: menu lateral com Clipping — 48–49px por item, ícones 21px, grupos rotulados, item ativo com borda/fundo de destaque', {skip}, async () => {
-  const {context, page} = await open(1366, 'index.html');
+  const {context, page} = await open(1366, 'index.html?rede=facebook');
   const m = await page.evaluate(() => ({
     labels: [...document.querySelectorAll('.app-nav-label')].map(e => e.textContent.trim()),
     items: [...document.querySelectorAll('#app-nav .nav-item')].map(e => e.querySelector('span').textContent.trim()),
@@ -92,15 +92,15 @@ test('desktop: menu lateral com Clipping — 48–49px por item, ícones 21px, g
     sel: getComputedStyle(document.querySelector('#tab-facebook')).backgroundColor + '|' + getComputedStyle(document.querySelector('#tab-facebook')).borderColor,
     font: getComputedStyle(document.querySelector('#tab-facebook')).fontSize + ' ' + getComputedStyle(document.querySelector('#tab-facebook')).fontWeight
   }));
-  assert.deepEqual(m.labels, ['Redes sociais', 'Inteligência estratégica', 'Prestação de contas', 'Sistema']);
-  assert.deepEqual(m.items, ['Facebook', 'Instagram', 'Análise estratégica', 'Relatórios', 'Indicador RGI', 'Status das coletas']);
+  assert.deepEqual(m.labels, ['Navegação', 'Redes sociais', 'Inteligência estratégica', 'Prestação de contas', 'Sistema']);
+  assert.deepEqual(m.items, ['Visão geral', 'Facebook', 'Instagram', 'Análise estratégica', 'Relatórios', 'Indicador RGI', 'Status das coletas']);
   assert.ok(m.h.every(h => h >= 48 && h <= 49), 'min-height 48px do Clipping (49px com a borda de 1px): ' + m.h.join()); assert.ok(m.icon.every(w => w === 21));
   assert.equal(m.sel, 'rgb(234, 240, 253)|rgb(29, 78, 216)'); assert.equal(m.font, '13px 800');
   await context.close();
 });
 
 test('celular: menu recolhido por padrão, botão com aria-expanded, Enter/Espaço abrem, Esc fecha e devolve o foco, escolher destino fecha', {skip}, async () => {
-  const {context, page} = await open(390, 'index.html');
+  const {context, page} = await open(390, 'index.html?rede=facebook');
   const st = () => page.evaluate(() => ({exp: document.getElementById('nav-toggle').getAttribute('aria-expanded'), hidden: document.getElementById('app-nav').hidden, vis: document.getElementById('app-nav').getBoundingClientRect().height > 0}));
   assert.deepEqual(await st(), {exp: 'false', hidden: true, vis: false});
   await page.focus('#nav-toggle'); await page.keyboard.press('Enter');
@@ -109,8 +109,8 @@ test('celular: menu recolhido por padrão, botão com aria-expanded, Enter/Espa�
   assert.deepEqual(await st(), {exp: 'false', hidden: true, vis: false});
   assert.equal(await page.evaluate(() => document.activeElement.id), 'nav-toggle');
   await page.keyboard.press('Space'); assert.equal((await st()).exp, 'true');
-  assert.equal(await page.evaluate(() => document.activeElement.id), 'tab-facebook', 'ao abrir, o foco vai para o primeiro item do menu');
-  await page.keyboard.press('ArrowDown'); // setas continuam alternando as abas de rede
+  assert.equal(await page.evaluate(() => document.activeElement.textContent.trim()), 'Visão geral', 'ao abrir, o foco vai para o primeiro item do menu (Visão geral, E3)');
+  await page.focus('#tab-facebook'); await page.keyboard.press('ArrowDown'); // setas continuam alternando as abas de rede
   await page.waitForFunction(() => document.body.dataset.network === 'instagram');
   await page.click('#tab-instagram'); assert.equal((await st()).hidden, true, 'escolher destino recolhe o menu');
   await page.click('#nav-toggle'); await page.click('[href="#strategic-analysis"]'); assert.equal((await st()).hidden, true);
@@ -124,7 +124,7 @@ test('celular: menu recolhido por padrão, botão com aria-expanded, Enter/Espa�
 
 test('celular: ao escolher Facebook/Instagram pelo teclado, o foco vai ao título da página após o menu se fechar; Esc devolve o foco ao botão', {skip}, async () => {
   for (const [alvo, titulo, aba] of [['instagram', 'Instagram', '#tab-instagram'], ['facebook', 'Facebook', '#tab-facebook']]) {
-    const {context, page} = await open(390, alvo === 'instagram' ? 'index.html' : 'index.html?rede=instagram');
+    const {context, page} = await open(390, alvo === 'instagram' ? 'index.html?rede=facebook' : 'index.html?rede=instagram');
     await page.focus('#nav-toggle'); await page.keyboard.press('Enter');
     await page.focus(aba); await page.keyboard.press('Enter');
     await page.waitForFunction(t => document.body.dataset.network === t, alvo);
@@ -141,19 +141,19 @@ test('celular: ao escolher Facebook/Instagram pelo teclado, o foco vai ao títul
 });
 
 test('celular: foco no título também funciona com a seleção por clique/toque e no desktop o foco permanece na aba', {skip}, async () => {
-  let {context, page} = await open(390, 'index.html');
+  let {context, page} = await open(390, 'index.html?rede=facebook');
   await page.click('#nav-toggle'); await page.click('#tab-instagram');
   await page.waitForFunction(() => document.body.dataset.network === 'instagram'); await page.waitForTimeout(300);
   assert.equal(await page.evaluate(() => document.activeElement.id), 'page-title');
   await context.close();
-  ({context, page} = await open(1366, 'index.html'));
+  ({context, page} = await open(1366, 'index.html?rede=facebook'));
   await page.click('#tab-instagram'); await page.waitForFunction(() => document.body.dataset.network === 'instagram'); await page.waitForTimeout(300);
   assert.equal(await page.evaluate(() => document.activeElement.id), 'tab-instagram');
   await context.close();
 });
 
 test('celular: alvos do menu com pelo menos 44px de altura e botão de menu com nome acessível', {skip}, async () => {
-  const {context, page} = await open(320, 'index.html');
+  const {context, page} = await open(320, 'index.html?rede=facebook');
   const b = await page.evaluate(() => { const r = document.getElementById('nav-toggle').getBoundingClientRect(); return [r.width, r.height, document.getElementById('nav-toggle').getAttribute('aria-label')]; });
   assert.ok(b[0] >= 44 && b[1] >= 44); assert.equal(b[2], 'Menu de navegação');
   await page.click('#nav-toggle');
@@ -176,13 +176,13 @@ test('links atuais preservados: ?rede=instagram, rgi.html, #strategic-analysis e
 });
 
 test('botão Relatórios do menu continua abrindo o diálogo de relatório', {skip}, async () => {
-  const {context, page} = await open(1366, 'index.html');
+  const {context, page} = await open(1366, 'index.html?rede=facebook');
   await page.click('#btnReportNav'); await page.waitForSelector('#report-dialog[open]');
   await page.keyboard.press('Escape'); await context.close();
 });
 
 for (const w of WIDTHS) test(`acessibilidade: axe WCAG 2.2 AA em ${w}px (menu aberto no celular)`, {skip: skip || (axeSource ? false : 'axe-core não instalado')}, async () => {
-  for (const url of ['index.html', 'rgi.html']) {
+  for (const url of ['index.html?rede=facebook', 'rgi.html']) {
     const {context, page} = await open(w, url);
     if (w <= 850) await page.click('#nav-toggle');
     await page.addScriptTag({content: axeSource});
@@ -194,7 +194,7 @@ for (const w of WIDTHS) test(`acessibilidade: axe WCAG 2.2 AA em ${w}px (menu ab
 
 test('fonte: Montserrat carregada e fonte alternativa (Arial) — sem rolagem horizontal nem corte nas duas situações', {skip: skip || (fontDir ? false : '@fontsource/montserrat não instalado (npm i @fontsource/montserrat)')}, async () => {
   for (const montserrat of [true, false]) for (const w of [320, 390, 1024, 1920]) {
-    const {context, page} = await open(w, 'index.html', {montserrat});
+    const {context, page} = await open(w, 'index.html?rede=facebook', {montserrat});
     const f = await page.evaluate(() => ({ok: [...document.fonts].some(x => x.family.replace(/"/g, '') === 'Montserrat' && x.status === 'loaded'), fam: getComputedStyle(document.querySelector('#tab-facebook')).fontFamily}));
     assert.equal(f.ok, montserrat, 'Montserrat ' + (montserrat ? 'deveria estar' : 'não deveria estar') + ' carregada');
     assert.match(f.fam, /Montserrat.*Arial/);

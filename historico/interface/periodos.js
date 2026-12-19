@@ -19,6 +19,15 @@
     'anterior': 'Período imediatamente anterior',
     'ano-anterior': 'Mesmo período do ano anterior'
   };
+  /* Rótulos curtos das comparações, adaptados ao tipo de período (campo de seleção legível sem corte). */
+  const NOMES_MODO_CURTO = {
+    trimestre: {'nenhuma': 'Sem comparação', 'anterior': 'Trimestre anterior', 'ano-anterior': 'Mesmo trimestre do ano anterior'},
+    mes: {'nenhuma': 'Sem comparação', 'anterior': 'Mês anterior', 'ano-anterior': 'Mesmo mês do ano anterior'},
+    ano: {'nenhuma': 'Sem comparação', 'anterior': 'Ano anterior', 'ano-anterior': 'Ano anterior'}
+  };
+  function rotuloComparacao(modo, tipo) {
+    return (NOMES_MODO_CURTO[tipo] || NOMES_MODO_CURTO.trimestre)[modo] || NOMES_MODO[modo] || '';
+  }
   const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
@@ -238,7 +247,7 @@
   }
 
   return {
-    ANO_MINIMO, TIPOS, MODOS, NOMES_MODO, MOTIVOS, MESES,
+    ANO_MINIMO, TIPOS, MODOS, NOMES_MODO, NOMES_MODO_CURTO, rotuloComparacao, MOTIVOS, MESES,
     bissexto, diasNoMes, criar, valido, limites, totalDias, anterior, anoAnterior, situacao, decorrido, observado,
     chave, igual, rotulo, rotuloCurto, resolverComparacao, variacao, formatarPct, formatarAbs, lerURL, serializarURL, controlesVisiveis
   };

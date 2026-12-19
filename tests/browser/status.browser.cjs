@@ -101,7 +101,8 @@ test('painel: sem 404 esperados com catálogo; com catálogo ausente/inválido/v
     await r.context.close();
   }
   const velho = await abrir('index.html', {catalogo: c => ({...c, gerado_em: '2026-11-01T00:00:00Z'}), relogio: doDia()});
-  await velho.page.waitForSelector('.stat-card'); assert.deepEqual(velho.errors, []); await velho.context.close();
+  await velho.page.waitForSelector('.vg-card'); assert.deepEqual(velho.errors, []);   // página inicial = Visão geral (E3): catálogo velho = faixa em atenção (nunca "tudo atualizado"), sem erro
+  assert.equal(await velho.page.getAttribute('.vg-status', 'data-estado'), 'atencao'); assert.match(await velho.page.textContent('.vg-status'), /requer atenção/); await velho.context.close();
 });
 
 test('status.html com catálogo indisponível: aviso claro, sem falha inventada, painel intacto', {skip}, async () => {
