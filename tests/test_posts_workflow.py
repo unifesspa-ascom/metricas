@@ -16,10 +16,6 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-# Os scripts protegidos são importados do repositório temporário do teste; sem isto o Python grava __pycache__ ali
-# e a verificação de repositório limpo acusa 'dirty_repository' quando a suíte roda sem -B / PYTHONDONTWRITEBYTECODE.
-sys.dont_write_bytecode = True
-
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("posts_guard", ROOT / "scripts/posts_workflow_guard.py")
 guard = importlib.util.module_from_spec(spec)
@@ -76,6 +72,10 @@ class GuardTests(unittest.TestCase):
         self.stack.enter_context(patch("socket.socket.connect", side_effect=AssertionError("Network forbidden")))
         self.stack.enter_context(patch("socket.create_connection", side_effect=AssertionError("Network forbidden")))
         self.stack.enter_context(patch("requests.sessions.Session.request", side_effect=AssertionError("Network forbidden")))
+        # Os scripts protegidos são importados do repositório temporário; sem isto o Python grava __pycache__ ali e o guard
+        # acusa 'dirty_repository' quando a suíte roda sem -B. Escopo limitado a cada teste; o valor anterior é restaurado
+        # ao final, inclusive em caso de exceção (ExitStack).
+        self.stack.enter_context(patch.object(sys, "dont_write_bytecode", True))
         self.stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
         self.stack.enter_context(contextlib.redirect_stderr(io.StringIO()))
         self.stack.enter_context(patch.dict(os.environ, {
