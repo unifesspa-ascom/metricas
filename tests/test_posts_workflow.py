@@ -16,6 +16,10 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
+# Os scripts protegidos são importados do repositório temporário do teste; sem isto o Python grava __pycache__ ali
+# e a verificação de repositório limpo acusa 'dirty_repository' quando a suíte roda sem -B / PYTHONDONTWRITEBYTECODE.
+sys.dont_write_bytecode = True
+
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("posts_guard", ROOT / "scripts/posts_workflow_guard.py")
 guard = importlib.util.module_from_spec(spec)
