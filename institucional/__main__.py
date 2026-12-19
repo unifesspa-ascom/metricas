@@ -1,0 +1,50 @@
+"""CLI: python -m institucional {migrar|importar|manifesto|verificar} — somente banco local/teste por padrão."""
+import argparse
+import datetime as dt
+import json
+import pathlib
+import sys
+
+from . import db, importadores as imp, integridade
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="institucional")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for c in ("migrar", "importar"):
+        p = sub.add_parser(c); p.add_argument("--dsn", required=True)
+    sub.choices["importar"].add_argument("--raiz", default=".")
+    sub.choices["importar"].add_argument("--insights-dir", help="pasta com os CSV do Meta Insights (privada)")
+    sub.choices["importar"].add_argument("--observado-em", default="2026-12-18")
+    m = sub.add_parser("manifesto"); m.add_argument("--raiz", default="."); m.add_argument("--saida", default=f"{integridade.PRIVATE_DIR}/manifesto.json")
+    v = sub.add_parser("verificar"); v.add_argument("--raiz", default="."); v.add_argument("--manifesto", default=f"{integridade.PRIVATE_DIR}/manifesto.json")
+    a = ap.parse_args(argv)
+    if a.cmd in ("migrar", "importar"):
+        db.guard_production(a.dsn)
+    if a.cmd == "manifesto":
+        mf = integridade.build_manifest(a.raiz, ["historico/data/*.json", "dados/*.json"])
+        print(integridade.write_manifest(mf, a.saida), len(mf["files"]), "arquivos")
+    elif a.cmd == "verificar":
+        r = integridade.verify_manifest(a.raiz, json.loads(pathlib.Path(a.manifesto).read_text()))
+        print(json.dumps(r, ensure_ascii=False)); return 0 if r["ok"] else 1
+    elif a.cmd == "migrar":
+        print(db.apply_migrations(db.connect(a.dsn)))
+    else:
+        conn = db.connect(a.dsn); cur = conn.cursor(); root = pathlib.Path(a.raiz)
+        obs = dt.datetime.fromisoformat(a.observado_em).replace(tzinfo=dt.timezone.utc)
+        out = {}
+        for f, net, kind in (("facebook.json", "facebook", "feed"), ("instagram-posts.json", "instagram", "feed"), ("instagram-stories.json", "instagram", "story")):
+            out[f] = imp.import_workbook_json(cur, root / "historico/data" / f, net, kind, dt.datetime(2026, 11, 14, tzinfo=dt.timezone.utc))
+        out["metricool-publicacoes"] = imp.import_metricool_publications(cur, root / "historico/data/metricool-publicacoes-2026-q4.json", obs)
+        for q in (1, 2, 3, 4):
+            out[f"collabs-q{q}"] = imp.import_metricool_collabs(cur, root / f"historico/data/metricool-collabs-2026-q{q}.json", obs)
+        out["graph-posts"] = imp.import_graph_posts(cur, root / "dados/posts.json", obs)
+        if a.insights_dir:
+            for p in sorted(pathlib.Path(a.insights_dir).glob("insights_*.csv")):
+                out[p.name] = imp.import_insights_csv(cur, p, "facebook" if "facebook" in p.name else "instagram", obs)
+        conn.commit(); print(json.dumps(out, ensure_ascii=False, default=str, indent=1))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

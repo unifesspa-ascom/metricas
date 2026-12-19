@@ -24,3 +24,13 @@ sem autorização expressa (`institucional/db.py::guard_production`).
 python -B -m unittest tests.test_institucional_protecao   # sobe um Postgres temporário; usa psycopg2
 ```
 Sem PostgreSQL/psycopg2 os testes de banco são ignorados (skip).
+
+## Importadores (PR 2/3)
+`python -m institucional importar --dsn <banco local/teste> --raiz . [--insights-dir <pasta privada>]`
+- Lote bruto preservado (hash, período, registros); **mesmo arquivo = `duplicate_skipped`**; período sobreposto com conteúdo diferente = `overlap_detected`; lacunas de datas = `incomplete_detected`.
+- Insights: vazios ficam `unavailable`, negativos preservados; a série vigente usa o lote mais recente **sem apagar o anterior**, e um lote vazio não substitui valor válido.
+- Planilha histórica: horários do Pacífico comprovados para posts (convertidos para `America/Belem`, original preservado); **stories não são convertidos** (fuso não comprovado).
+- Deduplicação por `shortcode` do link entre planilha, Metricool, colaborações e Graph.
+- Colaborações: `collab_third_party`; mesmo colaborador+data+tipo com IDs distintos → `inclusion_status='under_review'` (fora dos totais até conferência).
+- `impressions` ≠ `views`; `reactions` da planilha fica em `reactions_export` (não homologado).
+- `python -m institucional manifesto|verificar`: manifesto com hash dos arquivos históricos, gravado em `.institucional-privado/` (ignorado pelo Git).
