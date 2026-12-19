@@ -31,7 +31,7 @@ jobs:
         with:
           python-version: '3.11'
       - name: Instalar dependências de teste
-        run: python -m pip install requests openpyxl pyyaml
+        run: python -m pip install requests openpyxl pyyaml psycopg2-binary
       - name: Testes Node (interface, relatórios, integridade dos dados)
         run: node --test tests/*.cjs
       - name: Testes Python (coletores, guards, workflows)
