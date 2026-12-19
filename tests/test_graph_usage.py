@@ -283,10 +283,30 @@ class ResumoCatalogo(unittest.TestCase):
         d = {"runs": [self.run_("2026-12-19T10:00:00+00:00", self.mu(0))]}
         self.assertEqual(gc.resumo_uso_api(d)["categorias"]["app"]["call_count_max"], 0)
 
+    def test_historico_anterior_sem_medicao_fica_nd_sem_inventar_valores(self):
+        # fixture estavel: execucoes anteriores ao monitoramento nao possuem medicao
+        legado = {"runs": [{"finished_at": "2026-12-19T10:00:00+00:00"}, {"finished_at": "2026-12-19T09:00:00+00:00"}]}
+        r = gc.resumo_uso_api(legado)
+        self.assertEqual(r["execucoes_com_medicao"], 0)
+        self.assertIsNone(r["ultima_medicao"])
+        self.assertIsNone(r["maior_percentual"])
+        self.assertEqual(r["nivel"], "nd")
+
     def test_inventario_real_atual_e_compativel(self):
+        # arquivo dinamico (muda a cada coleta): valida compatibilidade e consistencia, nao contagens fixas
         real = json.loads((ROOT / "dados" / "stories.json").read_text(encoding="utf-8"))
         r = gc.resumo_uso_api(real)
-        self.assertEqual(r["execucoes_com_medicao"], 0)      # historico anterior: N/D, sem inventar valores
+        self.assertGreaterEqual(r["execucoes_com_medicao"], 0)
+        self.assertLessEqual(r["execucoes_com_medicao"], r["execucoes_janela"])
+        self.assertLessEqual(r["respostas_com_cabecalho"], r["respostas_total"])
+        self.assertIn(r["cobertura"], ("integral", "parcial", "nenhuma"))
+        if r["execucoes_com_medicao"] == 0:
+            self.assertIsNone(r["ultima_medicao"])
+            self.assertIsNone(r["maior_percentual"])   # N/D: nunca inventar valores
+        else:
+            self.assertIsNotNone(r["ultima_medicao"])
+            self.assertIsNotNone(r["maior_percentual"])
+            self.assertGreaterEqual(r["maior_percentual"], 0)
 
     def test_catalogo_gerado_traz_uso_api_so_para_stories(self):
         arquivos = gc.inventariar_arquivos(ROOT, esquemas=())
