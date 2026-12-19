@@ -127,7 +127,8 @@ begin
 end $$;
 
 -- 5) Visões: última medição válida e série diária sem substituir válido por vazio.
-create or replace view inst_core.last_valid_measurement as
+drop view if exists inst_core.last_valid_measurement;
+create view inst_core.last_valid_measurement as
 select distinct on (publication_id, metric) publication_id, metric, value, observed_at, source
 from inst_core.measurement where availability = 'observed'
 order by publication_id, metric, observed_at desc;
