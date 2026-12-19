@@ -16,10 +16,12 @@ def main(argv=None):
     sub.choices["importar"].add_argument("--raiz", default=".")
     sub.choices["importar"].add_argument("--insights-dir", help="pasta com os CSV do Meta Insights (privada)")
     sub.choices["importar"].add_argument("--observado-em", default="2026-12-18")
+    pl = sub.add_parser("planilha"); pl.add_argument("--dsn", required=True); pl.add_argument("--saida", required=True); pl.add_argument("--variante", default="interna", choices=["interna", "publica"])
+    sm = sub.add_parser("semear"); sm.add_argument("--dsn", required=True)
     m = sub.add_parser("manifesto"); m.add_argument("--raiz", default="."); m.add_argument("--saida", default=f"{integridade.PRIVATE_DIR}/manifesto.json")
     v = sub.add_parser("verificar"); v.add_argument("--raiz", default="."); v.add_argument("--manifesto", default=f"{integridade.PRIVATE_DIR}/manifesto.json")
     a = ap.parse_args(argv)
-    if a.cmd in ("migrar", "importar"):
+    if a.cmd in ("migrar", "importar", "planilha", "semear"):
         db.guard_production(a.dsn)
     if a.cmd == "manifesto":
         mf = integridade.build_manifest(a.raiz, ["historico/data/*.json", "dados/*.json"])
@@ -27,6 +29,14 @@ def main(argv=None):
     elif a.cmd == "verificar":
         r = integridade.verify_manifest(a.raiz, json.loads(pathlib.Path(a.manifesto).read_text()))
         print(json.dumps(r, ensure_ascii=False)); return 0 if r["ok"] else 1
+    elif a.cmd == "planilha":
+        from . import planilha
+        if a.variante == "interna":
+            integridade.assert_private_path(a.saida)  # a versão interna nunca vai para o repositório público
+        conn = db.connect(a.dsn); print(planilha.generate(conn.cursor(), a.saida, a.variante))
+    elif a.cmd == "semear":
+        from . import ocorrencias
+        conn = db.connect(a.dsn); n = ocorrencias.seed(conn.cursor()); conn.commit(); print(n, "ocorrências registradas")
     elif a.cmd == "migrar":
         print(db.apply_migrations(db.connect(a.dsn)))
     else:

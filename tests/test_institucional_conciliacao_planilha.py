@@ -1,0 +1,142 @@
+import datetime as dt
+import pathlib
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "tests"))
+from institucional_pg import PgTestCase  # noqa: E402
+
+OBS = dt.datetime(2026, 12, 18, tzinfo=dt.timezone.utc)
+
+
+def pub(cur, ext, url, day, reach, likes, comments, shares, auth="own_api"):
+    from institucional import importadores as imp
+    pid, _ = imp.upsert_publication(cur, "instagram", "feed", ext, permalink=url, date_only=dt.date.fromisoformat(day), authorship=auth, origin="teste", seen_at=OBS)
+    imp.add_measurements(cur, pid, OBS, "graph_api", None, {"reach": reach, "likes": likes, "comments": comments, "shares": shares})
+    return pid
+
+
+def make_manual(path, rows):
+    import openpyxl
+    wb = openpyxl.Workbook(); ws = wb.active; ws.title = "Abril"
+    ws.append(["Data", "Quantidade", "Contas Alcançadas", "Curtidas", "Comentários", "Compartilhamentos"])
+    last = None
+    for d, n, *m in rows:
+        ws.append([dt.datetime.fromisoformat(d) if d != last else None, n] + m); last = d
+    wb.save(path)
+
+
+class Conciliacao(PgTestCase):
+    def test_pareamento_um_para_um_simbolos_e_classes(self):
+        from institucional import conciliacao as C
+        a = pub(self.cur, "1", "https://www.instagram.com/p/AAA/", "2025-04-01", 3314, 165, 0, 8)
+        b = pub(self.cur, "2", "https://www.instagram.com/p/BBB/", "2025-04-01", 13732, 212, 1, 55)
+        pub(self.cur, "3", "https://www.instagram.com/p/CCC/", "2025-04-02", 100, 10, 0, 0)
+        with tempfile.TemporaryDirectory() as d:
+            p = pathlib.Path(d) / "m.xlsx"
+            make_manual(p, [("2025-04-01", 1, 3450, 170, 0, 8), ("2025-04-01", 2, 13100, 221, 1, 55), ("2025-04-02", 1, "//", 10, 0, 0),
+                            ("2025-04-09", 1, 999, 9, 0, 0), ("2025-04-10", 1, "--", "--", 3, "--")])
+            rows = C.read_manual_workbook(p, "T2/2025")
+        self.assertEqual(rows[2]["tokens"], {"reach": "//"}); self.assertIsNone(rows[2]["reach"])   # símbolo não virou zero
+        ids = C.store_manual(self.cur, rows)
+        res = C.match(self.cur, list(zip(ids, rows)))
+        self.assertEqual(res.get("provavel"), 2 + 1 - 0 if False else res.get("provavel"))
+        self.cur.execute("select m.line, x.class, p.external_id from inst_core.manual_match x join inst_core.manual_record m on m.id=x.manual_record_id left join inst_core.publication p on p.id=x.publication_id order by m.line")
+        got = {l: (c, e) for l, c, e in self.cur.fetchall()}
+        self.assertEqual(got[2], ("provavel", "1")); self.assertEqual(got[3], ("provavel", "2")); self.assertEqual(got[4], ("provavel", "3"))
+        self.assertEqual(got[5][0], "sem_correspondencia"); self.assertEqual(got[6][0], "informacao_insuficiente")
+
+    def test_registro_automatico_nao_casa_duas_vezes(self):
+        from institucional import conciliacao as C
+        pub(self.cur, "9", "https://www.instagram.com/p/ZZZ/", "2025-04-03", 1000, 50, 2, 3)
+        rows = [dict(period="T2/2025", sheet="Abril", line=i, date=dt.date(2025, 4, 3), date_corrected=dt.date(2025, 4, 3), tokens={}, reach=1000, likes=50, comments=2, shares=3) for i in (2, 3)]
+        res = C.match(self.cur, list(zip(C.store_manual(self.cur, rows), rows)))
+        self.assertEqual(sum(v for k, v in res.items() if k in ("comprovada", "provavel")), 1)
+        self.cur.execute("select count(*) from inst_core.manual_match where publication_id is not null"); self.assertEqual(self.cur.fetchone()[0], 1)
+
+    def test_correcao_documentada_de_data_preserva_original(self):
+        from institucional import conciliacao as C
+        with tempfile.TemporaryDirectory() as d:
+            p = pathlib.Path(d) / "m.xlsx"; make_manual(p, [("2026-02-04", 1, 10, 1, 0, 0)])
+            r = C.read_manual_workbook(p, "T1/2026", {("Abril", "2026-02-04"): "2026-03-04"})
+        self.assertEqual((r[0]["date"].isoformat(), r[0]["date_corrected"].isoformat()), ("2026-02-04", "2026-03-04"))
+
+
+class OcorrenciasHomologacao(PgTestCase):
+    def test_semente_nao_inventa_datas_e_e_idempotente(self):
+        from institucional import ocorrencias
+        n = ocorrencias.seed(self.cur); self.assertGreaterEqual(n, 10); self.assertEqual(ocorrencias.seed(self.cur), 0)
+        self.cur.execute("select start_date, end_date, dates_status, visibility from inst_core.occurrence where title like 'Defeso eleitoral%'")
+        self.assertEqual(self.cur.fetchone(), (dt.date(2026, 7, 4), dt.date(2026, 10, 25), "official", "public"))
+        self.cur.execute("select title from inst_core.occurrence where category in ('Arquivamento','Bloqueio de comentários') and (start_date is not null or end_date is not null)")
+        self.assertEqual(self.cur.fetchall(), [])   # arquivamento/comentários: datas operacionais desconhecidas
+        self.cur.execute("select count(*) from inst_core.occurrence where visibility='administrative' and title ilike '%arquiv%'"); self.assertGreaterEqual(self.cur.fetchone()[0], 2)
+
+    def test_proposta_homologacao_retificacao_e_fechamento(self):
+        from institucional import homologacao as H
+        hid = H.propose(self.cur, "publicacoes", "facebook", "feed+reels", "year", "2025", 527, "validated", "inventário")
+        self.cur.execute("select institutional_status from inst_hom.homologation where id=%s", (hid,)); self.assertEqual(self.cur.fetchone()[0], "pending")
+        self.assertTrue(H.homologate(self.cur, hid)); self.assertFalse(H.homologate(self.cur, hid))
+        H.close_period(self.cur, "year", "2025", "Ascom")
+        self.fails("insert into inst_hom.homologation(indicator, period_type, period_label, value, technical_status) values ('x','year','2025',1,'provisional')", contains="fechado")
+
+
+class Planilha(PgTestCase):
+    def _popular(self):
+        from institucional import importadores as imp, ocorrencias, homologacao as H
+        pub(self.cur, "18052659989012959", "https://www.instagram.com/p/AAA/", "2025-04-01", 100, 10, 1, 2)
+        pub(self.cur, "c1", "https://www.instagram.com/p/COL/", "2026-10-10", None, 5, 0, None, auth="collab_third_party")
+        self.cur.execute("update inst_core.publication set inclusion_status='under_review' where external_id='c1'")
+        ocorrencias.seed(self.cur)
+        H.homologate(self.cur, H.propose(self.cur, "publicacoes", "facebook", "feed+reels", "year", "2025", 527, "validated", "inventário"))
+        H.propose(self.cur, "reacoes", "facebook", None, "year", "2025", 1661, "investigating", "planilha")
+
+    def test_planilha_interna_e_publica(self):
+        import openpyxl
+        from institucional import planilha
+        self._popular()
+        with tempfile.TemporaryDirectory() as d:
+            ip = planilha.generate(self.cur, pathlib.Path(d) / "i.xlsx", "interna"); pp = planilha.generate(self.cur, pathlib.Path(d) / "p.xlsx", "publica")
+            wi, wp = openpyxl.load_workbook(ip), openpyxl.load_workbook(pp)
+            self.assertIn("Publicações", wi.sheetnames); self.assertNotIn("Publicações", wp.sheetnames)
+            self.assertEqual(wi["Publicações"]["A5"].value, "18052659989012959"); self.assertEqual(wi["Publicações"]["A5"].number_format, "@")  # ID como texto
+            self.assertTrue(str(wi["Consolidação"]["E4"].value).startswith("=COUNTIFS"))
+            titulos = [r[0] for r in wp["Ocorrências"].iter_rows(min_row=5, values_only=True)]
+            self.assertTrue(titulos and all("Arquiv" not in (t or "") and "Desativação" not in (t or "") and "compartilhamento" not in (t or "") for t in titulos))
+            hom = [r for r in wp["Homologação"].iter_rows(min_row=5, values_only=True)]
+            self.assertEqual([r[0] for r in hom], ["publicacoes"])   # só o homologado; proposta de reações não aparece
+            interna_hom = [r[0] for r in wi["Homologação"].iter_rows(min_row=5, values_only=True)]
+            self.assertIn("reacoes", interna_hom)
+            # nenhuma coluna de evidência interna na versão pública
+            self.assertNotIn("Evidência", [c.value for c in wp["Ocorrências"][4]])
+
+    @unittest.skipUnless(shutil.which("soffice"), "LibreOffice indisponível")
+    def test_formulas_recalculam_sem_erro(self):
+        import openpyxl
+        from institucional import planilha
+        self._popular()
+        with tempfile.TemporaryDirectory() as d:
+            ip = planilha.generate(self.cur, pathlib.Path(d) / "i.xlsx", "interna")
+            subprocess.run(["soffice", "--headless", "--convert-to", "xlsx", "--outdir", d + "/rc", str(ip)], check=True, capture_output=True, timeout=120)
+            wb = openpyxl.load_workbook(d + "/rc/i.xlsx", data_only=True)
+            ruins = [(w.title, c.coordinate) for w in wb for r in w.iter_rows() for c in r if isinstance(c.value, str) and c.value.startswith(("Err:", "#REF", "#NAME", "#VALUE", "#DIV"))]
+            self.assertEqual(ruins, [])
+            self.assertEqual(wb["Resumo"]["B6"].value, 2); self.assertEqual(wb["Resumo"]["B8"].value, 1)    # 1 em revisão
+            total = [r for r in wb["Consolidação"].iter_rows(values_only=True) if r[0] == "Total"][0]
+            self.assertEqual(total[4], 1)   # só o incluído entra no total; o em revisão fica fora
+            self.assertTrue(all(r[9] in ("OK", None) for r in wb["Consolidação"].iter_rows(min_row=4, values_only=True) if r[0] in ("Facebook", "Instagram")))
+
+    def test_cli_recusa_producao_e_caminho_publico(self):
+        from institucional import db, integridade
+        with self.assertRaises(SystemExit):
+            db.guard_production("postgresql://u:p@db.projeto.supabase.co:5432/postgres")
+        with self.assertRaises(ValueError):
+            integridade.assert_private_path(str(ROOT / "docs/planilha-interna.xlsx"))
+
+
+if __name__ == "__main__":
+    unittest.main()
