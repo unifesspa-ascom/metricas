@@ -16,3 +16,12 @@ A interface deve consumir apenas as funções de consolidação acima. A integra
 
 ## Reversão
 `git revert` do merge; em banco já migrado, a 006 só acrescenta objetos (remoção por `drop` dos novos objetos; dados anteriores intactos).
+
+## Ajustes da revisão independente (mesma migração 006)
+
+- **Coluna "Seguidores" dos Insights**: mantida como indicador de **definição provisória** (`followers_flow_provisional`). Nos dias comparados coincide com "conquistados" das ferramentas e não com o saldo, mas não há documentação oficial que a confirme; por isso não é somada, não é convertida em saldo/conquistados e não pode ser homologada. Disponibilidade do dado (confirmada) é registrada separada da confirmação do significado (provisório). Evidências ficam em `definition_evidence`.
+- **Proteção de agregação**: não existe mais atalho para método ausente. Novas homologações exigem método válido; somas exigem métrica do dicionário com agregação permitida na vigência; "valor oficial da janela" exige observação compatível (rede, métrica, fonte, período e valor); contagens exigem critério de unicidade; método manual exige evidência (e tratamento institucional específico para métricas não aditivas); cobertura parcial nunca é "validada". Registros anteriores à 006 permanecem como `legado`, sem homologação automática. Criação, transição de estado, retificação e decisão de publicação são revalidadas.
+- **Cobertura parcial**: `consolidate_publications` devolve elegíveis, com e sem medição válida, percentual, situação (`completo`, `parcial`, `indisponivel`, `inventario_vazio`, `nd`, `definicao_mista`), motivo, situação do inventário e ressalva. Parcial nunca é apresentado como total; cobertura da métrica é distinta da completude do inventário.
+- **Dicionário e histórico**: consolidações usam a versão da definição vigente no período; janelas que cruzam versões retornam `definicao_mista`; registros sem definição original comprovada mantêm ressalva.
+- **Planilha interna**: novas abas "Cobertura das métricas" e "Evidências de definição".
+- **Testes**: Python deve ser executado com `PYTHONDONTWRITEBYTECODE=1` (ou `python -B`), como no CI; sem isso, `tests/test_posts_workflow.py` falha porque o Python grava `__pycache__` no repositório temporário do teste e o guard enxerga árvore suja. Falha preexistente, independe desta migração.

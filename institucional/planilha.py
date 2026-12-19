@@ -213,6 +213,24 @@ def _generate(cur, path, variant, generated_at, comparacao=None):
         _sheet(wb, "Disponibilidade dos indicadores", "Matriz de disponibilidade por indicador, rede, fonte, granularidade e janela",
                ["Indicador", "Rede", "Fonte", "Granularidade", "Janela", "Disponibilidade", "Evidência", "Verificada em"], [list(r) for r in cur.fetchall()],
                [26, 11, 22, 14, 18, 26, 80, 12], sub="Lacunas permanecem n/d; nenhuma estimativa foi usada.")
+        from institucional import agregacao as _A
+        cur.execute("select distinct p.network, m.metric from inst_core.measurement m join inst_core.publication p on p.id=m.publication_id where p.kind<>'story' order by 1,2")
+        pares = cur.fetchall()
+        cob = []
+        for ano in (2025, 2026):
+            for rede, metrica in pares:
+                r = _A.publicacoes(cur, rede, metrica, dt.date(ano, 1, 1), dt.date(ano, 12, 31))
+                cob.append([rede, ano, metrica, r["elegiveis"], r["com_medicao"], r["sem_medicao"], float(r["cobertura_pct"]) if r["cobertura_pct"] is not None else None,
+                            float(r["valor"]) if r["valor"] is not None else None, r["status"], r["inventario"], r["motivo"] or "", r["ressalva"] or ""])
+        _sheet(wb, "Cobertura das métricas", "Cobertura da medição por rede, ano e métrica (feed e reels)",
+               ["Rede", "Ano", "Métrica", "Publicações elegíveis", "Com medição válida", "Sem medição válida", "Cobertura %", "Valor observado", "Situação", "Inventário", "Motivo", "Ressalva"],
+               cob, [11, 7, 20, 12, 12, 12, 10, 14, 16, 14, 70, 50],
+               sub="Valor observado só é total quando a situação é 'completo'. 'parcial' = soma apenas das publicações medidas (não é o total); 'n/d' não é zero. Cobertura da métrica é diferente da completude do inventário.")
+        cur.execute("select metric_key, network, period_description, compared_with, comparable_days, matches_gained, matches_net, divergences, summary, verified_at from inst_core.definition_evidence order by metric_key, network, id")
+        _sheet(wb, "Evidências de definição", "Evidências sobre a definição provisória da coluna 'Seguidores' (Insights)",
+               ["Métrica", "Rede", "Período", "Comparada com", "Dias comparáveis", "Coincide com conquistados", "Coincide com saldo", "Divergências", "Resumo", "Verificada em"],
+               [list(r) for r in cur.fetchall()], [28, 11, 26, 40, 11, 14, 12, 12, 70, 12],
+               sub="Definição PROVISÓRIA: coincide com 'conquistados' nos dias comparados, mas não há documentação oficial que a confirme; não é somada nem homologada.")
         cur.execute("""select f.class, f.status, a.network, a.external_id, b.external_id, f.evidence from inst_core.duplicate_finding f
                        join inst_core.publication a on a.id=f.publication_a join inst_core.publication b on b.id=f.publication_b order by f.class, f.id""")
         pend = [["Duplicidade " + r[0], *r[1:]] for r in cur.fetchall()]

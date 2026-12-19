@@ -117,8 +117,9 @@ class Medicoes(PgTestCase):
 
 class Homologacao(PgTestCase):
     def _hom(self, label="2025", status="homologated", val=527, **kw):
-        self.cur.execute("""insert into inst_hom.homologation(indicator, network, period_type, period_label, value, technical_status, institutional_status, approved_by, approved_at, supersedes_id)
-                            values ('publicacoes','facebook','year',%s,%s,'validated',%s,%s,%s,%s) returning id""",
+        self.cur.execute("""insert into inst_hom.homologation(indicator, network, period_type, period_label, value, technical_status, institutional_status, approved_by, approved_at, supersedes_id,
+                                                  aggregation_method, unique_criterion, coverage_status)
+                            values ('publicacoes','facebook','year',%s,%s,'validated',%s,%s,%s,%s,'contagem','Publicação única por rede e identificador externo','completo') returning id""",
                          (label, val, status, "Ascom" if status == "homologated" else None, "2026-12-19" if status == "homologated" else None, kw.get("sup")))
         return self.cur.fetchone()[0]
 

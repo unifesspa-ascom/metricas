@@ -31,7 +31,7 @@ def mk_occ(cur, title, vis):
 
 
 def mk_hom(cur, homologated):
-    cur.execute("insert into inst_hom.homologation(indicator, period_type, period_label, technical_status) values ('i','year','2026','validated') returning id")
+    cur.execute("insert into inst_hom.homologation(indicator, period_type, period_label, technical_status, aggregation_method, unique_criterion, coverage_status) values ('i','year','2026','validated','contagem','Publicação única por rede e identificador externo','completo') returning id")
     hid = cur.fetchone()[0]
     if homologated:
         cur.execute("update inst_hom.homologation set institutional_status='homologated', approved_by='Ascom (teste)', approved_at=now() where id=%s", (hid,))

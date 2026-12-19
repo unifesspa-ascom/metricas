@@ -8,16 +8,30 @@ class AgregacaoIndevida(Exception):
     pass
 
 
+class ResultadoParcial(Exception):
+    pass
+
+
 def conta(cur, rede, metrica, d1, d2):
     cur.execute("select * from inst_core.consolidate_account(%s,%s,%s,%s)", (rede, metrica, d1, d2))
-    v, st, motivo, metodo = cur.fetchone()
-    return {"valor": v, "status": st, "motivo": motivo, "metodo": metodo}
+    v, st, motivo, metodo, versoes, ressalva = cur.fetchone()
+    return {"valor": v, "status": st, "motivo": motivo, "metodo": metodo, "versoes": versoes, "ressalva": ressalva}
 
 
 def publicacoes(cur, rede, metrica, d1, d2):
+    """Soma entre publicações com cobertura explícita: elegíveis, com medição, sem medição, percentual, situação e inventário.
+    Situações: completo | parcial | indisponivel | inventario_vazio | nd | definicao_mista."""
     cur.execute("select * from inst_core.consolidate_publications(%s,%s,%s,%s)", (rede, metrica, d1, d2))
-    v, st, motivo, n = cur.fetchone()
-    return {"valor": v, "status": st, "motivo": motivo, "publicacoes": n}
+    v, st, motivo, el, com, sem, pct, inv, ress = cur.fetchone()
+    return {"valor": v, "status": st, "motivo": motivo, "elegiveis": el, "com_medicao": com, "sem_medicao": sem,
+            "cobertura_pct": pct, "inventario": inv, "ressalva": ress, "publicacoes": com}
+
+
+def exigir_completo(resultado):
+    """Só um resultado completo pode ser apresentado/homologado como total; parcial e demais situações levantam erro."""
+    if resultado.get("status") != "completo" and resultado.get("status") != "ok":
+        raise ResultadoParcial(f"Resultado {resultado.get('status')}: {resultado.get('motivo')}")
+    return resultado["valor"]
 
 
 def redes(cur, metrica, d1, d2):

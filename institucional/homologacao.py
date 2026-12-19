@@ -12,10 +12,15 @@ def count_inventory(cur, network, kind, year, authorship=None):
     return cur.fetchone()[0]
 
 
-def propose(cur, indicator, network, fmt, period_type, label, value, technical, source, coverage=None, justification=None):
-    """Registra proposta (pendente). Nunca homologa."""
-    cur.execute("""insert into inst_hom.homologation(indicator, network, format, period_type, period_label, value, coverage, technical_status, institutional_status, source, extracted_at, justification)
-                   values (%s,%s,%s,%s,%s,%s,%s,%s,'pending',%s,now(),%s) returning id""", (indicator, network, fmt, period_type, label, value, coverage, technical, source, justification))
+def propose(cur, indicator, network, fmt, period_type, label, value, technical, source, coverage=None, justification=None, *,
+            metric_key=None, method=None, method_evidence=None, treatment=None, unique_criterion=None, coverage_status=None, coverage_pct=None):
+    """Registra proposta (pendente). Nunca homologa. A metodologia (método de agregação, métrica, critério de unicidade,
+    cobertura) é validada no banco no momento da homologação; proposta sem método não pode ser homologada."""
+    cur.execute("""insert into inst_hom.homologation(indicator, network, format, period_type, period_label, value, coverage, technical_status, institutional_status, source, extracted_at, justification,
+                       metric_key, aggregation_method, method_evidence, institutional_treatment, unique_criterion, coverage_status, coverage_pct)
+                   values (%s,%s,%s,%s,%s,%s,%s,%s,'pending',%s,now(),%s,%s,%s,%s,%s,%s,%s,%s) returning id""",
+                (indicator, network, fmt, period_type, label, value, coverage, technical, source, justification,
+                 metric_key, method, method_evidence, treatment, unique_criterion, coverage_status, coverage_pct))
     return cur.fetchone()[0]
 
 
