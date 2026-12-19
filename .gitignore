@@ -1,3 +1,6 @@
 __pycache__/
 *.pyc
 node_modules/
+
+# Base institucional: dados brutos e manifestos privados nunca vão ao repositório publico
+.institucional-privado/
