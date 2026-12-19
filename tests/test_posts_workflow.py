@@ -72,6 +72,10 @@ class GuardTests(unittest.TestCase):
         self.stack.enter_context(patch("socket.socket.connect", side_effect=AssertionError("Network forbidden")))
         self.stack.enter_context(patch("socket.create_connection", side_effect=AssertionError("Network forbidden")))
         self.stack.enter_context(patch("requests.sessions.Session.request", side_effect=AssertionError("Network forbidden")))
+        # Os scripts protegidos são importados do repositório temporário; sem isto o Python grava __pycache__ ali e o guard
+        # acusa 'dirty_repository' quando a suíte roda sem -B. Escopo limitado a cada teste; o valor anterior é restaurado
+        # ao final, inclusive em caso de exceção (ExitStack).
+        self.stack.enter_context(patch.object(sys, "dont_write_bytecode", True))
         self.stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
         self.stack.enter_context(contextlib.redirect_stderr(io.StringIO()))
         self.stack.enter_context(patch.dict(os.environ, {
