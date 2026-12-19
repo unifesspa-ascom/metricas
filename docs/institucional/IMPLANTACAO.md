@@ -42,3 +42,10 @@ Ver `docs/institucional/SUPABASE.md`.
 
 ## Pendências que dependem de decisão
 Ver o relatório da Entrega 1.
+
+## Situação após os merges (19/12/2026)
+Os PRs #50, #47, #48 e #49 foram integrados à `main` por merge commit, com CI verde em cada etapa. Nenhum arquivo de `dados/`, `historico/data/`, `scripts/` ou coletor foi alterado; a única mudança em `.github/workflows` é a dependência `psycopg2-binary` do job de testes. A base **não** foi implantada em nenhum Supabase.
+
+**Planilha pública:** consome somente `inst_hom.public_indicator` e `inst_core.public_occurrence`, gerada com o papel `inst_publico`; uma retificação não herda a autorização de publicação.
+
+**Reversão dos merges:** `git revert -m 1 <merge commit>` na ordem inversa (#49, #48, #47, #50). São arquivos novos; o painel, o RGI e o Status não dependem deles.
