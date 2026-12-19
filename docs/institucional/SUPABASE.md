@@ -26,3 +26,11 @@ Base atual 41 MB para ~2 anos. Crescimento ≈ 20 MB/ano (publicações, mediç�
 
 ## Recomendação
 Não contratar plano pago agora. Preferir **B** (projeto separado gratuito) para validação, por isolar o risco ao painel e ao RGI; se o limite do plano gratuito impedir um segundo projeto, usar **A** apenas com as migrações 001–005 revisadas, o papel `inst_importador` e sem tocar no schema `public`. Contratar o plano Pro (C) quando a base passar a ser a fonte oficial: o ganho é backup diário e ausência de pausa. Em qualquer opção, manter `pg_dump` agendado e guardado fora do projeto. Nenhuma das opções foi executada.
+
+## Requisitos para criar um projeto (nada foi criado)
+- **Disponibilidade do segundo projeto gratuito:** a documentação oficial informa limite de **2 projetos gratuitos ativos por pessoa** (contado para Owners/Admins da organização, em todas as organizações; projetos pausados não contam). Desta organização só se vê 1 projeto; os projetos de outras organizações da mesma conta **não são consultáveis** daqui. Confirmar no painel do Supabase antes de criar.
+- **Região recomendada:** a mesma do projeto atual (América do Sul, São Paulo), por latência e proximidade dos usuários.
+- **Backup independente:** `pg_dump -Fc` diário por workflow agendado com credencial somente-leitura, arquivo cifrado guardado fora do repositório público e do projeto (armazenamento privado da instituição); retenção mínima de 30 dias; verificação semanal por restauração em banco temporário.
+- **Restauração testada:** demonstrada em banco temporário (12 tabelas com contagem e md5 iguais; proteções ativas após restaurar). A restauração em Supabase real só será testada em projeto descartável.
+- **Credenciais:** uma credencial por papel (importador, homologador, leitura administrativa); nenhuma chave de serviço em código ou no navegador; segredos apenas em segredos do GitHub/gestor; rotação a cada 90 dias e ao trocar de responsável; o papel público não tem login.
+- **Alternativa sem segundo projeto:** schemas `inst_*` no projeto atual com os mesmos papéis, sem tocar no schema `public` e com `pg_dump` externo antes de qualquer migração.
