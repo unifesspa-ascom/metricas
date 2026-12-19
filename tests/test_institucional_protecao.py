@@ -14,8 +14,9 @@ def new_pub(cur, ext="100", net="instagram", kind="feed", **kw):
 
 class Esquema(PgTestCase):
     def test_migracoes_idempotentes(self):
-        self.assertEqual(len(self.db.apply_migrations(self.conn)), 2)
-        self.assertEqual(len(self.db.apply_migrations(self.conn)), 2)
+        esperado = [f.name for f in self.db.sql_files()]
+        self.assertEqual(self.db.apply_migrations(self.conn), esperado)
+        self.assertEqual(self.db.apply_migrations(self.conn), esperado)   # reaplicar é seguro
 
     def test_roles_publicos_sem_acesso_ao_bruto(self):
         self.cur.execute("select count(*) from pg_roles where rolname in ('anon','authenticated')")
