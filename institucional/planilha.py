@@ -223,7 +223,7 @@ def _generate(cur, path, variant, generated_at, comparacao=None):
         _sheet(wb, "Pendências de conciliação", "Pendências de conciliação e duplicidade", ["Tipo", "Situação/classe", "Rede/período", "ID A / referência", "ID B / publicação", "Evidência"],
                pend, [28, 22, 14, 26, 26, 90], text_cols=(4, 5), sub="Possíveis duplicidades NÃO são unificadas; dependem de decisão humana.")
         if comparacao:
-            _sheet(wb, "Comparação c/ versão anterior", "Comparação com a versão anterior", ["Rede", "Formato", "Ano", "Trimestre", "Antes", "Depois", "Diferença"],
+            _sheet(wb, "Comparação anterior", "Comparação com a versão anterior", ["Rede", "Formato", "Ano", "Trimestre", "Antes", "Depois", "Diferença"],
                    comparacao, [12, 12, 8, 10, 10, 10, 10], sub="Toda diferença é explicada e rastreável no relatório da migração.")
     # Ocorrências e homologação
     if publica:

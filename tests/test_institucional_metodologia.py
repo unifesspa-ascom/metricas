@@ -273,7 +273,7 @@ class PlanilhaMetodologia(PgTestCase):
         planilha.generate(self.cur, f"{d}/i.xlsx", "interna", comparacao=[["Facebook", "Feed/Reels", 2025, 1, 10, 10, 0]])
         names = openpyxl.load_workbook(f"{d}/i.xlsx").sheetnames
         for n in ("Dicionário de indicadores", "Regras de agregação", "Procedência das fontes", "Disponibilidade dos indicadores", "Pendências de conciliação",
-                  "Hierarquia de fontes", "Comparação c/ versão anterior"):
+                  "Hierarquia de fontes", "Comparação anterior"):
             self.assertIn(n, names)
         self.assertTrue(all(len(n) <= 31 for n in names))
         planilha.generate(self.cur, f"{d}/p.xlsx", "publica")
