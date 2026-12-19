@@ -11586,7 +11586,7 @@
       "published_at": "2026-12-18T13:10:53+00:00",
       "publication_date_brt": "2026-12-18",
       "first_seen_at": "2026-12-18T17:43:19.524197+00:00",
-      "last_seen_at": "2026-12-19T05:10:36.714962+00:00",
+      "last_seen_at": "2026-12-19T12:03:45.052764+00:00",
       "snapshots": [
         {
           "run_id": "495ad5d8d7ff4bff94bddfc8bd5b196b",
@@ -11662,6 +11662,31 @@
             }
           },
           "collected_at": "2026-12-19T05:10:39.272471+00:00"
+        },
+        {
+          "run_id": "d422ddb00817453b84bf49c9e113e85d",
+          "inventory_observation": "complete",
+          "metrics": {
+            "views": {
+              "status": "confirmed",
+              "value": 2271,
+              "api_metric": "views",
+              "api_version": "v26.0",
+              "response_structure": "values",
+              "period": "lifetime",
+              "checked_at": "2026-12-19T12:03:45.819999+00:00"
+            },
+            "reach": {
+              "status": "confirmed",
+              "value": 1892,
+              "api_metric": "reach",
+              "api_version": "v26.0",
+              "response_structure": "values",
+              "period": "lifetime",
+              "checked_at": "2026-12-19T12:03:46.930911+00:00"
+            }
+          },
+          "collected_at": "2026-12-19T12:03:46.930915+00:00"
         }
       ]
     }
@@ -13158,6 +13183,53 @@
       "meta_usage": {
         "schema": 1,
         "observado_em": "2026-12-19T05:10:39.272414+00:00",
+        "respostas": 4,
+        "respostas_com_cabecalho": 4,
+        "respostas_ilegiveis": 0,
+        "app": null,
+        "page": null,
+        "business_use_case": {
+          "respostas": 4,
+          "tipos": {
+            "instagram": {
+              "respostas": 5,
+              "call_count_max": 1,
+              "total_cputime_max": 1,
+              "total_time_max": 1,
+              "tempo_recuperacao_max_min": 0
+            },
+            "pages": {
+              "respostas": 1,
+              "call_count_max": 1,
+              "total_cputime_max": 1,
+              "total_time_max": 1,
+              "tempo_recuperacao_max_min": 0
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "d422ddb00817453b84bf49c9e113e85d",
+      "api_version": "v26.0",
+      "started_at": "2026-12-19T12:03:43.031779+00:00",
+      "listing_status": "complete",
+      "pagination_status": "exhausted",
+      "pages_received": 1,
+      "distinct_stories_observed": 1,
+      "duplicates": 0,
+      "invalid_records": 0,
+      "conflicting_timestamps": 0,
+      "request_limit": 100,
+      "page_limit": 5,
+      "insights_status": "complete",
+      "status": "complete",
+      "finished_at": "2026-12-19T12:03:46.930934+00:00",
+      "requests_used": 4,
+      "issues": [],
+      "meta_usage": {
+        "schema": 1,
+        "observado_em": "2026-12-19T12:03:46.930856+00:00",
         "respostas": 4,
         "respostas_com_cabecalho": 4,
         "respostas_ilegiveis": 0,
