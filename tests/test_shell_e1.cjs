@@ -96,6 +96,8 @@ test('arquivos de dados e coletores não foram tocados pela E1 (somente front-en
   const e6 = new Set(['historico/data/catalogo.json', 'scripts/gerar_catalogo.py', 'scripts/verificar_publicacao.py', '.github/workflows/catalogo.yml']);
   // PR #45 (monitoramento da Graph API) acrescenta, de forma aditiva, a leitura dos cabeçalhos de uso no coletor de stories.
   e6.add('scripts/graph_usage.py'); e6.add('scripts/update_stories.py');
+  // Entrega 1 (base institucional): somente acrescenta psycopg2-binary ao job de testes Python do CI (testes de banco); nenhum coletor/dado de producao.
+  e6.add('.github/workflows/tests.yml');
   for (const f of changed.split('\n').filter(Boolean).filter(f => !e6.has(f)))
     assert.ok(!/^(dados\/|historico\/data\/|scripts\/|\.github\/workflows\/)/.test(f), 'arquivo proibido na E1: ' + f);
 });
