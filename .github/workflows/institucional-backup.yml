@@ -1,0 +1,109 @@
+name: Backup institucional (inativo até autorização)
+
+# NÃO ATIVADO: somente execução manual. O agendamento diário está comentado abaixo e só deve ser habilitado
+# depois que o responsável cadastrar os segredos/variáveis e o ensaio de restauração for aprovado.
+# Nenhuma credencial vive neste repositório: tudo vem de Secrets/Variables do GitHub.
+on:
+  workflow_dispatch:
+  # schedule:
+  #   - cron: '17 6 * * *'   # diário, 06:17 UTC (03:17 em Belém) — habilitar apenas após autorização
+
+permissions:
+  contents: read
+  issues: write   # abrir alerta de falha (independente de qualquer sessão do Claude)
+
+concurrency:
+  group: institucional-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    # Roda somente quando o responsável sinalizar que a configuração está pronta (Variable BACKUP_HABILITADO=sim).
+    if: ${{ vars.BACKUP_HABILITADO == 'sim' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      # Conexão via "Session pooler" do Supabase (IPv4); usuário de LEITURA dedicado ao backup.
+      PGHOST: ${{ secrets.INST_BACKUP_PGHOST }}
+      PGPORT: ${{ secrets.INST_BACKUP_PGPORT }}
+      PGUSER: ${{ secrets.INST_BACKUP_PGUSER }}
+      PGDATABASE: postgres
+      PGPASSWORD: ${{ secrets.INST_BACKUP_PGPASSWORD }}
+      PGSSLMODE: require
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Instalar ferramentas (cliente PostgreSQL 17, age, rclone)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q age rclone postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -q postgresql-client-17
+      - name: Gerar backup criptografado (somente chave pública)
+        run: |
+          mkdir -p "$RUNNER_TEMP/bkp"
+          /usr/lib/postgresql/17/bin/pg_dump --version
+          PATH="/usr/lib/postgresql/17/bin:$PATH" python -B -m institucional backup --saida "$RUNNER_TEMP/bkp" --destinatario "${{ vars.BACKUP_AGE_PUBLIC_KEY }}"
+      - name: Enviar ao Google Drive institucional e aplicar retenção
+        env:
+          GDRIVE_SA_JSON: ${{ secrets.GDRIVE_BACKUP_SA_JSON }}
+          GDRIVE_FOLDER_ID: ${{ secrets.GDRIVE_BACKUP_FOLDER_ID }}
+        run: |
+          umask 077
+          printf '%s' "$GDRIVE_SA_JSON" > "$RUNNER_TEMP/sa.json"
+          export RCLONE_CONFIG_DRIVE_TYPE=drive RCLONE_CONFIG_DRIVE_SCOPE=drive RCLONE_CONFIG_DRIVE_SERVICE_ACCOUNT_FILE="$RUNNER_TEMP/sa.json" RCLONE_CONFIG_DRIVE_ROOT_FOLDER_ID="$GDRIVE_FOLDER_ID"
+          rclone copy "$RUNNER_TEMP/bkp" drive: --checksum
+          rclone lsf drive: --files-only | grep -E '^inst-[0-9TZ]+\.dump\.age$' | sort > "$RUNNER_TEMP/remoto.txt"
+          python -B - <<'PY' > "$RUNNER_TEMP/remover.txt"
+          import os, sys
+          sys.path.insert(0, '.')
+          from institucional import backup
+          nomes = open(os.environ['RUNNER_TEMP'] + '/remoto.txt').read().split()
+          print('\n'.join(backup.politica_retencao(nomes)['remover']))
+          PY
+          while read -r f; do [ -n "$f" ] && rclone deletefile "drive:$f" && rclone deletefile "drive:$f.json"; done < "$RUNNER_TEMP/remover.txt"
+          rm -f "$RUNNER_TEMP/sa.json"
+      - name: Alerta de falha (issue)
+        if: ${{ failure() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create --repo "${{ github.repository }}" --title "Falha no backup institucional ($(date -u +%F))" \
+            --body "O backup institucional falhou. Veja a execução: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+
+  verificar-frescor:
+    # Alerta independente: se não houver backup recente no Drive, abre issue (rodar após o backup ou em horário próprio).
+    if: ${{ vars.BACKUP_HABILITADO == 'sim' }}
+    needs: backup
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Conferir idade do backup mais recente
+        env:
+          GDRIVE_SA_JSON: ${{ secrets.GDRIVE_BACKUP_SA_JSON }}
+          GDRIVE_FOLDER_ID: ${{ secrets.GDRIVE_BACKUP_FOLDER_ID }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sudo apt-get install -y -q rclone
+          umask 077; printf '%s' "$GDRIVE_SA_JSON" > "$RUNNER_TEMP/sa.json"
+          export RCLONE_CONFIG_DRIVE_TYPE=drive RCLONE_CONFIG_DRIVE_SCOPE=drive RCLONE_CONFIG_DRIVE_SERVICE_ACCOUNT_FILE="$RUNNER_TEMP/sa.json" RCLONE_CONFIG_DRIVE_ROOT_FOLDER_ID="$GDRIVE_FOLDER_ID"
+          rclone lsf drive: --files-only | grep -E '^inst-[0-9TZ]+\.dump\.age$' | sort > "$RUNNER_TEMP/remoto.txt"
+          rm -f "$RUNNER_TEMP/sa.json"
+          python -B - <<'PY' || gh issue create --repo "${{ github.repository }}" --title "Backup institucional desatualizado ($(date -u +%F))" --body "Nenhum backup com menos de 36 horas encontrado no Drive institucional."
+          import datetime as dt, os, sys
+          sys.path.insert(0, '.')
+          from institucional import backup
+          nomes = open(os.environ['RUNNER_TEMP'] + '/remoto.txt').read().split()
+          datas = [backup._data(n) for n in nomes if backup._data(n)]
+          sys.exit(0 if backup.frescor(datas, dt.datetime.now(dt.timezone.utc)) else 1)
+          PY

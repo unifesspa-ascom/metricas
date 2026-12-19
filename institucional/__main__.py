@@ -16,6 +16,8 @@ def main(argv=None):
     sub.choices["importar"].add_argument("--raiz", default=".")
     sub.choices["importar"].add_argument("--insights-dir", help="pasta com os CSV do Meta Insights (privada)")
     sub.choices["importar"].add_argument("--observado-em", default="2026-12-18")
+    bk = sub.add_parser("backup"); bk.add_argument("--saida", required=True); bk.add_argument("--destinatario", required=True, help="chave PÚBLICA age (age1...)")
+    bk.add_argument("--agora", help="ISO-8601 UTC (testes)")
     pl = sub.add_parser("planilha"); pl.add_argument("--dsn", required=True); pl.add_argument("--saida", required=True); pl.add_argument("--variante", default="interna", choices=["interna", "publica"])
     sm = sub.add_parser("semear"); sm.add_argument("--dsn", required=True)
     m = sub.add_parser("manifesto"); m.add_argument("--raiz", default="."); m.add_argument("--saida", default=f"{integridade.PRIVATE_DIR}/manifesto.json")
@@ -23,6 +25,11 @@ def main(argv=None):
     a = ap.parse_args(argv)
     if a.cmd in ("migrar", "importar", "planilha", "semear"):
         db.guard_production(a.dsn)
+    if a.cmd == "backup":
+        from . import backup  # conexão exclusivamente por variáveis PGHOST/PGPORT/PGUSER/PGPASSWORD/PGDATABASE do ambiente (nunca por argumento)
+        agora = dt.datetime.fromisoformat(a.agora) if a.agora else None
+        m = backup.executar(a.saida, a.destinatario, agora=agora); print(json.dumps({k: m[k] for k in ("arquivo", "bytes", "objetos_no_dump", "gerado_em_utc")}))
+        return 0
     if a.cmd == "manifesto":
         mf = integridade.build_manifest(a.raiz, ["historico/data/*.json", "dados/*.json"])
         print(integridade.write_manifest(mf, a.saida), len(mf["files"]), "arquivos")
