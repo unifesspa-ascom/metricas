@@ -45,19 +45,63 @@ def store_raw(cur, bid, rows):
 
 
 # --------------------------------------------------------------------------------------- publicações
+def institutional_accounts(cur, network):
+    cur.execute("select account_id from inst_core.account where network=%s and institutional", (network,))
+    return [r[0] for r in cur.fetchall()]
+
+
+def resolve_publication(cur, network, external_id, kind=None, permalink=None):
+    """Localiza a publicação institucional por: shortcode do link; identificador externo já registrado; ID exato;
+    e, somente para o Facebook, a forma equivalente <conta institucional>_<publicação> <-> <publicação>.
+    Nunca remove prefixos às cegas: contas diferentes (ou não institucionais) nunca são unificadas."""
+    kf, ka = ("and kind=%s", (kind,)) if kind else ("", ())
+    sc = N.shortcode(permalink)
+    if sc:
+        cur.execute(f"select id from inst_core.publication where network=%s and shortcode=%s {kf}", (network, sc) + ka)
+        r = cur.fetchone()
+        if r:
+            return r[0]
+    raw = str(external_id)
+    cur.execute(f"select id from inst_core.publication where network=%s and external_id=%s {kf}", (network, raw) + ka)
+    r = cur.fetchone()
+    if r:
+        return r[0]
+    cur.execute("select publication_id from inst_core.external_identifier where network=%s and raw_id=%s", (network, raw))
+    r = cur.fetchone()
+    if r:
+        return r[0]
+    if network == "facebook":
+        account, post = N.split_external_id(network, raw)
+        accounts = institutional_accounts(cur, network)
+        cands = []
+        if account is None:
+            cands = [f"{a}_{post}" for a in accounts] + []
+        elif account in accounts:
+            cands = [post]
+        for c in cands:
+            cur.execute(f"select id from inst_core.publication where network=%s and external_id=%s {kf}", (network, c) + ka)
+            r = cur.fetchone()
+            if r:
+                return r[0]
+            cur.execute("select publication_id from inst_core.external_identifier where network=%s and raw_id=%s", (network, c))
+            r = cur.fetchone()
+            if r:
+                return r[0]
+    return None
+
+
+def register_identifier(cur, pid, network, source, raw_id, entity_type="post"):
+    account, post = N.split_external_id(network, raw_id)
+    cur.execute("""insert into inst_core.external_identifier(publication_id, network, source, entity_type, raw_id, account_id, post_id)
+                   values (%s,%s,%s,%s,%s,%s,%s) on conflict (network, source, entity_type, raw_id) do nothing""",
+                (pid, network, source or "desconhecida", entity_type, str(raw_id), account, post))
+
+
 def upsert_publication(cur, network, kind, external_id, *, permalink=None, fmt=None, published_original=None, origin_tz=None,
                        date_only=None, authorship="unconfirmed", collaborator=None, origin=None, seen_at=None, found=True):
-    """Cria ou atualiza (sem apagar nem degradar). Casa por shortcode antes do ID externo, para não duplicar entre fontes."""
+    """Cria ou atualiza (sem apagar nem degradar). Casa por shortcode/identificadores equivalentes antes de criar."""
     sc = N.shortcode(permalink)
-    pid = None
-    if sc:
-        cur.execute("select id from inst_core.publication where network=%s and kind=%s and shortcode=%s", (network, kind, sc))
-        r = cur.fetchone()
-        pid = r[0] if r else None
-    if pid is None:
-        cur.execute("select id from inst_core.publication where network=%s and kind=%s and external_id=%s", (network, kind, str(external_id)))
-        r = cur.fetchone()
-        pid = r[0] if r else None
+    pid = resolve_publication(cur, network, external_id, kind, permalink)
     f = dict(permalink=permalink, shortcode=sc, format=fmt)
     if published_original and origin_tz:
         utc, bel = N.to_belem(published_original, origin_tz)
@@ -94,20 +138,28 @@ def upsert_publication(cur, network, kind, external_id, *, permalink=None, fmt=N
         cur.execute(f"update inst_core.publication set {', '.join(sets)} where id=%s", vals)
     if created and found:
         cur.execute("update inst_core.publication set availability_state='found_in_source', availability_evidence=%s where id=%s", ("localizada na fonte " + (origin or "") + " na data da consulta", pid))
+    register_identifier(cur, pid, network, origin, external_id, "media" if kind != "story" else "story")
     return pid, created
 
 
 def add_measurements(cur, pid, observed_at, source, batch_id, metrics):
-    """metrics: dict nome->valor bruto. Insere somente observações novas; indisponível fica indisponível (não zero)."""
+    """metrics: dict nome->valor bruto, ou nome->{"value","availability","quality","token"} quando a fonte informa o estado.
+    Insere somente observações novas; indisponível fica indisponível (não zero); zero informado permanece zero."""
     n = 0
     for name, raw in metrics.items():
         m = N.metric_name(name)
         if not m:
             continue
-        val, av, tok = N.metric_value(raw)
-        cur.execute("""insert into inst_core.measurement(publication_id, observed_at, source, batch_id, metric, value, availability, raw_token)
-                       values (%s,%s,%s,%s,%s,%s,%s,%s) on conflict (publication_id, source, metric, observed_at) do nothing""",
-                    (pid, observed_at, source, batch_id, m, val, av, tok))
+        quality = "confirmed"
+        if isinstance(raw, dict) and "availability" in raw:
+            val, av, tok, quality = raw.get("value"), raw["availability"], raw.get("token"), raw.get("quality", "confirmed")
+            if av != "observed":
+                val = None
+        else:
+            val, av, tok = N.metric_value(raw)
+        cur.execute("""insert into inst_core.measurement(publication_id, observed_at, source, batch_id, metric, value, availability, raw_token, quality)
+                       values (%s,%s,%s,%s,%s,%s,%s,%s,%s) on conflict (publication_id, source, metric, observed_at) do nothing""",
+                    (pid, observed_at, source, batch_id, m, val, av, tok, quality))
         n += cur.rowcount
     return n
 
@@ -209,9 +261,11 @@ def import_metricool_collabs(cur, path, observed_at):
     for r in recs:
         pid, c = upsert_publication(cur, "instagram", "feed", r["id"], permalink=r.get("url"), fmt=r.get("type"), date_only=r["date"],
                                     authorship="collab_third_party", collaborator=r.get("collaborator"), origin="Metricool (colaborações)", seen_at=observed_at)
-        if grupos[(r.get("collaborator"), r["date"], r.get("type"))] > 1:  # mesmo colaborador, data e tipo: possível duplicidade
-            cur.execute("update inst_core.publication set inclusion_status='under_review', inclusion_note=%s where id=%s and inclusion_status='included'",
-                        ("mesmo colaborador, data e tipo de outra colaboração (IDs distintos): confirmar duplicidade", pid))
+        if grupos[(r.get("collaborator"), r["date"], r.get("type"))] > 1:
+            # Mesmo colaborador+data+formato NÃO prova duplicidade (uma unidade pode publicar dois carrosséis no mesmo dia).
+            # Com IDs e links distintos são publicações distintas e contam individualmente; apenas fica uma nota de conferência.
+            cur.execute("update inst_core.publication set inclusion_note=%s where id=%s and inclusion_note is null",
+                        ("conferência opcional: mesmo colaborador, data e formato de outra colaboração; IDs e links distintos => publicação distinta, contada individualmente", pid))
         created += c
         add_measurements(cur, pid, observed_at, "metricool", bid, r.get("metrics") or {})
     return {"batch_id": bid, "new": True, "created": created}
@@ -224,20 +278,37 @@ def import_graph_posts(cur, path, observed_at):
     if not new:
         return {"batch_id": bid, "new": False, "created": 0}
     created = 0
-    for net in ("facebook", "instagram"):
-        store_raw(cur, bid, [dict(p, _net=net) for p in j.get(net, [])]) if net == "facebook" else None
+    store_raw(cur, bid, [dict(p, _net=net) for net in ("facebook", "instagram") for p in j.get(net, [])])   # as duas redes, integralmente
     for net in ("facebook", "instagram"):
         for p in j.get(net, []):
             pid, c = upsert_publication(cur, net, "feed", p["id"], permalink=p.get("url"), fmt=p.get("tipo"), date_only=p["data"], authorship="own_api",
                                         origin="Graph API", seen_at=observed_at)
             created += c
-            m = {"reach": p.get("alc"), "saves": p.get("salv"), "views": p.get("views"), "likes": p.get("curt"), "comments": p.get("com")}
-            # alcance/visualizações 0 do coletor = não coletado (revisão D1): registrados como indisponíveis
-            for k in ("reach", "views"):
-                if m.get(k) == 0:
-                    m[k] = None
+            m = graph_post_metrics(net, p)
             add_measurements(cur, pid, observed_at, "graph_api", bid, m)
     return {"batch_id": bid, "new": True, "created": created}
+
+
+def graph_post_metrics(net, p):
+    """Métricas de uma publicação da Graph API sem converter zeros. Valor ausente/None => indisponível.
+    Zero informado permanece zero; só recebe 'zero_under_investigation' quando é implausível no próprio registro
+    (alcance ou visualizações 0 com curtidas/compartilhamentos > 0) — evidência: 4 posts do Instagram de 25/09 a 16/10/2026."""
+    fields = {"reach": "alc", "saves": "salv", "views": "views", "likes": "curt", "comments": "com", "viewers": "viewers", "shares": "comp"}
+    engaged = (p.get("curt") or 0) > 0 or (p.get("comp") or 0) > 0
+    out = {}
+    for name, key in fields.items():
+        if key not in p:
+            if name in ("reach", "views", "saves", "likes", "comments"):
+                out[name] = {"value": None, "availability": "unavailable", "token": None}   # campo ausente
+            continue
+        v = p[key]
+        if v is None:
+            out[name] = {"value": None, "availability": "unavailable", "token": None}
+        elif v == 0 and name in ("reach", "views") and engaged:
+            out[name] = {"value": 0, "availability": "observed", "token": "0", "quality": "zero_under_investigation"}
+        else:
+            out[name] = v
+    return out
 
 
 def import_graph_stories(cur, path, observed_at):
@@ -260,7 +331,7 @@ def import_graph_stories(cur, path, observed_at):
             when = snap.get("collected_at")
             ms = {}
             for k, m in (snap.get("metrics") or {}).items():
-                ms[k] = m.get("value") if isinstance(m, dict) and m.get("status") == "confirmed" else None
+                ms[k] = N.story_metric(m)
             if when and ms:
                 measures += add_measurements(cur, pid, when, "graph_api", bid, ms)
     return {"batch_id": bid, "new": True, "created": created, "measurements": measures}
@@ -268,19 +339,18 @@ def import_graph_stories(cur, path, observed_at):
 
 def confirm_api_authorship(cur, network, items, source, observed_at):
     """Marca como autoria própria confirmada pela API as publicações já inventariadas e retornadas pela consulta.
-    items: iterável de ids externos ou links. Não cria publicações nem rebaixa classificação; devolve (confirmadas, sem_correspondencia)."""
+    items: iterável de ids externos ou links. Não cria publicações nem rebaixa classificação; devolve (confirmadas, sem_correspondencia).
+    A correspondência usa resolve_publication (sem remover prefixos às cegas)."""
     ok = miss = 0
     for it in items:
-        it = str(it).split("_")[-1] if str(it).isdigit() is False and "_" in str(it) and "/" not in str(it) else str(it)
+        it = str(it)
         sc = N.shortcode(it) if "/" in it else None
-        if sc:
-            cur.execute("select id from inst_core.publication where network=%s and shortcode=%s", (network, sc))
-        else:
-            cur.execute("select id from inst_core.publication where network=%s and external_id=%s", (network, it))
-        r = cur.fetchone()
+        pid = resolve_publication(cur, network, it, None, it if sc else None)
+        r = (pid,) if pid else None
         if not r:
             miss += 1
             continue
+        register_identifier(cur, r[0], network, source, it, "media")
         cur.execute("""update inst_core.publication set authorship_class = case when authorship_class in ('unconfirmed') then 'own_api' else authorship_class end,
                        availability_state = case when availability_state='unknown' then 'found_in_source' else availability_state end,
                        availability_evidence = case when availability_state='unknown' then %s else availability_evidence end,

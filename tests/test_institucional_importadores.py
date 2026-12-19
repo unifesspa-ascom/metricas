@@ -90,14 +90,17 @@ class Importacao(PgTestCase):
         self.assertEqual(self.cur.fetchall(), [("222", "likes", "unavailable", None), ("222", "reach", "unavailable", None), ("222", "views", "observed", 300)])
         self.assertFalse(imp.import_workbook_json(self.cur, FX / "workbook_fixture.json", "instagram", "feed", OBS)["new"])
 
-    def test_colaboracoes_dedup_por_shortcode_e_revisao_de_duplicidade(self):
+    def test_colaboracoes_dedup_por_shortcode_e_mesmo_dia_nao_e_duplicidade(self):
         from institucional import importadores as imp
         imp.import_workbook_json(self.cur, FX / "workbook_fixture.json", "instagram", "feed", OBS)
         r = imp.import_metricool_collabs(self.cur, FX / "collabs_fixture.json", OBS)
         self.assertEqual(r["created"], 2)   # c3 reaproveita AAA111 (não duplica)
         self.cur.execute("select count(*) from inst_core.publication where shortcode='AAA111'"); self.assertEqual(self.cur.fetchone()[0], 1)
         self.cur.execute("select authorship_class, collaborator from inst_core.publication where shortcode='AAA111'"); self.assertEqual(self.cur.fetchone(), ("collab_third_party", "perfil.b"))
-        self.cur.execute("select count(*) from inst_core.publication where inclusion_status='under_review'"); self.assertEqual(self.cur.fetchone()[0], 2)
+        # c1 e c2: mesmo colaborador/data/formato, IDs e links distintos => 2 publicações distintas, ambas contadas
+        self.cur.execute("select count(*) from inst_core.publication where inclusion_status='included' and collaborator='perfil.a'"); self.assertEqual(self.cur.fetchone()[0], 2)
+        self.cur.execute("select count(*) from inst_core.publication where inclusion_status<>'included'"); self.assertEqual(self.cur.fetchone()[0], 0)
+        self.cur.execute("select count(*) from inst_core.publication where collaborator='perfil.a' and inclusion_note is not null"); self.assertEqual(self.cur.fetchone()[0], 2)
         self.cur.execute("select count(*) from inst_core.measurement m join inst_core.publication p on p.id=m.publication_id where p.external_id='c1' and metric='shares'"); self.assertEqual(self.cur.fetchone()[0], 1)
         self.cur.execute("select availability from inst_core.measurement m join inst_core.publication p on p.id=m.publication_id where p.external_id='c1' and metric='shares'"); self.assertEqual(self.cur.fetchone()[0], "unavailable")
 
