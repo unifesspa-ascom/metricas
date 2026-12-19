@@ -82,7 +82,24 @@ def _sheet(wb, name, title, cols, rows, widths, text_cols=(), sub=None):
 def generate(cur, path, variant="interna", generated_at=None):
     if variant not in ("interna", "publica"):
         raise ValueError("variant deve ser 'interna' ou 'publica'")
+    if variant == "publica":
+        # Gera com o papel público (sem privilégios adicionais); restaura o papel ao final.
+        cur.execute("select current_user, session_user")
+        original, session = cur.fetchone()
+        cur.execute("set role inst_publico")
+        try:
+            return _generate(cur, path, variant, generated_at)
+        finally:
+            if original == session:
+                cur.execute("reset role")
+            else:
+                cur.execute("select set_config('role', %s, false)", (original,))
+    return _generate(cur, path, variant, generated_at)
+
+
+def _generate(cur, path, variant, generated_at):
     wb = Workbook(); wb.remove(wb.active)
+    wb.properties.creator = "Ascom/Unifesspa (geração automática)"; wb.properties.lastModifiedBy = None; wb.properties.title = "Base institucional de métricas"
     now = (generated_at or dt.datetime.now(dt.timezone.utc)).isoformat(timespec="seconds")
     publica = variant == "publica"
     n_pub = 0
@@ -170,23 +187,28 @@ def generate(cur, path, variant="interna", generated_at=None):
                sub="Zero informado permanece zero; zero implausível fica sinalizado; ausência, erro de coleta e métrica não suportada são estados distintos.")
         _sheet(wb, "Cobertura V2.1", "Matriz de cobertura das 35 abas da V2.1", ["Nº", "Aba da V2.1", "Situação", "Onde está no novo sistema", "Observação"],
                [list(r) for r in COBERTURA_V21], [5, 36, 26, 56, 90])
-    # Ocorrências
-    cur.execute(f"select title, category, start_date, end_date, dates_status, networks, indicators, description, evidence, confirmation, visibility from inst_core.occurrence {'where visibility=%s and confirmation in (%s,%s)' if publica else ''} order by start_date nulls last, id",
-                ("public", "confirmed", "documented") if publica else None)
-    cols = ["Título", "Categoria", "Data inicial", "Data final", "Situação das datas", "Redes", "Indicadores potencialmente afetados", "Descrição", "Evidência", "Confirmação", "Exibição"]
-    rows = []
-    for t, c, a, b, ds, nets, inds, d, e, conf, vis in cur.fetchall():
-        rows.append([t, c, a, b, ds, ", ".join(nets or []), ", ".join(inds or []), d, e if not publica else None, conf, "Pública" if vis == "public" else "Administrativa"])
+    # Ocorrências e homologação
     if publica:
-        cols = [c for c in cols if c != "Evidência"]; rows = [[v for i, v in enumerate(r) if i != 8] for r in rows]
-    _sheet(wb, "Ocorrências", "Ocorrências institucionais" + (" (públicas)" if publica else ""), cols, rows, [44, 24, 12, 12, 16, 22, 40, 70, 40, 14, 14],
-           sub="Datas desconhecidas permanecem em branco. Ocorrências contextualizam os resultados; não alteram números.")
-    # Homologação
-    cur.execute(f"""select indicator, network, format, period_type, period_label, value, coverage, technical_status, institutional_status, source, justification, approved_by, approved_at, version
-                    from inst_hom.homologation_current {"where institutional_status='homologated'" if publica else ""} order by id""")
-    _sheet(wb, "Homologação", "Homologação institucional", ["Indicador", "Rede", "Formato", "Tipo de período", "Período", "Valor", "Cobertura", "Situação técnica", "Situação institucional", "Fonte", "Justificativa", "Aprovado por", "Aprovado em", "Versão"],
-           [[a, b, c, d, e, float(f) if f is not None else None, g, h, i, j, k, l, m.replace(tzinfo=None) if m else None, n] for a, b, c, d, e, f, g, h, i, j, k, l, m, n in cur.fetchall()],
-           [34, 11, 14, 12, 12, 12, 24, 16, 18, 26, 50, 30, 18, 8])
+        # Variante pública: SOMENTE as visões públicas autorizadas (inst_core.public_occurrence e inst_hom.public_indicator).
+        # Nenhuma tabela interna é consultada; justificativas, aprovadores, evidências e demais campos internos não existem nessas visões.
+        cur.execute("select title, category, start_date, end_date, dates_status, networks, indicators, description, confirmation from inst_core.public_occurrence order by start_date nulls last, title")
+        rows = [[t, c, a, b, ds, ", ".join(nets or []), ", ".join(inds or []), d, conf] for t, c, a, b, ds, nets, inds, d, conf in cur.fetchall()]
+        _sheet(wb, "Ocorrências", "Ocorrências institucionais (públicas)", ["Título", "Categoria", "Data inicial", "Data final", "Situação das datas", "Redes", "Indicadores potencialmente afetados", "Descrição", "Confirmação"],
+               rows, [44, 24, 12, 12, 16, 22, 40, 70, 14], sub="Datas desconhecidas permanecem em branco. Ocorrências contextualizam os resultados; não alteram números.")
+        cur.execute("select indicator, network, format, period_type, period_label, value, coverage, technical_status, version, published_at from inst_hom.public_indicator order by indicator, network, period_label")
+        _sheet(wb, "Homologação", "Indicadores homologados e autorizados para publicação", ["Indicador", "Rede", "Formato", "Tipo de período", "Período", "Valor", "Cobertura", "Situação técnica", "Versão", "Publicado em"],
+               [[a, b, c, d, e, float(f) if f is not None else None, g, h, i, j.replace(tzinfo=None) if j else None] for a, b, c, d, e, f, g, h, i, j in cur.fetchall()], [34, 11, 14, 12, 12, 12, 24, 16, 8, 18],
+               sub="Somente indicadores homologados e com decisão explícita de publicação.")
+    else:
+        cur.execute("select title, category, start_date, end_date, dates_status, networks, indicators, description, evidence, confirmation, visibility from inst_core.occurrence order by start_date nulls last, id")
+        rows = [[t, c, a, b, ds, ", ".join(nets or []), ", ".join(inds or []), d, e, conf, "Pública" if vis == "public" else "Administrativa"] for t, c, a, b, ds, nets, inds, d, e, conf, vis in cur.fetchall()]
+        _sheet(wb, "Ocorrências", "Ocorrências institucionais", ["Título", "Categoria", "Data inicial", "Data final", "Situação das datas", "Redes", "Indicadores potencialmente afetados", "Descrição", "Evidência", "Confirmação", "Exibição"],
+               rows, [44, 24, 12, 12, 16, 22, 40, 70, 40, 14, 14], sub="Datas desconhecidas permanecem em branco. Ocorrências contextualizam os resultados; não alteram números.")
+        cur.execute("""select indicator, network, format, period_type, period_label, value, coverage, technical_status, institutional_status, source, justification, approved_by, approved_at, version
+                       from inst_hom.homologation_current order by id""")
+        _sheet(wb, "Homologação", "Homologação institucional", ["Indicador", "Rede", "Formato", "Tipo de período", "Período", "Valor", "Cobertura", "Situação técnica", "Situação institucional", "Fonte", "Justificativa", "Aprovado por", "Aprovado em", "Versão"],
+               [[a, b, c, d, e, float(f) if f is not None else None, g, h, i, j, k, l, m.replace(tzinfo=None) if m else None, n] for a, b, c, d, e, f, g, h, i, j, k, l, m, n in cur.fetchall()],
+               [34, 11, 14, 12, 12, 12, 24, 16, 18, 26, 50, 30, 18, 8])
     if not publica:
         cur.execute("select r.old_id, r.new_id, r.reason, r.requested_by, r.approved_by, r.at from inst_hom.rectification r order by r.id")
         _sheet(wb, "Retificações", "Histórico de retificações", ["Registro anterior", "Novo registro", "Justificativa", "Solicitado por", "Aprovado por", "Em"],

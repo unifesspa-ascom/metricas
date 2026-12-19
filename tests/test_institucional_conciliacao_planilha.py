@@ -96,7 +96,9 @@ class Planilha(PgTestCase):
         pub(self.cur, "c1", "https://www.instagram.com/p/COL/", "2026-10-10", None, 5, 0, None, auth="collab_third_party")
         self.cur.execute("update inst_core.publication set inclusion_status='under_review' where external_id='c1'")
         ocorrencias.seed(self.cur)
-        H.homologate(self.cur, H.propose(self.cur, "publicacoes", "facebook", "feed+reels", "year", "2025", 527, "validated", "inventário"))
+        hid = H.propose(self.cur, "publicacoes", "facebook", "feed+reels", "year", "2025", 527, "validated", "inventário")
+        H.homologate(self.cur, hid)
+        self.cur.execute("insert into inst_hom.publication_decision(homologation_id, decided_by) values (%s,'Ascom (teste)')", (hid,))
         H.propose(self.cur, "reacoes", "facebook", None, "year", "2025", 1661, "investigating", "planilha")
 
     def test_planilha_interna_e_publica(self):
@@ -169,3 +171,85 @@ class ConciliacaoClasses(PgTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PlanilhaPublicaSegura(PgTestCase):
+    """Planilha pública: só visões públicas autorizadas; nenhum campo interno; gerada com o papel inst_publico."""
+    SEGREDOS = ["JUSTIFICATIVA-INTERNA", "APROVADOR-SECRETO", "EVIDENCIA-ADMIN", "OCORRENCIA-ADMIN", "/tmp/", ".institucional-privado", "Aprovado por", "Justificativa", "Evidência"]
+
+    def _hom(self, ind, homologated=True, publish=False, value=1):
+        self.cur.execute("""insert into inst_hom.homologation(indicator, period_type, period_label, value, technical_status, justification)
+                            values (%s,'year','2026',%s,'validated','JUSTIFICATIVA-INTERNA') returning id""", (ind, value))
+        hid = self.cur.fetchone()[0]
+        if homologated:
+            self.cur.execute("update inst_hom.homologation set institutional_status='homologated', approved_by='APROVADOR-SECRETO', approved_at=now() where id=%s", (hid,))
+        if publish:
+            self.cur.execute("insert into inst_hom.publication_decision(homologation_id, decided_by) values (%s,'Ascom (teste)')", (hid,))
+        return hid
+
+    def _occ(self, title, vis):
+        self.cur.execute("""insert into inst_core.occurrence(title, category, visibility, confirmation, dates_status, description, evidence)
+                            values (%s,'teste',%s,'confirmed','official','desc','EVIDENCIA-ADMIN')""", (title, vis))
+
+    def _gera(self, variant):
+        import openpyxl
+        with tempfile.TemporaryDirectory() as d:
+            p = pathlib.Path(d) / "x.xlsx"
+            from institucional import planilha
+            planilha.generate(self.cur, p, variant)
+            wb = openpyxl.load_workbook(p, data_only=False)
+            cells = [(ws.title, ws.sheet_state, str(c.value)) for ws in wb.worksheets for row in ws.iter_rows() for c in row if c.value is not None]
+            props = f"{wb.properties.creator}|{wb.properties.lastModifiedBy}|{wb.properties.title}"
+            return wb, cells, props
+
+    def test_so_aparece_o_que_esta_homologado_e_autorizado(self):
+        self._hom("IND-PROPOSTO", homologated=False)
+        self._hom("IND-SEM-AUTORIZACAO")
+        self._hom("IND-AUTORIZADO", publish=True)
+        hid = self._hom("IND-RETIFICADO", publish=True)
+        self.cur.execute("select inst_hom.rectify(%s, 2, 'correção', 'a', 'b')", (hid,))
+        self._occ("OCORRENCIA-ADMIN", "administrative"); self._occ("OCORRENCIA-PUBLICA", "public")
+        wb, cells, props = self._gera("publica")
+        txt = "\n".join(v for _, _, v in cells)
+        self.assertIn("IND-AUTORIZADO", txt)                  # c) homologado com autorização aparece
+        self.assertNotIn("IND-PROPOSTO", txt)                 # a)
+        self.assertNotIn("IND-SEM-AUTORIZACAO", txt)          # b)
+        self.assertNotIn("IND-RETIFICADO", txt)               # d) retificação não herda a autorização
+        self.assertIn("OCORRENCIA-PUBLICA", txt); self.assertNotIn("OCORRENCIA-ADMIN", txt)   # e)
+        for seg in self.SEGREDOS:                             # f) campos internos (todas as abas, inclusive ocultas)
+            self.assertNotIn(seg, txt + props, seg)
+        self.assertEqual(sorted(ws.title for ws in wb.worksheets), ["Homologação", "Ocorrências", "Resumo"])
+
+    def test_retificacao_com_nova_autorizacao_aparece_so_na_nova_versao(self):
+        hid = self._hom("IND-R", publish=True, value=1)
+        self.cur.execute("select inst_hom.rectify(%s, 2, 'correção', 'a', 'b')", (hid,))
+        novo = self.cur.fetchone()[0]
+        self.cur.execute("insert into inst_hom.publication_decision(homologation_id, decided_by) values (%s,'Ascom (teste)')", (novo,))
+        _, cells, _ = self._gera("publica")
+        linhas = [v for t, _, v in cells if t == "Homologação" and v == "IND-R"]
+        self.assertEqual(len(linhas), 1)
+
+    def test_geracao_publica_usa_papel_publico_sem_privilegios_adicionais(self):
+        self._hom("IND-AUTORIZADO", publish=True)
+        self.cur.execute("set role inst_publico")                       # sessão já com privilégio mínimo
+        self.cur.execute("select current_user"); self.assertEqual(self.cur.fetchone()[0], "inst_publico")
+        _, cells, _ = self._gera("publica")                             # não pode depender de nada além das visões públicas
+        self.assertIn("IND-AUTORIZADO", "\n".join(v for _, _, v in cells))
+        self.cur.execute("select current_user"); self.assertEqual(self.cur.fetchone()[0], "inst_publico")   # papel preservado
+        self.conn.rollback(); self.cur = self.conn.cursor()
+        self.cur.execute("select current_user"); self.assertNotEqual(self.cur.fetchone()[0], "inst_publico")
+
+    def test_geracao_publica_a_partir_de_conexao_administrativa_restaura_o_papel(self):
+        self._hom("IND-AUTORIZADO", publish=True)
+        self.cur.execute("select current_user"); antes = self.cur.fetchone()[0]
+        self._gera("publica")
+        self.cur.execute("select current_user"); self.assertEqual(self.cur.fetchone()[0], antes)
+
+    def test_planilha_interna_continua_completa(self):
+        self._hom("IND-SEM-AUTORIZACAO"); self._occ("OCORRENCIA-ADMIN", "administrative")
+        wb, cells, _ = self._gera("interna")
+        txt = "\n".join(v for _, _, v in cells)
+        for esperado in ("IND-SEM-AUTORIZACAO", "JUSTIFICATIVA-INTERNA", "APROVADOR-SECRETO", "OCORRENCIA-ADMIN", "EVIDENCIA-ADMIN"):
+            self.assertIn(esperado, txt)
+        for aba in ("Publicações", "Consolidação", "Hierarquia de fontes", "Cobertura V2.1", "Retificações"):
+            self.assertIn(aba, wb.sheetnames)
