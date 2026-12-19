@@ -105,10 +105,10 @@
    "registros": null
   },
   {
-   "bytes": 8100,
+   "bytes": 8221,
    "caminho": "historico/data/metricool-account-2026-q4.json",
    "campo_data": "collected_on",
-   "coletado_em": "2026-12-18",
+   "coletado_em": "2026-12-19",
    "estrutura": {
     "problemas": [],
     "valida": true
@@ -121,7 +121,7 @@
     "trimestre": 4
    },
    "precisao": "dia",
-   "registros": 153
+   "registros": 155
   },
   {
    "bytes": 6221,
@@ -198,7 +198,7 @@
    "bytes": 23184,
    "caminho": "historico/data/metricool-collabs-2026-q4.json",
    "campo_data": "collected_on",
-   "coletado_em": "2026-12-18",
+   "coletado_em": "2026-12-19",
    "estrutura": {
     "problemas": [],
     "valida": true
@@ -217,7 +217,7 @@
    "bytes": 946,
    "caminho": "historico/data/metricool-demographics-2026-12.json",
    "campo_data": "collected_on",
-   "coletado_em": "2026-12-18",
+   "coletado_em": "2026-12-19",
    "estrutura": {
     "problemas": [],
     "valida": true
@@ -347,10 +347,10 @@
    "registros": 474
   },
   {
-   "bytes": 46979,
+   "bytes": 47114,
    "caminho": "historico/data/metricool-strategy-2026-q4.json",
    "campo_data": "collected_on",
-   "coletado_em": "2026-12-18",
+   "coletado_em": "2026-12-19",
    "estrutura": {
     "problemas": [],
     "valida": true
@@ -363,7 +363,7 @@
     "trimestre": 4
    },
    "precisao": "dia",
-   "registros": 465
+   "registros": 467
   },
   {
    "bytes": 2,
@@ -729,7 +729,7 @@
      },
      "2026-Q4": {
       "estado": "coberto",
-      "registros": 153
+      "registros": 155
      }
     },
     "id": "metricool-conta",
@@ -797,7 +797,7 @@
      },
      "2026-Q4": {
       "estado": "coberto",
-      "registros": 465
+      "registros": 467
      }
     },
     "id": "metricool-estrategia",
@@ -939,7 +939,7 @@
  },
  "execucoes": {
   "disponivel": true,
-  "obtido_em": "2026-12-19T11:18:05Z",
+  "obtido_em": "2026-12-19T11:20:31Z",
   "workflows": {
    "audit-social-sources.yml": {
     "cadencia": {
@@ -1254,11 +1254,11 @@
   }
  },
  "fuso": "America/Sao_Paulo",
- "gerado_em": "2026-12-19T11:18:05Z",
+ "gerado_em": "2026-12-19T11:20:31Z",
  "schema_version": 1,
  "supabase": {
   "disponivel": true,
-  "obtido_em": "2026-12-19T11:18:05Z",
+  "obtido_em": "2026-12-19T11:20:31Z",
   "tabelas": {
    "metricas_facebook_stories_resumos": {
     "linhas": 1,
