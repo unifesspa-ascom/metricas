@@ -16,8 +16,9 @@ def main(argv=None):
     sub.choices["importar"].add_argument("--raiz", default=".")
     sub.choices["importar"].add_argument("--insights-dir", help="pasta com os CSV do Meta Insights (privada)")
     sub.choices["importar"].add_argument("--observado-em", default="2026-12-18")
-    pr = sub.add_parser("plano-remocao"); pr.add_argument("--remotos", required=True, help="arquivo com a lista de nomes no destino"); pr.add_argument("--novo", required=True); pr.add_argument("--verificado", action="store_true")
-    bk = sub.add_parser("backup"); bk.add_argument("--saida", required=True); bk.add_argument("--destinatario", required=True, help="chave PÚBLICA age (age1...)")
+    mp = sub.add_parser("mensal-pendente"); mp.add_argument("--existentes", required=True, help="arquivo com os nomes mensais já registrados"); mp.add_argument("--agora")
+    mo = sub.add_parser("backup-monitor"); mo.add_argument("--estado", required=True, help="JSON com o estado coletado pelo workflow de monitoramento")
+    bk = sub.add_parser("backup"); bk.add_argument("--saida", required=True); bk.add_argument("--destinatario", required=True, help="chave PÚBLICA age (age1...)"); bk.add_argument("--validar-em", help="conninfo de um servidor PostgreSQL local DESCARTÁVEL para a restauração de prova")
     bk.add_argument("--agora", help="ISO-8601 UTC (testes)")
     pl = sub.add_parser("planilha"); pl.add_argument("--dsn", required=True); pl.add_argument("--saida", required=True); pl.add_argument("--variante", default="interna", choices=["interna", "publica"])
     sm = sub.add_parser("semear"); sm.add_argument("--dsn", required=True)
@@ -26,14 +27,30 @@ def main(argv=None):
     a = ap.parse_args(argv)
     if a.cmd in ("migrar", "importar", "planilha", "semear"):
         db.guard_production(a.dsn)
-    if a.cmd == "plano-remocao":
+    if a.cmd == "mensal-pendente":
+        agora = dt.datetime.fromisoformat(a.agora) if a.agora else dt.datetime.now(dt.timezone.utc)
         from . import backup
-        print("\n".join(backup.plano_remocao(pathlib.Path(a.remotos).read_text().split(), a.novo, a.verificado)))
+        print("sim" if backup.mensal_pendente(pathlib.Path(a.existentes).read_text().split(), agora) else "nao")
         return 0
+    if a.cmd == "backup-monitor":
+        from . import backup
+        alertas = backup.avaliar_estado(json.loads(pathlib.Path(a.estado).read_text()))
+        print("\n".join(alertas)); return 1 if alertas else 0
     if a.cmd == "backup":
         from . import backup  # conexão exclusivamente por variáveis PGHOST/PGPORT/PGUSER/PGPASSWORD/PGDATABASE do ambiente (nunca por argumento)
         agora = dt.datetime.fromisoformat(a.agora) if a.agora else None
-        m = backup.executar(a.saida, a.destinatario, agora=agora); print(json.dumps({k: m[k] for k in ("arquivo", "bytes", "objetos_no_dump", "gerado_em_utc")}))
+        validar = None
+        if a.validar_em:
+            import psycopg2
+            origem = psycopg2.connect(""); origem.set_session(readonly=True, autocommit=True)   # variáveis PG* do ambiente
+            validar = backup.criar_validador(origem.cursor(), a.validar_em, (pathlib.Path(__file__).parent / "recuperacao" / "papeis.sql").read_text(encoding="utf-8"))
+        for tentativa in (1, 2, 3):       # a origem pode receber escrita durante o dump: uma divergência isolada é repetida
+            try:
+                m = backup.executar(a.saida, a.destinatario, agora=agora, validar=validar); break
+            except RuntimeError as exc:
+                if tentativa == 3 or "divergente" not in str(exc):
+                    raise
+        print(json.dumps({k: m[k] for k in ("arquivo", "bytes", "objetos_no_dump", "gerado_em_utc")}))
         return 0
     if a.cmd == "manifesto":
         mf = integridade.build_manifest(a.raiz, ["historico/data/*.json", "dados/*.json"])
