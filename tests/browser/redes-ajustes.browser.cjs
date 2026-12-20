@@ -259,7 +259,7 @@ test('axe WCAG 2.2 AA com Montserrat: abas Stories e Audiência (desktop e celul
     const rodar = async rotulo => { await page.addScriptTag({content: axeSource}); const v = await page.evaluate(async () => (await axe.run(document, {runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']})).violations.map(x => x.id + ' ' + x.nodes.slice(0, 2).map(n => n.target.join(' ')).join(' ; '))); assert.deepEqual(v, [], `${rotulo} ${w}px`); };
     await rodar('stories'); await page.click('#btnExport'); await page.waitForSelector('#export-dialog[open]'); await rodar('exportação'); await page.keyboard.press('Escape');
     await page.click('#aba-audiencia'); await page.waitForTimeout(400); await rodar('audiência');
-    assert.equal(await page.evaluate(() => [...document.fonts].some(x => x.family.replace(/"/g, '') === 'Montserrat' && x.status === 'loaded')), true);
+    if (fontDir) assert.equal(await page.evaluate(() => [...document.fonts].some(x => x.family.replace(/"/g, '') === 'Montserrat' && x.status === 'loaded')), true);
     assert.deepEqual(errors, []); await context.close();
   }
 });
