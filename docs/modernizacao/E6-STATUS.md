@@ -93,3 +93,17 @@ Cartões de resumo são botões (`aria-pressed`) que filtram as fontes; filtros 
 
 ## 7. Reversão
 Remover `catalogo.json` (ou o workflow) faz o painel voltar ao comportamento anterior; o destino do menu pode voltar a `pronto:false` em `navegacao.js`.
+
+## Completude da coleta (contas Meta)
+
+A data de um arquivo mede **atualidade**; não prova que as métricas esperadas foram obtidas. Para `dados/contas.json`, o
+catálogo (`gerar_catalogo.py`, campo `coleta`) passa a trazer a completude da última observação:
+
+- `status`: `complete`, `partial` (parte dos Insights) ou `no_data_available` (nenhum Insight, por exemplo só seguidores);
+- por rede: itens observados × esperados (seguidores + Insights) e, por motivo, os nomes das métricas ausentes;
+- motivos: `no_data_available`, `unsupported_metric`, `insufficient_permission`, `validation_error`, `communication_failure`
+  (gravados pelo coletor) e `sem_registro` (observações anteriores ao registro de cobertura; a completude é derivada).
+
+Qualquer `status` diferente de `complete` exibe “Atenção: coleta parcial” (amarelo) com **problema**, **impacto** e
+**ação recomendada**; atraso continua prevalecendo como nível e a nota de completude acompanha. Ausência nunca vira zero.
+Fontes sem o campo `coleta` não mudam. Os textos ficam em `PROBLEMA_TEXTO` (`historico/interface/status.js`).

@@ -142,6 +142,44 @@ function integridade(ev,arquivo){
  if(arquivo.estrutura&&arquivo.estrutura.valida===false)return 'O arquivo existe, mas seu conteúdo é incompatível com o esperado ('+(arquivo.estrutura.problemas||[]).map(motivoLegivel).join('; ')+').';
  return null;
 }
+// ---------- completude da coleta (Insights das contas) ----------
+// A data do arquivo mede atualidade; a completude diz se as métricas esperadas foram de fato obtidas.
+const REDE_ROTULO={facebook:'Facebook',instagram:'Instagram'};
+const METRICA_ROTULO={followers_count:'seguidores',page_daily_follows_unique:'novos seguidores',page_daily_unfollows_unique:'deixaram de seguir',page_media_view:'visualizações',page_total_media_view_unique:'alcance',page_post_engagements:'interações nas publicações',page_views_total:'visitas à Página',reach:'alcance',views:'visualizações',accounts_engaged:'contas engajadas',profile_links_taps:'toques em links do perfil',total_interactions:'interações totais'};
+const PROBLEMA_ORDEM=['inconsistente','insufficient_permission','account_unavailable','communication_failure','request_error','validation_error','unsupported_metric','no_data_available','not_executed','sem_registro'];
+const DIAGNOSTICO_REDE={insufficient_permission:'rede sem autorização',account_unavailable:'conta indisponível',communication_failure:'falha de comunicação',request_error:'requisições recusadas',validation_error:'respostas reprovadas na validação',unsupported_metric:'métricas não oferecidas',no_data_available:'sem dados no período',not_executed:'coleta não executada'};
+const PROBLEMA_TEXTO={
+ insufficient_permission:{problema:'permissão insuficiente ou token sem acesso',impacto:'essas métricas não são coletadas e aparecem como n/d (nunca como zero).',acao:'Verificar o token e as permissões do aplicativo da Meta. Não ampliar permissões sem autorização.'},
+ unsupported_metric:{problema:'a Meta informou que a métrica não é oferecida (descontinuada ou incompatível com a versão da API)',impacto:'essas métricas ficam sem série diária e aparecem como n/d.',acao:'Rodar o workflow “Compatibilidade Meta Graph” e revisar a métrica e a versão da API.'},
+ request_error:{problema:'a Meta recusou a requisição (por exemplo, parâmetro inválido); a causa exata não foi identificada',impacto:'essas métricas não foram coletadas e aparecem como n/d.',acao:'Consultar o código registrado no log do workflow “Observacoes de conta Meta” e comparar com a documentação da Graph API.'},
+ account_unavailable:{problema:'a conta não está disponível (identificador ausente ou conta não vinculada)',impacto:'nenhuma métrica dessa rede foi consultada; ficam como n/d.',acao:'Verificar o vínculo da conta do Instagram com a Página e as credenciais configuradas.'},
+ not_executed:{problema:'a consulta não foi executada (dependia de uma etapa anterior ou do limite de requisições)',impacto:'essas métricas ficam como n/d nesta observação.',acao:'Conferir a causa da etapa anterior no log do workflow “Observacoes de conta Meta”.'},
+ inconsistente:{problema:'o registro está inconsistente: valor, cobertura, resumo ou data de referência não conferem',impacto:'a observação não é tratada como completa e os valores duvidosos não são considerados coletados.',acao:'Não usar essa observação como completa; verificar dados/contas.json e o workflow “Observacoes de conta Meta”.'},
+ validation_error:{problema:'a resposta chegou, mas não passou na validação de integridade',impacto:'os valores foram descartados de propósito para não gravar dado duvidoso; aparecem como n/d.',acao:'Consultar o motivo no registro de cobertura de dados/contas.json e no log do workflow “Observacoes de conta Meta”.'},
+ communication_failure:{problema:'falha de comunicação ou limite temporário de requisições',impacto:'a observação do dia ficou sem essas métricas; elas não são recuperadas automaticamente.',acao:'Aguardar a próxima execução. Se persistir, verificar o workflow “Observacoes de conta Meta” e o uso da Graph API.'},
+ no_data_available:{problema:'a Meta respondeu sem dados para o dia',impacto:'essas métricas aparecem como n/d, não como zero, e a série diária fica com lacuna.',acao:'Conferir no log do workflow “Observacoes de conta Meta” o motivo registrado por métrica.'},
+ sem_registro:{problema:'métricas ausentes sem motivo registrado (observação anterior ao registro de cobertura)',impacto:'a série diária dessas métricas está vazia e aparece como n/d.',acao:'Conferir a próxima execução do workflow “Observacoes de conta Meta”, que já registra o motivo por métrica.'}
+};
+const nomes=l=>l.map(k=>METRICA_ROTULO[k]||k).join(', ');
+function completude(coleta){
+ const redes=coleta&&coleta.redes;
+ if(!redes||typeof redes!=='object')return null;
+ const partes=[],porCodigo={};
+ for(const [r,d] of Object.entries(redes)){
+  if(!d||typeof d!=='object')continue;
+  partes.push((REDE_ROTULO[r]||r)+': '+d.observados+' de '+d.esperados+' itens'+(d.diagnostico&&DIAGNOSTICO_REDE[d.diagnostico]?' ('+DIAGNOSTICO_REDE[d.diagnostico]+')':''));
+  for(const [cod,lista] of Object.entries(d.problemas||{})){
+   if(!PROBLEMA_TEXTO[cod]||!Array.isArray(lista)||!lista.length)continue;
+   (porCodigo[cod]=porCodigo[cod]||[]).push((REDE_ROTULO[r]||r)+': '+nomes(lista));
+  }
+ }
+ const presentes=new Set(Object.keys(porCodigo));
+ const notas=PROBLEMA_ORDEM.filter(c=>porCodigo[c]).map(c=>{const t=PROBLEMA_TEXTO[c];return {tipo:'completude-'+c,texto:'Problema: '+t.problema+' — '+porCodigo[c].join('; ')+'. Impacto: '+t.impacto+' Ação recomendada: '+t.acao};});
+ const acaoCod=PROBLEMA_ORDEM.find(c=>presentes.has(c));
+ const soSeguidores=Object.values(redes).every(d=>d&&d.observados===1);
+ const explicacao='O arquivo está atualizado, mas a coleta não está completa ('+partes.join('; ')+').'+(soSeguidores?' Apenas o número de seguidores foi coletado; as métricas de alcance, visualizações e interações (Insights) não foram obtidas.':'')+' Arquivo atualizado não significa que todos os Insights foram coletados.';
+ return {explicacao,notas,acao:acaoCod?PROBLEMA_TEXTO[acaoCod].acao:null};
+}
 function classificarOperacional(fonte,catalogo,cfg,agora){
  const ev=fonte.evidencia,ex=catalogo.execucoes||{},sb=catalogo.supabase||{};
  let arquivo=null,inst=null,execucao=null,falha=null,observacao='';
@@ -180,8 +218,11 @@ function classificarOperacional(fonte,catalogo,cfg,agora){
  const {nivel,horas}=avaliarIdade(fonte,inst,cfg,agora);
  const coleta=arquivo&&arquivo.coleta;
  const parcial=coleta&&coleta.status!==undefined&&coleta.status!=='complete';
+ const comp=parcial?completude(coleta):null;
+ if(comp)notas.push(...comp.notas);
  if(nivel==='atraso-critico'||nivel==='atraso')return resultado(fonte,nivel,{explicacao:TEXTO[nivel](fonte)+preservados+observacao,acao:fonte.acao,ultima,idadeHoras:horas,notas});
  if(parcial){
+  if(comp)return resultado(fonte,'parcial',{explicacao:comp.explicacao+preservados,acao:comp.acao||fonte.acao,ultima,idadeHoras:horas,notas});
   notas.push({tipo:'coleta-parcial',texto:'A última coleta registrou resultado parcial ("'+coleta.status+'"): parte dos dados pode não ter sido obtida.'});
   return resultado(fonte,'parcial',{explicacao:'A última coleta terminou de forma parcial.'+preservados,acao:fonte.acao,ultima,idadeHoras:horas,notas});
  }
@@ -356,7 +397,7 @@ function paginaHTML(cfg,catalogo,agora){
  const cards='<div class="status-resumo" role="group" aria-label="Resumo das fontes operacionais (clique para filtrar)">'+SITUACOES.map(([c,t])=>cartao(c,t,n[c])).join('')+'</div>';
  const ordem={vermelho:0,amarelo:1,cinza:2,verde:3};
  const lista=operacionais.slice().sort((a,b)=>ordem[a.cor]-ordem[b.cor]);
- return '<section class="status-intro"><h2 id="page-title">Status das coletas</h2><p>Mostra se cada fonte de dados foi atualizada no prazo esperado. '+esc(meta.texto)+'</p></section>'+aviso+
+ return '<section class="status-intro"><h2 id="page-title">Status das coletas</h2><p>Mostra se cada fonte de dados foi atualizada no prazo esperado e, quando a coleta registra isso, se as métricas esperadas foram de fato obtidas. '+esc(meta.texto)+'</p></section>'+aviso+
   '<section aria-label="Resumo"><p class="status-legenda"><span class="status-selo" data-cor="verde"><span aria-hidden="true">✔</span> Atualizada</span> <span class="status-selo" data-cor="amarelo"><span aria-hidden="true">!</span> Atenção (atraso ou coleta parcial)</span> <span class="status-selo" data-cor="vermelho"><span aria-hidden="true">✖</span> Falha confirmada</span> <span class="status-selo" data-cor="cinza"><span aria-hidden="true">?</span> Sem informação suficiente ou atual</span></p>'+cards+
   '<p class="status-nota-geral"><strong>Automação externa:</strong> '+esc(cfg.automacao_externa.descricao+' '+cfg.automacao_externa.limitacao)+'</p><p class="status-nota-geral">Atraso não é o mesmo que falha. Resultados vazios podem ser válidos. Um trimestre em andamento não é atraso. O horário usado é o de Brasília.</p></section>'+
   '<section aria-labelledby="st-operacionais"><h2 id="st-operacionais">Fontes operacionais</h2>'+filtrosHTML()+'<div class="status-lista" id="status-lista">'+lista.map(i=>cartaoOperacional(porId[i.id],i)).join('')+'</div><p class="status-vazio" id="status-vazio" hidden>Nenhuma fonte corresponde aos filtros escolhidos.</p></section>'+
