@@ -23,60 +23,196 @@ def timestamp(value):
     require(result.tzinfo is not None,"timestamp_timezone")
     return result
 
-def metric_entry(doc,name):
+# Outcome vocabulary persisted in dados/contas.json. Reasons are short fixed
+# codes: never payload text, identifiers, URLs, tokens or headers.
+OK="ok"
+NO_DATA="no_data_available"
+UNSUPPORTED="unsupported_metric"
+PERMISSION="insufficient_permission"
+VALIDATION="validation_error"
+COMMUNICATION="communication_failure"
+PROBLEMS=(NO_DATA,UNSUPPORTED,PERMISSION,VALIDATION,COMMUNICATION)
+STATUSES=(OK,)+PROBLEMS
+COLLECTION=("complete","partial","no_data_available")
+FLOW_KEY="follows_and_unfollows"  # known provisional: not part of the completeness count
+REASON=re.compile(r"[a-z0-9_]{1,40}\Z")
+PERMISSION_CODES={10,190}
+TRANSIENT_CODES={1,2,4,17,32,341,613,80001,80002,80004,80006}
+
+def expected_metrics(net):
+    return FB_METRICS if net=="facebook" else IG_METRICS
+
+def outcome(value=None,status=OK,reason=None):
+    return {"value":value,"status":status,"reason":reason}
+
+def problem(status,reason):
+    return outcome(None,status,reason)
+
+def classify_error(http,data):
+    """Map an HTTP/Meta error to a status using only numeric codes."""
+    err=data.get("error") if isinstance(data,dict) else None
+    code=err.get("code") if isinstance(err,dict) and type(err.get("code")) is int else None
+    if code in PERMISSION_CODES or (code is not None and 200<=code<=299) or http in (401,403):
+        return problem(PERMISSION,"meta_"+str(code) if code is not None else "http_"+str(http))
+    if code in TRANSIENT_CODES or http==429 or (type(http) is int and http>=500):
+        return problem(COMMUNICATION,"meta_"+str(code) if code is not None else "http_"+str(http))
+    if code==100 or http==400:
+        return problem(UNSUPPORTED,"meta_"+str(code) if code is not None else "http_400")
+    return problem(VALIDATION,"http_"+str(http) if type(http) is int else "unexpected_error")
+
+def shape(doc,name):
+    """Structure only (counts and key names), never values, IDs or URLs."""
     if not isinstance(doc,dict) or not isinstance(doc.get("data"),list):
-        return None
+        return "shape=not_a_data_list"
+    rows=[r for r in doc["data"] if isinstance(r,dict) and r.get("name")==name]
+    first=rows[0] if rows else {}
+    values=first.get("values")
+    paging=doc.get("paging")
+    return ("shape=entries:%d period:%s total_value:%s values:%s paging_next:%s"%(
+        len(rows),first.get("period") if first.get("period") in ("day","week","days_28","lifetime") else "other",
+        isinstance(first.get("total_value"),dict),len(values) if isinstance(values,list) else "-",
+        bool(isinstance(paging,dict) and paging.get("next"))))
+
+def metric_entry(doc,name):
+    """Return (entry, None) or (None, problem). One entry per metric name is required."""
+    if not isinstance(doc,dict) or not isinstance(doc.get("data"),list):
+        return None,problem(VALIDATION,"malformed_document")
+    if not doc["data"]:
+        return None,problem(NO_DATA,"empty_data")
     matches=[r for r in doc["data"] if isinstance(r,dict) and r.get("name")==name]
-    return matches[0] if len(matches)==1 and not doc.get("paging",{}).get("next") else None
+    if not matches:
+        return None,problem(VALIDATION,"metric_not_in_response")
+    if len(matches)>1:
+        return None,problem(VALIDATION,"multiple_entries")
+    return matches[0],None
+
+def total_outcome(doc,name):
+    """Aggregated scalar (Instagram total_value). Paging is irrelevant to a single
+    aggregate; the entry is still required to be unique, daily and a counter."""
+    r,bad=metric_entry(doc,name)
+    if bad: return bad
+    if r.get("period")!="day":
+        return problem(VALIDATION,"period_mismatch")
+    total=r.get("total_value")
+    if not isinstance(total,dict):
+        return problem(VALIDATION,"no_total_value")
+    if total.get("value") is None:
+        return problem(NO_DATA,"value_absent")
+    v=counter(total["value"])
+    return outcome(v) if v is not None else problem(VALIDATION,"value_not_counter")
 
 def total_value(doc,name):
-    r=metric_entry(doc,name)
-    total=r.get("total_value") if r else None
-    return counter(total.get("value")) if r and r.get("period")=="day" and isinstance(total,dict) else None
+    o=total_outcome(doc,name)
+    return o["value"] if o["status"]==OK else None
 
-def fb_window(doc,name,since,until):
-    r=metric_entry(doc,name)
-    values=r.get("values") if r else None
-    if not r or r.get("period")!="day" or not isinstance(values,list) or len(values)!=1 or not isinstance(values[0],dict):
-        return None
-    item=values[0]
-    v=counter(item.get("value"))
-    try:
-        end=timestamp(item["end_time"])
-    except (KeyError,ValueError,TypeError,AttributeError,RuntimeError):
-        return None
+def fb_outcome(doc,name,since,until,now=None):
+    """Select the latest *complete* daily bucket inside the requested window.
+
+    The API returns one bucket per day, so multiple values are expected. Rejected
+    instead of guessed: duplicate timestamps, invalid values/timestamps, buckets
+    still open at capture time (end_time later than now), values outside the
+    window, and a paged response whose newest bucket is not the window's last day
+    (a later page could hold a newer complete bucket)."""
+    r,bad=metric_entry(doc,name)
+    if bad: return bad
+    values=r.get("values")
+    if r.get("period")!="day":
+        return problem(VALIDATION,"period_mismatch")
+    if not isinstance(values,list):
+        return problem(VALIDATION,"no_values")
+    if not values:
+        return problem(NO_DATA,"no_values")
+    buckets={}
+    for item in values:
+        if not isinstance(item,dict):
+            return problem(VALIDATION,"malformed_value")
+        try:
+            end=timestamp(item["end_time"])
+        except (KeyError,ValueError,TypeError,AttributeError,RuntimeError):
+            return problem(VALIDATION,"invalid_end_time")
+        if end in buckets:
+            return problem(VALIDATION,"duplicate_end_time")
+        if item.get("value") is None:
+            buckets[end]=None   # bucket without a value is absence, never zero
+            continue
+        v=counter(item["value"])
+        if v is None:
+            return problem(VALIDATION,"value_not_counter")
+        buckets[end]=v
+    present={e:v for e,v in buckets.items() if v is not None}
+    if not present:
+        return problem(NO_DATA,"value_absent")
+    complete={e:v for e,v in present.items() if now is None or e<=now}
+    if not complete:
+        return problem(NO_DATA,"only_open_bucket")
+    inside={e:v for e,v in complete.items() if since<=e.astimezone(BRT).date().isoformat()<=until}
+    if not inside:
+        return problem(VALIDATION,"outside_window")
+    end=max(inside)
+    paging=doc.get("paging")
+    if isinstance(paging,dict) and paging.get("next") and end.astimezone(BRT).date().isoformat()!=until:
+        return problem(VALIDATION,"paging_incomplete")
     # Preserve native end time; do not equate it to the publication date.
-    if v is None or end.astimezone(BRT).date().isoformat() not in (since,until):
-        return None
-    return {"value":v,"end_time":end.isoformat()}
+    return outcome({"value":inside[end],"end_time":end.isoformat()})
 
-def ig_flow(doc):
-    r=metric_entry(doc,"follows_and_unfollows")
-    total=r.get("total_value") if r else None
-    if r and r.get("period")!="day":
-        return {}
+def fb_window(doc,name,since,until,now=None):
+    o=fb_outcome(doc,name,since,until,now)
+    return o["value"] if o["status"]==OK else None
+
+def flow_outcome(doc):
+    r,bad=metric_entry(doc,FLOW_KEY)
+    if bad: return bad
+    total=r.get("total_value")
+    if r.get("period")!="day":
+        return problem(VALIDATION,"period_mismatch")
     breakdowns=total.get("breakdowns") if isinstance(total,dict) else None
     if not isinstance(breakdowns,list) or len(breakdowns)!=1:
-        return {}
+        return problem(NO_DATA,"no_breakdown")
     b=breakdowns[0]
     if not isinstance(b,dict) or b.get("dimension_keys")!=["follow_type"] or not isinstance(b.get("results"),list):
-        return {}
+        return problem(VALIDATION,"breakdown_shape")
     values={}
     for item in b["results"]:
         if not isinstance(item,dict):
-            return {}
+            return problem(VALIDATION,"breakdown_shape")
         keys=item.get("dimension_values")
         if not isinstance(keys,list) or len(keys)!=1 or keys[0] not in ("FOLLOW","UNFOLLOW","FOLLOWER","NON_FOLLOWER","UNKNOWN"):
-            print("instagram follows_and_unfollows: unrecognized breakdown label")
-            return {}
+            return problem(VALIDATION,"unrecognized_label")
         label=keys[0]
         v=counter(item.get("value"))
         if label in values or v is None:
-            return {}
+            return problem(VALIDATION,"breakdown_value")
         values[label]=v
-    print("instagram follows_and_unfollows: labels="+",".join(sorted(values)))
-    # Audience classifications are not proven events.
-    return {"follows":values["FOLLOW"],"unfollows":values["UNFOLLOW"]} if set(values)=={"FOLLOW","UNFOLLOW"} else {}
+    # Audience classifications (FOLLOWER/NON_FOLLOWER) are not proven events.
+    if set(values)=={"FOLLOW","UNFOLLOW"}:
+        return outcome({"follows":values["FOLLOW"],"unfollows":values["UNFOLLOW"]})
+    return problem(UNSUPPORTED,"labels_not_events")
+
+def ig_flow(doc):
+    o=flow_outcome(doc)
+    return o["value"] if o["status"]==OK else {}
+
+def summarize(net,rec):
+    """Completeness of one network record, derived from coverage."""
+    expected=1+len(expected_metrics(net))
+    observed=int("followers_count" in rec)+len(rec["insights"])
+    if observed==expected:
+        status="complete"
+    elif rec["insights"]:
+        status="partial"
+    else:
+        status="no_data_available"   # e.g. followers only: Insights were not collected
+    return {"status":status,"expected":expected,"observed":observed}
+
+def summarize_all(networks):
+    nets={n:summarize(n,r) for n,r in networks.items()}
+    if set(nets)==set(NETWORKS) and all(v["status"]=="complete" for v in nets.values()):
+        status="complete"
+    elif any(v["status"] in ("complete","partial") for v in nets.values()):
+        status="partial"
+    else:
+        status="no_data_available"
+    return {"status":status,"networks":nets}
 
 def collect(session,version,base,page,token,now):
     used=0
@@ -85,6 +221,7 @@ def collect(session,version,base,page,token,now):
     obs={"date":until,"captured_at":now.isoformat(),"api_version":version,
          "requested_since":since,"requested_until":until,"networks":{}}
     def get(label,path,**params):
+        """Return (document, None) or (None, problem). Logs label, status and reason only."""
         nonlocal used
         if used>=20:
             raise RuntimeError("request_budget")
@@ -92,62 +229,115 @@ def collect(session,version,base,page,token,now):
         try:
             r=session.get(base+"/"+path,params=params,headers={"Authorization":"Bearer "+token},timeout=(5,15),allow_redirects=False)
             data=r.json()
-            if r.status_code!=200 or not isinstance(data,dict) or "error" in data:
-                print(label+": unavailable")
-                return None
-            return data
         except Exception:
-            print(label+": transport_or_json_error")
-            return None
-    account=get("facebook.account",page,fields="followers_count,instagram_business_account") or {}
+            print(label+": "+COMMUNICATION+" (transport_or_json_error)")
+            return None,problem(COMMUNICATION,"transport_or_json")
+        if not isinstance(data,dict):
+            print(label+": "+VALIDATION+" (response_not_object)")
+            return None,problem(VALIDATION,"response_not_object")
+        if r.status_code!=200 or "error" in data:
+            bad=classify_error(r.status_code,data)
+            print(label+": "+bad["status"]+" ("+bad["reason"]+")")
+            return None,bad
+        return data,None
+    def run(label,metric,doc,bad,parse,coverage):
+        """Judge one response and record its coverage; log structure only."""
+        res=bad or parse(doc)
+        if res["status"]!=OK and not bad:
+            print(label+": "+res["status"]+" ("+res["reason"]+") "+shape(doc,metric))
+        coverage[metric]={"status":res["status"]} if res["status"]==OK else {"status":res["status"],"reason":res["reason"]}
+        return res["value"] if res["status"]==OK else None
+    def followers(doc,bad,coverage):
+        def parse(d):
+            raw=d.get("followers_count")
+            v=counter(raw)
+            if v is not None: return outcome(v)
+            return problem(NO_DATA,"followers_absent") if raw is None else problem(VALIDATION,"followers_not_counter")
+        return run("followers","followers_count",doc,bad,parse,coverage)
+    doc,bad=get("facebook.account",page,fields="followers_count,instagram_business_account")
+    account=doc or {}
     fb={"insights":{}}
-    v=counter(account.get("followers_count"))
+    cov={}
+    v=followers(account,bad,cov)
     if v is not None: fb["followers_count"]=v
     for m in FB_METRICS:
-        row=fb_window(get("facebook."+m,page+"/insights",metric=m,period="day",since=since,until=until),m,since,until)
-        if row is not None: fb["insights"][m]=row
+        d,bad=get("facebook."+m,page+"/insights",metric=m,period="day",since=since,until=until)
+        v=run("facebook."+m,m,d,bad,lambda x,m=m:fb_outcome(x,m,since,until,now),cov)
+        if v is not None: fb["insights"][m]=v
+    fb["coverage"]=cov
     if "followers_count" in fb or fb["insights"]: obs["networks"]["facebook"]=fb
     ig=account.get("instagram_business_account")
     ig=ig.get("id") if isinstance(ig,dict) else None
     if isinstance(ig,str) and ID.fullmatch(ig):
-        profile=get("instagram.account",ig,fields="followers_count") or {}
+        profile,bad=get("instagram.account",ig,fields="followers_count")
         ins={"insights":{}}
-        v=counter(profile.get("followers_count"))
+        cov={}
+        v=followers(profile or {},bad,cov)
         if v is not None: ins["followers_count"]=v
         for m in IG_METRICS:
-            v=total_value(get("instagram."+m,ig+"/insights",metric=m,period="day",metric_type="total_value",since=since,until=until),m)
+            d,bad=get("instagram."+m,ig+"/insights",metric=m,period="day",metric_type="total_value",since=since,until=until)
+            v=run("instagram."+m,m,d,bad,lambda x,m=m:total_outcome(x,m),cov)
             if v is not None: ins["insights"][m]={"value":v}
-        flow=ig_flow(get("instagram.follows_and_unfollows",ig+"/insights",metric="follows_and_unfollows",period="day",metric_type="total_value",breakdown="follow_type",since=since,until=until))
+        d,bad=get("instagram."+FLOW_KEY,ig+"/insights",metric=FLOW_KEY,period="day",metric_type="total_value",breakdown="follow_type",since=since,until=until)
+        flow=run("instagram."+FLOW_KEY,FLOW_KEY,d,bad,flow_outcome,cov)
         if flow: ins["flows"]=flow
-        if "followers_count" in ins or ins["insights"] or flow: obs["networks"]["instagram"]=ins
+        ins["coverage"]=cov
+        if "followers_count" in ins or ins["insights"] or ins.get("flows"): obs["networks"]["instagram"]=ins
+    obs["collection"]=summarize_all(obs["networks"])
     print("account observation: requests="+str(used))
     for net in NETWORKS:
         r=obs["networks"].get(net,{})
-        print(net+": followers_count="+("observed" if "followers_count" in r else "unavailable")+"; insights="+str(len(r.get("insights",{})))+"; flows="+str(bool(r.get("flows"))))
+        s=obs["collection"]["networks"].get(net,{"status":"no_data_available","observed":0,"expected":1+len(expected_metrics(net))})
+        print(net+": followers_count="+("observed" if "followers_count" in r else "unavailable")+"; insights="+str(len(r.get("insights",{})))+"/"+str(len(expected_metrics(net)))+"; flows="+str(bool(r.get("flows")))+"; status="+s["status"])
+    print("account collection: "+obs["collection"]["status"])
+    if obs["collection"]["status"]!="complete":
+        print("::warning::account collection is "+obs["collection"]["status"]+"; see per-metric lines above")
     return obs
+
+def validate_coverage(net,r):
+    cov=r["coverage"]
+    names={"followers_count",FLOW_KEY}|set(expected_metrics(net)) if net=="instagram" else {"followers_count"}|set(expected_metrics(net))
+    require(isinstance(cov,dict) and set(cov)<=names,"coverage_scope")
+    for key,c in cov.items():
+        require(isinstance(c,dict) and c.get("status") in STATUSES and set(c)<=({"status"} if c.get("status")==OK else {"status","reason"}),"coverage_entry")
+        if c["status"]!=OK:
+            require(isinstance(c.get("reason"),str) and REASON.fullmatch(c["reason"]),"coverage_reason")
+        # "ok" must coincide with a stored value; a problem never coexists with one.
+        stored=("followers_count" in r) if key=="followers_count" else (bool(r.get("flows")) if key==FLOW_KEY else key in r["insights"])
+        require(stored==(c["status"]==OK),"coverage_consistency")
+    for key in ["followers_count",*expected_metrics(net)]:
+        stored=("followers_count" in r) if key=="followers_count" else key in r["insights"]
+        require(key in cov or not stored,"coverage_missing")
 
 def validate(doc):
     require(set(doc)=={"schema_version","source","observations"} and doc["schema_version"]==1 and doc["source"]=="Meta Graph API" and isinstance(doc["observations"],list),"account_document")
     last=""
     for o in doc["observations"]:
-        require(set(o)=={"date","captured_at","api_version","requested_since","requested_until","networks"},"observation_keys")
+        # "collection" and per-network "coverage" are optional: observations
+        # written before completeness tracking stay valid and are never rewritten.
+        require(set(o)-{"collection"}=={"date","captured_at","api_version","requested_since","requested_until","networks"},"observation_keys")
         day=o["date"]
         require(dt.date.fromisoformat(day).isoformat()==day and day>last and timestamp(o["captured_at"]).astimezone(BRT).date().isoformat()==day and valid_version(o["api_version"]),"observation_date")
         require(o["requested_until"]==day and o["requested_since"]==(dt.date.fromisoformat(day)-dt.timedelta(days=1)).isoformat(),"observation_window")
         last=day
         require(isinstance(o["networks"],dict) and bool(o["networks"]) and set(o["networks"])<=set(NETWORKS),"network_scope")
         for net,r in o["networks"].items():
-            require(isinstance(r,dict) and "insights" in r and set(r)<=({"insights","followers_count"}|({"flows"} if net=="instagram" else set())),"network_keys")
+            require(isinstance(r,dict) and "insights" in r and set(r)<=({"insights","followers_count","coverage"}|({"flows"} if net=="instagram" else set())),"network_keys")
             require("followers_count" not in r or counter(r["followers_count"]) is not None,"followers_counter")
             ins=r["insights"]
-            require(isinstance(ins,dict) and set(ins)<=set(FB_METRICS if net=="facebook" else IG_METRICS),"metric_scope")
+            require(isinstance(ins,dict) and set(ins)<=set(expected_metrics(net)),"metric_scope")
             for m,v in ins.items():
                 require(isinstance(v,dict) and set(v)==({"value","end_time"} if net=="facebook" else {"value"}) and counter(v["value"]) is not None,"metric_counter")
                 if net=="facebook":
-                    require(timestamp(v["end_time"]).astimezone(BRT).date().isoformat() in (o["requested_since"],day),"native_end_time")
+                    end=timestamp(v["end_time"])
+                    require(end.astimezone(BRT).date().isoformat() in (o["requested_since"],day) and end<=timestamp(o["captured_at"]),"native_end_time")
             if "flows" in r:
                 require(set(r["flows"])=={"follows","unfollows"} and all(counter(v) is not None for v in r["flows"].values()),"flow_counter")
             require("followers_count" in r or bool(ins) or bool(r.get("flows")),"empty_network")
+            if "coverage" in r:
+                validate_coverage(net,r)
+        if "collection" in o:
+            require(all("coverage" in r for r in o["networks"].values()) and o["collection"]==summarize_all(o["networks"]),"collection_summary")
     return doc
 
 def merge(before,obs):
