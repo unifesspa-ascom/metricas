@@ -43,6 +43,18 @@ async function abrir(url, {width = 1366, catalogo, relogio} = {}) {
   await page.goto(base + url, {waitUntil: 'networkidle'});
   return {context, page, errors, pedidos, falhas, supa};
 }
+// O contador do menu só existe quando há alertas: a ausência do elemento equivale a zero (nunca esperar por ele).
+const contador = async page => { const el = await page.$('.nav-badge'); return el ? await el.textContent() : ''; };
+const alertasNo = async page => { const t = await contador(page); return t === '' ? 0 : Number(t); };
+// Fixture determinística: catálogo real com TODAS as evidências recentes e íntegras, sem depender da quantidade de alertas reais.
+const saudavel = c => {
+  const agora = new Date(Date.parse(c.gerado_em) - 6e4).toISOString();
+  for (const a of c.arquivos) { a.coletado_em = agora; a.precisao = 'hora'; a.json_valido = true; delete a.coleta; if (a.estrutura) a.estrutura.valida = true; }
+  for (const w of Object.values(c.execucoes.workflows || {})) { const r = {conclusao: 'success', evento: 'schedule', iniciada_em: agora, concluida_em: agora}; Object.assign(w, {estado: 'active', ultima: r, ultima_conclusiva: r, ultimo_sucesso: r}); }
+  for (const t of Object.values((c.supabase || {}).tabelas || {})) t.ultima_sincronizacao = agora;
+  c.execucoes.disponivel = true; if (c.supabase) c.supabase.disponivel = true;
+  return c;
+};
 const doDia = () => new Date(Date.parse(CATALOGO_REAL.gerado_em) + 36e5).toISOString();
 
 test('status.html: cartões, resumo, seção histórica separada e nenhum pedido ao Supabase', {skip}, async () => {
@@ -207,15 +219,6 @@ test('matriz de cobertura histórica e ocorrências são exibidas com texto aces
   await context.close();
 });
 
-// Após uma sincronização saudável o menu omite o selo. Só aceitar a
-// ausência se também não houver nenhum cartão operacional em alerta.
-async function contadorConferido(page) {
-  const alertas = await page.locator('.status-card[data-status=amarelo],.status-card[data-status=vermelho]').count();
-  const selos = await page.locator('.nav-badge').allTextContents();
-  assert.deepEqual(selos, alertas ? [String(alertas)] : []);
-  return alertas;
-}
-
 test('catálogo corrompido ou com JSON inválido de fonte não quebra a página e vira falha apenas da fonte afetada', {skip}, async () => {
   const quebrar = c => { c.arquivos.find(a => a.caminho === 'dados/posts.json').json_valido = false; return c; };
   // Referência estável: mesmo catálogo e relógio, sem a corrupção. A quantidade de alertas reais varia com os dados
@@ -223,12 +226,12 @@ test('catálogo corrompido ou com JSON inválido de fonte não quebra a página 
   const base = await abrir('status.html', {relogio: doDia()});
   await base.page.waitForSelector('.status-card');
   const vermelhosBase = await base.page.$$eval('.status-card[data-status=vermelho]', e => e.length);
-  const badgeBase = await contadorConferido(base.page);
+  const badgeBase = await alertasNo(base.page);   // 0 quando não há alertas (o elemento não existe)
   await base.context.close();
   const a = await abrir('status.html', {catalogo: quebrar, relogio: doDia()});
   await a.page.waitForSelector('.status-card');
   assert.equal(await a.page.$$eval('.status-card[data-status=vermelho]', e => e.length), vermelhosBase + 1);
-  assert.equal(await contadorConferido(a.page), badgeBase + 1);
+  assert.equal(await alertasNo(a.page), badgeBase + 1);
   assert.deepEqual(a.errors, []); await a.context.close();
   const b = await abrir('status.html', {catalogo: '{corrompido', relogio: doDia()});
   await b.page.waitForSelector('.status-card');
@@ -253,7 +256,7 @@ test('seção de consumo da API: normal, atenção, crítico e N/D, sem alterar 
     const txt = await page.textContent('section[aria-labelledby=st-api]');
     assert.match(txt, /não limites oficiais da Meta/);
     if (nivel === 'nd') assert.match(txt, /Sem informações de uso/); else assert.match(txt, /19\/12\/2026 às 10:30/);
-    const b = await contadorConferido(page);
+    const b = await contador(page);
     if (badge === null) badge = b; else assert.equal(b, badge, 'o contador do menu não depende do consumo da API');
     assert.deepEqual(errors, []); await context.close();
   }
@@ -298,4 +301,38 @@ test('consumo da API: medição desatualizada e cobertura parcial/ausente em des
     if (process.env.CAPTURA_USO_API) await page.locator('section[aria-labelledby=st-api]').screenshot({path: path.join(process.env.CAPTURA_USO_API, 'uso-api-' + nome + '-' + width + '.png')});
     assert.deepEqual(errors, []); await context.close();
   }
+});
+
+// ---- Zero alertas: o contador do menu não existe e isso é válido ----
+test('catálogo saudável com zero alertas: sem contador, sem cartão em atenção e sem erros', {skip}, async () => {
+  const {context, page, errors} = await abrir('status.html', {catalogo: saudavel, relogio: doDia()});
+  await page.waitForSelector('.status-card');
+  assert.equal(await page.$('.nav-badge'), null, 'sem alertas, o contador não é exibido');
+  assert.equal(await alertasNo(page), 0);
+  assert.equal(await page.$$eval('.status-card[data-status=amarelo],.status-card[data-status=vermelho]', e => e.length), 0);
+  assert.equal(await page.$$eval('#st-operacionais ~ .status-lista .status-card[data-status=verde]', e => e.length), 15);
+  assert.deepEqual(errors, []); await context.close();
+});
+test('sobre a fixture saudável: uma corrupção acrescenta exatamente 1 falha e o consumo da API não altera o contador', {skip}, async () => {
+  const quebrar = c => { saudavel(c); c.arquivos.find(a => a.caminho === 'dados/posts.json').json_valido = false; return c; };
+  const a = await abrir('status.html', {catalogo: quebrar, relogio: doDia()});
+  await a.page.waitForSelector('.status-card');
+  assert.equal(await a.page.$$eval('.status-card[data-status=vermelho]', e => e.length), 1);
+  assert.equal(await alertasNo(a.page), 1);
+  await a.context.close();
+  for (const uso of [null, USO(B(85, 5, 3), {instagram: B(65, 8, 6, 9)})]) {
+    const b = await abrir('status.html', {catalogo: c => comUso(uso)(saudavel(c)), relogio: doDia()});
+    await b.page.waitForSelector('#st-api');
+    assert.equal(await alertasNo(b.page), 0, 'o consumo da API não cria nem altera alertas');
+    await b.context.close();
+  }
+});
+test('sobre a fixture saudável: coleta de contas incompleta aparece como atenção e soma 1 ao contador', {skip}, async () => {
+  const parcial = c => { saudavel(c); c.arquivos.find(a => a.caminho === 'dados/contas.json').coleta = {status: 'no_data_available', data: '2026-12-20', origem: 'registrada', redes: {facebook: {status: 'no_data_available', observados: 1, esperados: 7, problemas: {insufficient_permission: ['page_media_view']}}, instagram: {status: 'complete', observados: 6, esperados: 6, problemas: {}}}}; return c; };
+  const {context, page} = await abrir('status.html', {catalogo: parcial, relogio: doDia()});
+  await page.waitForSelector('.status-card');
+  assert.equal(await page.getAttribute('[data-fonte="meta-contas"]', 'data-nivel'), 'parcial');
+  assert.equal(await alertasNo(page), 1);
+  assert.match(await page.textContent('[data-fonte="meta-contas"]'), /Problema: permissão insuficiente/);
+  await context.close();
 });

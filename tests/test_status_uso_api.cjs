@@ -78,7 +78,7 @@ test('a seção entra na página e NÃO altera classificação nem contadores', 
 });
 
 test('página, configuração e estilos versionados com novo token de cache', () => {
-  for (const f of ['status.html', 'index.html', 'rgi.html']) assert.match(read(f), /interface\/status\.js\?v=e6-uso-cobertura/, f);
+  for (const f of ['status.html', 'index.html', 'rgi.html']) assert.match(read(f), /interface\/status\.js\?v=e6-completude/, f);
   assert.match(read('status.html'), /status\.css\?v=e6-uso-cobertura/);
 });
 
