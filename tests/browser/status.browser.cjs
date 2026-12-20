@@ -207,6 +207,15 @@ test('matriz de cobertura histórica e ocorrências são exibidas com texto aces
   await context.close();
 });
 
+// Após uma sincronização saudável o menu omite o selo. Só aceitar a
+// ausência se também não houver nenhum cartão operacional em alerta.
+async function contadorConferido(page) {
+  const alertas = await page.locator('.status-card[data-status=amarelo],.status-card[data-status=vermelho]').count();
+  const selos = await page.locator('.nav-badge').allTextContents();
+  assert.deepEqual(selos, alertas ? [String(alertas)] : []);
+  return alertas;
+}
+
 test('catálogo corrompido ou com JSON inválido de fonte não quebra a página e vira falha apenas da fonte afetada', {skip}, async () => {
   const quebrar = c => { c.arquivos.find(a => a.caminho === 'dados/posts.json').json_valido = false; return c; };
   // Referência estável: mesmo catálogo e relógio, sem a corrupção. A quantidade de alertas reais varia com os dados
@@ -214,12 +223,12 @@ test('catálogo corrompido ou com JSON inválido de fonte não quebra a página 
   const base = await abrir('status.html', {relogio: doDia()});
   await base.page.waitForSelector('.status-card');
   const vermelhosBase = await base.page.$$eval('.status-card[data-status=vermelho]', e => e.length);
-  const badgeBase = Number(await base.page.textContent('.nav-badge'));
+  const badgeBase = await contadorConferido(base.page);
   await base.context.close();
   const a = await abrir('status.html', {catalogo: quebrar, relogio: doDia()});
   await a.page.waitForSelector('.status-card');
   assert.equal(await a.page.$$eval('.status-card[data-status=vermelho]', e => e.length), vermelhosBase + 1);
-  assert.equal(Number(await a.page.textContent('.nav-badge')), badgeBase + 1);
+  assert.equal(await contadorConferido(a.page), badgeBase + 1);
   assert.deepEqual(a.errors, []); await a.context.close();
   const b = await abrir('status.html', {catalogo: '{corrompido', relogio: doDia()});
   await b.page.waitForSelector('.status-card');
@@ -244,7 +253,7 @@ test('seção de consumo da API: normal, atenção, crítico e N/D, sem alterar 
     const txt = await page.textContent('section[aria-labelledby=st-api]');
     assert.match(txt, /não limites oficiais da Meta/);
     if (nivel === 'nd') assert.match(txt, /Sem informações de uso/); else assert.match(txt, /19\/12\/2026 às 10:30/);
-    const b = await page.textContent('.nav-badge').catch(() => '');
+    const b = await contadorConferido(page);
     if (badge === null) badge = b; else assert.equal(b, badge, 'o contador do menu não depende do consumo da API');
     assert.deepEqual(errors, []); await context.close();
   }
