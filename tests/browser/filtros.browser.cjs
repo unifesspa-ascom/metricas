@@ -266,7 +266,7 @@ test('exportação anual respeita o tipo de período anual selecionado', {skip},
 test('tipo anual: gráfico mensal com 12 meses e seções por trimestre ocultas com aviso de escopo', {skip}, async () => {
   const {context, page} = await open(1366, 'index.html?ano=2025&tipo=ano');
   assert.equal(await page.$$eval('.monthly-bars .chart-point, .monthly-bars text', e => e.length) > 0, true);
-  assert.equal(await page.$eval('#strategic-analysis', e => e.hidden), true);
+  assert.equal(await page.locator('#strategic-analysis').count(), 0);
   assert.equal(await page.$('.historical-comparison'), null);
   assert.equal((await cards(page)).Postagens, '527');
   await context.close();

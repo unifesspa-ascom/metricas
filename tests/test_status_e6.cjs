@@ -193,20 +193,20 @@ test('app.js e strategy.js usam o catálogo com o comportamento anterior como re
   assert.match(strat, /typeof CATALOGO==='undefined'\?Promise\.resolve\(true\)/);
 });
 
-test('navegação: Status das coletas visível nas três páginas; páginas carregam catalogo.js e status.js com token da E6', () => {
+test('navegação: Status das coletas visível nas cinco páginas; páginas carregam catalogo.js e status.js com token da E6', () => {
   const d = NAV.DESTINOS.find(x => x.id === 'status');
-  assert.ok(d.pronto); assert.equal(d.href, 'status.html'); assert.deepEqual(d.paginas, ['index', 'rgi', 'status']);
+  assert.ok(d.pronto); assert.equal(d.href, 'status.html'); assert.deepEqual(d.paginas, ['index', 'rgi', 'status','analise','relatorios']);
   assert.match(NAV.html('status'), /aria-current="page"[^>]*>.*Status das coletas|href="status\.html" aria-current="page"/);
-  for (const f of ['index.html', 'rgi.html', 'status.html']) {
+  for (const f of ['index.html', 'rgi.html', 'status.html','analise.html','relatorios.html']) {
     const h = read(f);
-    // status.js recebeu novo token ao ganhar a seção de consumo da API (cache); navegacao.js tem o token da E3
-    for (const n of ['catalogo.js']) assert.match(h, new RegExp('interface/' + n.replace('.', '\\.') + '\\?v=e6-status'), f + ' ' + n);
+    // status.js recebeu novo token ao ganhar a seção de consumo da API (cache); os demais seguem com o token da E6
+    for (const n of ['catalogo.js']) assert.match(h, new RegExp('interface/' + n.replace('.', '\\.') + '\\?v='+'e6-status'), f + ' ' + n);
     assert.match(h, /interface\/status\.js\?v=e6-uso-cobertura/, f + ' status.js');
-    assert.match(h, /interface\/navegacao\.js\?v=e3-visao-geral/, f + ' navegacao.js (token da E3)');
+    assert.match(h, /interface\/navegacao\.js\?v=areas-1/, f + ' navegacao.js (token das páginas independentes)');
     assert.ok(h.indexOf('navegacao.js') < h.indexOf('status.js'), 'navegacao.js antes de status.js');
     assert.ok(h.indexOf('catalogo.js') < h.indexOf('status.js'));
   }
-  assert.match(read('index.html'), /strategy\.js\?v=e6-status/);
+  assert.match(read('index.html'), /strategy\.js\?v=areas-1/);
   const s = read('status.html');
   assert.match(s, /data-pagina="status"/); assert.match(s, /id="status-conteudo"/); assert.match(s, /id="app-nav-inner"/);
 });

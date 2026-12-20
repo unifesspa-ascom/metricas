@@ -1,4 +1,4 @@
-(function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.HistoricalDashboard=api;if(typeof document!=='undefined')api.mount();})(typeof globalThis!=='undefined'?globalThis:this,function(){
+(function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.HistoricalDashboard=api;if(typeof document!=='undefined'&&!document.currentScript?.hasAttribute('data-library'))api.mount();})(typeof globalThis!=='undefined'?globalThis:this,function(){
 'use strict';
 const SCRIPT=typeof document!=='undefined'?document.currentScript:null;
 const HISTORICAL_BASE=SCRIPT?.src?new URL('.',SCRIPT.src).href:null;
@@ -263,8 +263,73 @@ function reportNote(model,group=null){const groups=group?[group]:model.groups;if
 function reportFormats(group){const formats=distribution(group.rows).filter(f=>f.format&&f.format!=='unknown');return formats.length?'<div class="pdf-format-group"><h3>'+esc(group.name)+'</h3><p>'+formats.map(f=>'<span>'+esc(FORMAT[f.format]||f.format)+' <b>'+fmt(f.count)+'</b></span>').join('')+'</p>'+(formats.reduce((n,f)=>n+f.count,0)<group.rows.length?'<small>Há registros sem formato identificado.</small>':'')+'</div>':'';}
 function reportDocument(rows,state,manifest,options={}){const model=reportModel(rows,state,manifest),formats=model.groups.map(reportFormats).join(''),pages='<article class="pdf-page pdf-institutional">'+reportHead(model,options.continuation===true)+(coverageNote(state,manifest)?'<p class="pdf-note">'+esc(coverageNote(state,manifest))+'</p>':'')+reportCards(model)+(model.rows.length?reportBars(model.groups,model.chartMetric,state)+reportMonthly(model)+(model.both?'<section class="pdf-content-results"><div class="pdf-section-heading"><h2>Métricas por conteúdo</h2></div><table class="pdf-table"><thead><tr><th>Conteúdo</th><th class="pdf-num">Curtidas</th><th class="pdf-num">Interações</th><th class="pdf-num">Salvamentos</th><th class="pdf-num">Respostas</th></tr></thead><tbody>'+model.groups.map(g=>'<tr><th scope="row">'+g.name+'</th>'+['likes','interactions','saved','replies'].map(k=>'<td class="pdf-num">'+(g.key==='instagram-stories'&&k==='saved'||g.key==='instagram-posts'&&k==='replies'?'n/d':reportNumber(reportMetric(g.rows,k)))+'</td>').join('')+'</tr>').join('')+'</tbody></table></section>':'')+(formats?'<section class="pdf-formats"><div class="pdf-section-heading"><h2>Distribuição por formato</h2></div>'+formats+'</section>':''):'<p class="pdf-empty">Não há dados disponíveis para este período.</p>')+reportNote(model)+'</article>';return '<div class="pdf-report" role="document" aria-label="Relatório institucional" data-report-network="'+state.network+'">'+pages+'</div>';}
 
+// A mesma carga e os mesmos critérios nas redes, análise e relatórios.
+function createSource(){
+ let data=null,quarterSnapshots=[],instagramLoad=null,metaInventory=null;
+ async function loadInstagram(){
+  if(data['instagram-stories'])return;
+  if(!instagramLoad){
+   instagramLoad=loadDocuments(['instagram-posts','instagram-stories']).then(async documents=>{
+    const bundle=FEATURES.applyTemporalCut(validateBundle({...data,...documents},['instagram-posts','instagram-stories']));
+    data=quarterSnapshots.reduce((out,snapshot)=>addMetricoolQuarter(out,{...snapshot,records:{...snapshot.records,facebook:[]}}),bundle);
+    try{if(metaInventory)data=addMetaFeedFallback(data,metaInventory,'instagram-posts');}catch(error){console.warn(error);}
+    if(typeof RGI_SUPABASE_URL!=='undefined'){
+     try{
+      const response=await fetch(RGI_SUPABASE_URL+'/rest/v1/metricas_stories_resumos?select=ano,trimestre,resumo,sincronizado_em&order=ano,trimestre',{headers:{apikey:RGI_SUPABASE_KEY},cache:'no-store',signal:AbortSignal.timeout(12000)});
+      if(!response.ok)throw Error('Stories indisponíveis');
+      const snapshots=await response.json();
+      if(!Array.isArray(snapshots))throw Error('Resposta stories inválida');
+      data=addStoryObservations(data,snapshots);
+     }catch(error){console.warn(error);data={...data,manifest:{...data.manifest,storyLoadFailed:true}};}
+    }
+
+   }).finally(()=>{instagramLoad=null;});
+  }
+  await instagramLoad;
+ }
+ async function loadDocuments(names){
+  const entries=await Promise.all(names.map(async name=>{
+   const response=await fetch(historicalAsset('data/'+name+'.json'),{cache:'no-cache'});
+   if(!response.ok)throw Error('Arquivo histórico indisponível: '+name);
+   return [name,await response.json()];
+  }));
+  return Object.fromEntries(entries);
+ }
+ // Quarterly snapshots retain their established naming convention. The current civil
+ // quarter determines which files are requested, without a hard-coded end year.
+ const today=civilToday(),lastYear=Number(today.slice(0,4)),lastQuarter=Math.ceil(Number(today.slice(5,7))/3),snapshotNames=[];
+ for(let y=2026;y<=lastYear;y++)for(let q=y===2026?4:1;q<=(y===lastYear?lastQuarter:4);q++)snapshotNames.push('metricool-publicacoes-'+y+'-q'+q);
+ // E6: o catálogo (quando existe e é recente) informa quais arquivos opcionais existem; sem ele, tudo é pedido como antes.
+ const catalogLoad=typeof CATALOGO==='undefined'?Promise.resolve(null):CATALOGO.carregar(historicalAsset('data/catalogo.json'));
+ const optionalDocument=name=>catalogLoad.then(catalog=>typeof CATALOGO==='undefined'||CATALOGO.permitido(catalog,name+'.json',new Date())?loadDocuments([name]).then(d=>d[name]):null).catch(()=>null);
+ const snapshotLoad=Promise.all(snapshotNames.map(optionalDocument));
+ const supplementLoad=optionalDocument('facebook-views-supermetrics-2026-q4');
+ const metaViewsLoad=fetch(historicalAsset('../../dados/posts.json'),{cache:'no-cache',signal:AbortSignal.timeout(12000)}).then(r=>{if(!r.ok)throw Error('Coleta de publicações Meta indisponível');return r.json();}).catch(()=>null);
+ const facebookStoryLoad=typeof RGI_SUPABASE_URL==='undefined'?Promise.resolve([]):fetch(RGI_SUPABASE_URL+'/rest/v1/metricas_facebook_stories_resumos?select=ano,trimestre,resumo,sincronizado_em&order=ano,trimestre',{headers:{apikey:RGI_SUPABASE_KEY},cache:'no-store',signal:AbortSignal.timeout(12000)}).then(r=>{if(!r.ok)throw Error('Stories Facebook indisponíveis');return r.json();}).catch(()=>null);
+ const base=Promise.all([loadDocuments(['manifest','summary','validation','facebook']),snapshotLoad,facebookStoryLoad,supplementLoad,metaViewsLoad]).then(([documents,snapshots,fbStories,supplement,metaViews])=>{
+  data=FEATURES.applyTemporalCut(validateBundle(documents,['facebook']));
+  for(const candidate of snapshots.filter(Boolean)){
+   try{
+    const emptyInstagram={records:[]};
+    const {facebook,manifest}=addMetricoolQuarter({...data,'instagram-posts':emptyInstagram},candidate);
+    data={...data,facebook,manifest};
+    quarterSnapshots.push(candidate);
+   }catch(error){console.warn(error);}
+  }
+  try{if(metaViews)data=addFacebookMetaViews(data,metaViews);}catch(error){console.warn(error);}
+  try{if(supplement)data=addFacebookViewsSupplement(data,supplement);}catch(error){console.warn(error);}
+  metaInventory=metaViews;
+  try{if(metaInventory)data=addMetaFeedFallback(data,metaInventory,'facebook');}catch(error){console.warn(error);}
+  try{if(!Array.isArray(fbStories))throw Error('Stories Facebook indisponíveis');data=addFacebookStoryObservations(data,fbStories);}catch(error){console.warn(error);data={...data,manifest:{...data.manifest,facebookStoryLoadFailed:true}};}
+  return data;
+ });
+ return {base,
+  accounts:()=>Promise.all(snapshotNames.map(name=>optionalDocument(name.replace('publicacoes','account')))),
+  async instagram(){await base;await loadInstagram();return data;}};
+}
 function mount(){
- let data=null,quarterSnapshots=[],instagramLoad=null,metaInventory=null;let requestedReport=null,reportFromHome=false;const rankings={facebook:'views',instagram:'views'};const state={view:'overview',homeCompare:'anterior',year:'2026',quarter:'3',month:null,periodType:'quarter',compare:'nenhuma',formatNote:'',network:'facebook',scope:'all',format:'all',rankFormat:'all',collab:false,compareGroup:'instagram-posts',metric:'views',rankMetric:'views',limit:5,search:''};
+ const source=createSource();
+ let data=null;let requestedReport=null,reportFromHome=false;const rankings={facebook:'views',instagram:'views'};const state={view:'overview',homeCompare:'anterior',year:'2026',quarter:'3',month:null,periodType:'quarter',compare:'nenhuma',formatNote:'',network:'facebook',scope:'all',format:'all',rankFormat:'all',collab:false,compareGroup:'instagram-posts',metric:'views',rankMetric:'views',limit:5,search:''};
  const $=id=>document.getElementById(id);
  const combined=()=>state.network==='instagram'&&state.scope==='all'&&state.format==='all'&&!state.collab;
  const group=()=>state.network==='facebook'?'facebook':state.scope==='stories'?'instagram-stories':'instagram-posts';
@@ -482,8 +547,7 @@ function mount(){
  function loadAccounts(){
   if(!accountLoad){
    const get=url=>fetch(url,{cache:'no-cache'}).then(r=>r.ok?r.json():null).catch(()=>null);
-   const names=[];for(let y=2026;y<=lastYear;y++)for(let q=y===2026?4:1;q<=(y===lastYear?lastQuarter:4);q++)names.push('metricool-account-'+y+'-q'+q);
-   accountLoad=Promise.all([get(historicalAsset('data/account-recovery-2024-2026.json')),get('dados/contas.json'),Promise.all(names.map(optionalDocument))]).then(([recovery,direct,ongoing])=>({recovery,direct,ongoing:ongoing.filter(Boolean)}));
+   accountLoad=Promise.all([get(historicalAsset('data/account-recovery-2024-2026.json')),get('dados/contas.json'),source.accounts()]).then(([recovery,direct,ongoing])=>({recovery,direct,ongoing:ongoing.filter(Boolean)}));
   }
   return accountLoad;
  }
@@ -541,32 +605,10 @@ function mount(){
  document.getElementById('app-nav')?.addEventListener('click',event=>{
   const link=event.target.closest('a[data-destino="visao-geral"]');
   if(link&&data){event.preventDefault();selectHome();return;}
-  const analise=event.target.closest('a[href="#strategic-analysis"]');
-  if(analise&&data&&state.view==='geral'){event.preventDefault();selectNetwork(state.network,()=>{history.replaceState(history.state,'',location.pathname+location.search+'#strategic-analysis');});}
  });
  $('content').addEventListener('click',event=>{const como=event.target.closest('[data-abrir-como-ler]');if(como){event.preventDefault();const d=document.getElementById('vg-como-ler');if(d){d.open=true;d.scrollIntoView({block:'start'});d.querySelector('summary').focus({preventScroll:true});}return;}
   const go=event.target.closest('[data-ir-rede]');if(go&&data){event.preventDefault();selectNetwork(go.dataset.irRede);}});
- async function loadInstagram(){
-  if(data['instagram-stories'])return;
-  if(!instagramLoad){
-   instagramLoad=loadDocuments(['instagram-posts','instagram-stories']).then(async documents=>{
-    const bundle=FEATURES.applyTemporalCut(validateBundle({...data,...documents},['instagram-posts','instagram-stories']));
-    data=quarterSnapshots.reduce((out,snapshot)=>addMetricoolQuarter(out,{...snapshot,records:{...snapshot.records,facebook:[]}}),bundle);
-    try{if(metaInventory)data=addMetaFeedFallback(data,metaInventory,'instagram-posts');}catch(error){console.warn(error);}
-    if(typeof RGI_SUPABASE_URL!=='undefined'){
-     try{
-      const response=await fetch(RGI_SUPABASE_URL+'/rest/v1/metricas_stories_resumos?select=ano,trimestre,resumo,sincronizado_em&order=ano,trimestre',{headers:{apikey:RGI_SUPABASE_KEY},cache:'no-store',signal:AbortSignal.timeout(12000)});
-      if(!response.ok)throw Error('Stories indisponíveis');
-      const snapshots=await response.json();
-      if(!Array.isArray(snapshots))throw Error('Resposta stories inválida');
-      data=addStoryObservations(data,snapshots);
-     }catch(error){console.warn(error);data={...data,manifest:{...data.manifest,storyLoadFailed:true}};}
-    }
-
-   }).finally(()=>{instagramLoad=null;});
-  }
-  await instagramLoad;
- }
+ async function loadInstagram(){data=await source.instagram();}
  async function loadForAction(action){
   const status=$('data-load-status');
   const loading=!data['instagram-stories'];
@@ -652,59 +694,24 @@ function mount(){
  const setCollapsed=collapsed=>{$('filter-bar').dataset.collapsed=String(collapsed);$('filters-toggle').setAttribute('aria-expanded',String(!collapsed));};
  try{if(sessionStorage.getItem('metricas:filtros-recolhido')==='1')setCollapsed(true);}catch(error){}
  $('filters-toggle').addEventListener('click',()=>{const collapsed=$('filter-bar').dataset.collapsed!=='true';setCollapsed(collapsed);try{sessionStorage.setItem('metricas:filtros-recolhido',collapsed?'1':'0');}catch(error){}});
- $('btnReport').addEventListener('click',()=>{if(data)loadForAction(()=>openDialog('report',false));});$('btnReportNav')?.addEventListener('click',()=> $('btnReport').click());
+ $('btnReport').addEventListener('click',()=>{if(data)loadForAction(()=>openDialog('report',false));});
  $('btnExport').addEventListener('click',()=>{if(data)loadForAction(()=>openDialog('export',true));});
  $('content').addEventListener('click',event=>{const mode=event.target.closest('[data-mode]');if(mode){state.scope=mode.dataset.mode;state.rankMetric='views';render();return;}const action=event.target.closest('[data-action]')?.dataset.action;if(action==='back'){requestedReport=null;state.view=reportFromHome?'geral':'overview';render();$('btnReport').focus();return;}if(action==='limit'){state.limit=state.limit===5?10:5;render();}if(action==='print')strategicReportReady.then(()=>window.print());if(action==='csv'){const blob=new Blob([summaryCSV(summaryRows(),data.manifest.source)],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='unifesspa-historico-'+state.year+'-'+state.quarter+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}});
- async function loadDocuments(names){
-  const entries=await Promise.all(names.map(async name=>{
-   const response=await fetch(historicalAsset('data/'+name+'.json'),{cache:'no-cache'});
-   if(!response.ok)throw Error('Arquivo histórico indisponível: '+name);
-   return [name,await response.json()];
-  }));
-  return Object.fromEntries(entries);
- }
- // Quarterly snapshots retain their established naming convention. The current civil
- // quarter determines which files are requested, without a hard-coded end year.
- const today=civilToday(),lastYear=Number(today.slice(0,4)),lastQuarter=Math.ceil(Number(today.slice(5,7))/3),snapshotNames=[];
- for(let y=2026;y<=lastYear;y++)for(let q=y===2026?4:1;q<=(y===lastYear?lastQuarter:4);q++)snapshotNames.push('metricool-publicacoes-'+y+'-q'+q);
- // E6: o catálogo (quando existe e é recente) informa quais arquivos opcionais existem; sem ele, tudo é pedido como antes.
- const catalogLoad=typeof CATALOGO==='undefined'?Promise.resolve(null):CATALOGO.carregar(historicalAsset('data/catalogo.json'));
- const optionalDocument=name=>catalogLoad.then(catalog=>typeof CATALOGO==='undefined'||CATALOGO.permitido(catalog,name+'.json',new Date())?loadDocuments([name]).then(d=>d[name]):null).catch(()=>null);
- const snapshotLoad=Promise.all(snapshotNames.map(optionalDocument));
- const supplementLoad=optionalDocument('facebook-views-supermetrics-2026-q4');
- const metaViewsLoad=fetch(historicalAsset('../../dados/posts.json'),{cache:'no-cache',signal:AbortSignal.timeout(12000)}).then(r=>{if(!r.ok)throw Error('Coleta de publicações Meta indisponível');return r.json();}).catch(()=>null);
- const facebookStoryLoad=typeof RGI_SUPABASE_URL==='undefined'?Promise.resolve([]):fetch(RGI_SUPABASE_URL+'/rest/v1/metricas_facebook_stories_resumos?select=ano,trimestre,resumo,sincronizado_em&order=ano,trimestre',{headers:{apikey:RGI_SUPABASE_KEY},cache:'no-store',signal:AbortSignal.timeout(12000)}).then(r=>{if(!r.ok)throw Error('Stories Facebook indisponíveis');return r.json();}).catch(()=>null);
- Promise.all([loadDocuments(['manifest','summary','validation','facebook']),snapshotLoad,facebookStoryLoad,supplementLoad,metaViewsLoad]).then(([documents,snapshots,fbStories,supplement,metaViews])=>{
-  data=FEATURES.applyTemporalCut(validateBundle(documents,['facebook']));
-  for(const candidate of snapshots.filter(Boolean)){
-   try{
-    const emptyInstagram={records:[]};
-    const {facebook,manifest}=addMetricoolQuarter({...data,'instagram-posts':emptyInstagram},candidate);
-    data={...data,facebook,manifest};
-    quarterSnapshots.push(candidate);
-   }catch(error){console.warn(error);}
-  }
-  try{if(metaViews)data=addFacebookMetaViews(data,metaViews);}catch(error){console.warn(error);}
-  try{if(supplement)data=addFacebookViewsSupplement(data,supplement);}catch(error){console.warn(error);}
-  metaInventory=metaViews;
-  try{if(metaInventory)data=addMetaFeedFallback(data,metaInventory,'facebook');}catch(error){console.warn(error);}
-  try{if(!Array.isArray(fbStories))throw Error('Stories Facebook indisponíveis');data=addFacebookStoryObservations(data,fbStories);}catch(error){console.warn(error);data={...data,manifest:{...data.manifest,facebookStoryLoadFailed:true}};}
+ source.base.then(bundle=>{
+  data=bundle;
   Object.assign(state,initialPeriod());
   const wanted=typeof location!=='undefined'?initialFilters():{};
-  const acaoInicial=typeof location!=='undefined'?new URLSearchParams(location.search).get('acao'):null; // lida antes de render() reescrever a URL
   applyFilters(wanted);
   if(facebookStorySource(state,data.manifest))state.metric='count';
   // E3 (D1): sem parâmetros (ou com ?vista=visao-geral) a página inicial é a Visão geral, mesmo que uma rede tenha sido lembrada na sessão.
-  // Links diretos antigos (?rede=…, filtros sem rede, #strategic-analysis, ?acao=…) continuam abrindo a página da rede.
+  // Os atalhos de análise e relatórios são redirecionados por navegacao.js.
   const query=new URLSearchParams(location.search),home=query.get('vista')==='visao-geral'||(![...query.keys()].length&&location.hash!=='#strategic-analysis');
   if(home){const c=PERIODOS.lerURL(location.search).comparar;Object.assign(state,{view:'geral',homeCompare:c||'anterior'});}
   if(!home&&wanted.rede!=='instagram'&&wanted.formato)setFormat(wanted.formato);
   render();
   if(!home&&wanted.rede==='instagram')selectNetwork('instagram',()=>{if(wanted.formato)setFormat(wanted.formato);});
-  // Destinos do menu vindos de outras páginas: ?acao=relatorios abre o relatório; #strategic-analysis leva à análise.
-  try{if(!home&&acaoInicial==='relatorios')$('btnReport').click();if(!home&&location.hash==='#strategic-analysis'){const sec=document.getElementById('strategic-analysis');if(sec&&!sec.hidden){sec.scrollIntoView();if(!sec.hasAttribute('tabindex'))sec.setAttribute('tabindex','-1');sec.focus({preventScroll:true});}}}catch(error){}
  }).catch(error=>{$('content').innerHTML='<div class="panel empty"><strong>Não foi possível carregar a base histórica</strong>'+esc(error.message)+'. Sirva esta pasta por HTTP, conforme o README.</div>';});
 }
-return {GROUPS,addMetricoolQuarter,addMetaFeedFallback,addFacebookMetaViews,addFacebookViewsSupplement,addStoryObservations,addFacebookStoryObservations,coverageNote,valid,fmt,esc,safeURL,selectRecords,metricSum,ranking,monthly,distribution,commonQuarters,comparison,summaryCSV,validationNotes,validationBadge,validateBundle,civilToday,navigationPeriods,periodState,yearSelection,networkTabsHTML,periodStatusHTML,initialPeriod,periodOptions,uniqueRecords,isCollab,filterContent,metricValue,quarterMonthly,niceAxis,percentChange,individualMetricsHTML,reportMetric,reportModel,reportLabel,reportBars,reportMonthly,reportHighlights,reportDocument,historicalAsset,reportPoints,reportAxisLabel,mount};
+return {createSource,FORMAT,GROUPS,addMetricoolQuarter,addMetaFeedFallback,addFacebookMetaViews,addFacebookViewsSupplement,addStoryObservations,addFacebookStoryObservations,coverageNote,valid,fmt,esc,safeURL,selectRecords,metricSum,ranking,monthly,distribution,commonQuarters,comparison,summaryCSV,validationNotes,validationBadge,validateBundle,civilToday,navigationPeriods,periodState,yearSelection,networkTabsHTML,periodStatusHTML,initialPeriod,periodOptions,uniqueRecords,isCollab,filterContent,metricValue,quarterMonthly,niceAxis,percentChange,individualMetricsHTML,reportMetric,reportModel,reportLabel,reportBars,reportMonthly,reportHighlights,reportDocument,historicalAsset,reportPoints,reportAxisLabel,mount};
 });
 

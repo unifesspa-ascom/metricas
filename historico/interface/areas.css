@@ -1,0 +1,555 @@
+:is(#area, dialog) * {
+  box-sizing: border-box;
+}
+:is(#area, dialog) .card,
+:is(#area, dialog) .bar {
+  background: white;
+}
+:is(#area, dialog) .flex,
+:is(#area, dialog) button,
+:is(#area, dialog) a,
+:is(#area, dialog) .row,
+:is(#area, dialog) label,
+:is(#area, dialog) .actions,
+:is(#area, dialog) .analysis-tabs {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+:is(#area, dialog) small,
+:is(#area, dialog) p,
+:is(#area, dialog) .muted,
+:is(#area, dialog) summary {
+  color: #52665c;
+}
+:is(#area, dialog) small {
+  font-size: 12px;
+}
+:is(#area, dialog) p {
+  margin: 5px 0 18px;
+}
+:is(#area, dialog) h4 {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 0.09em;
+  color: #58695f;
+  text-transform: uppercase;
+  margin: 17px 10px 9px;
+  font-weight: 800;
+}
+:is(#area, dialog) a,
+:is(#area, dialog) button,
+:is(#area, dialog) select,
+:is(#area, dialog) textarea {
+  font: inherit;
+  color: inherit;
+}
+:is(#area, dialog) a,
+:is(#area, dialog) button,
+:is(#area, dialog) select {
+  cursor: pointer;
+  text-decoration: none;
+  font-weight: 700;
+  background: white;
+  border: 1px solid #d4dcd6;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  justify-content: center;
+}
+:is(#area, dialog) button:hover,
+:is(#area, dialog) a:hover,
+:is(#area, dialog) select:hover {
+  background: #f3f6fe;
+  border-color: #648afa;
+}
+:is(#area, dialog) button.primary {
+  color: white;
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+}
+:is(#area, dialog) button.primary:hover {
+  background: #163ca6;
+}
+:is(#area, dialog) svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+:is(#area, dialog) button.on {
+  background: #eaf0ff;
+  color: #143eb2;
+  border-color: #2155fc;
+}
+:is(#area, dialog) h1,
+:is(#area, dialog) h2,
+:is(#area, dialog) h3,
+:is(#area, dialog) h4 {
+  line-height: 1.3;
+}
+:is(#area, dialog) h1,
+:is(#area, dialog) h2,
+:is(#area, dialog) h3 {
+  font-weight: 800;
+  margin: 0;
+}
+:is(#area, dialog) h1 {
+  font-size: 26px;
+}
+:is(#area, dialog) h2 {
+  font-size: 17px;
+}
+:is(#area, dialog) h3 {
+  font-size: 15px;
+}
+:is(#area, dialog) > p {
+  font-size: 13px;
+}
+:is(#area, dialog) .row {
+  justify-content: space-between;
+}
+:is(#area, dialog) .actions,
+:is(#area, dialog) .flex,
+:is(#area, dialog) .analysis-tabs,
+:is(#area, dialog) .row {
+  flex-wrap: wrap;
+}
+:is(#area, dialog) .card,
+:is(#area, dialog) .bar {
+  border-radius: 15px;
+  border: 1px solid #d5ddd7;
+  padding: 20px;
+  min-width: 0;
+  box-shadow: 0 9px 22px -20px #09231766;
+}
+:is(#area, dialog) .bar {
+  padding: 13px 16px;
+  margin-bottom: 16px;
+}
+:is(#area, dialog) .split {
+  display: grid;
+  grid-template-columns: minmax(330px, 0.83fr) minmax(395px, 1.35fr);
+  gap: 18px;
+  align-items: start;
+}
+:is(#area, dialog) .config h2 {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 13px;
+}
+:is(#area, dialog) .config h2 b {
+  background: #ecf1ff;
+  color: #1d4ed8;
+  font-size: 12px;
+  border-radius: 50%;
+  width: 24px;
+  text-align: center;
+  line-height: 24px;
+}
+:is(#area, dialog) hr {
+  border: 0;
+  border-top: 1px solid #dfe4e0;
+  margin: 18px 0;
+}
+:is(#area, dialog) .config select {
+  flex: 1;
+  min-width: 0;
+}
+:is(#area, dialog) .config .flex {
+  gap: 7px;
+}
+:is(#area, dialog) .config .flex button {
+  flex: 1;
+  padding: 9px 5px;
+}
+:is(#area, dialog) .config .flex + .flex {
+  margin-top: 10px;
+}
+:is(#area, dialog) .config .actions {
+  margin-top: 14px;
+}
+:is(#area, dialog) .config label {
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  padding: 6px 0;
+}
+:is(#area, dialog) .config label:hover {
+  color: #1544cc;
+}
+:is(#area, dialog) input {
+  accent-color: #1d4ed8;
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  flex: none;
+}
+:is(#area, dialog) .config summary {
+  font-weight: 700;
+  cursor: pointer;
+}
+:is(#area, dialog) textarea {
+  margin-top: 10px;
+  width: 100%;
+  resize: vertical;
+  border: 1px solid #bccac2;
+  border-radius: 9px;
+  padding: 10px;
+}
+:is(#area, dialog) .stage {
+  background: #dfe5e2;
+  padding: 18px;
+  border-radius: 0 0 13px 13px;
+}
+:is(#area, dialog) .preview {
+  padding: 0;
+  overflow: hidden;
+}
+:is(#area, dialog) .preview > .row {
+  padding: 12px 16px;
+}
+:is(#area, dialog) .preview button {
+  font-size: 12px;
+  padding: 8px;
+}
+:is(#area, dialog) .preview .actions {
+  padding: 12px 16px;
+}
+:is(#area, dialog) .primary svg {
+  color: white;
+}
+:is(#area, dialog) canvas {
+  width: 100%;
+  display: block;
+  box-shadow: 0 4px 12px #0e38231f;
+  margin: auto;
+  background: white;
+}
+:is(#area, dialog) .stage canvas {
+  max-width: 495px;
+}
+:is(#area, dialog) .stage {
+  max-height: 61vh;
+  overflow: auto;
+}
+:is(#area, dialog) .ghost {
+  border-color: transparent;
+  color: #194bc6;
+  background: transparent;
+  padding: 6px;
+}
+:is(#area, dialog) .two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+:is(#area, dialog) .net {
+  border-top: 4px solid var(--c);
+}
+:is(#area, dialog) .net h2 {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+}
+:is(#area, dialog) .net h2 svg {
+  color: var(--c);
+  width: 23px;
+  height: 23px;
+}
+:is(#area, dialog) .analysis-tabs {
+  margin: 20px 0 15px;
+  gap: 5px;
+}
+:is(#area, dialog) .analysis-tabs button {
+  padding: 10px 13px;
+}
+:is(#area, dialog) .big {
+  font-size: 25px;
+  display: block;
+  font-weight: 800;
+}
+:is(#area, dialog) .kpis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin: 16px 0;
+}
+:is(#area, dialog) .kpis > div {
+  flex: 1;
+}
+:is(#area, dialog) .track {
+  height: 10px;
+  border-radius: 5px;
+  background: #eff1f4;
+  overflow: hidden;
+}
+:is(#area, dialog) .track i {
+  display: block;
+  height: 100%;
+  background: var(--c);
+  border-radius: 5px;
+}
+:is(#area, dialog) .series {
+  display: grid;
+  grid-template-columns: minmax(74px, auto) 1fr auto;
+  gap: 14px 10px;
+  align-items: center;
+  margin: 18px 0;
+  font-size: 13px;
+}
+:is(#area, dialog) .rank {
+  font-weight: 500;
+  text-align: left;
+  justify-content: flex-start;
+  margin: 10px 0;
+  display: flex;
+  padding: 12px;
+  overflow-wrap: anywhere;
+}
+:is(#area, dialog) .rank b {
+  color: var(--c);
+}
+:is(#area, dialog) .rank svg {
+  margin-left: auto;
+}
+:is(#area, dialog) .badge {
+  font-weight: 700;
+  color: #8a4902;
+  background: #fff2cf;
+  padding: 5px 9px;
+  border-radius: 7px;
+  font-size: 12px;
+}
+dialog {
+  width: min(920px, 98vw);
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: #e7ebe9;
+  max-height: 94vh;
+}
+dialog::backdrop {
+  background: #10231999;
+}
+dialog > .row {
+  position: sticky;
+  top: 0;
+  background: white;
+  padding: 12px;
+}
+dialog canvas {
+  max-width: 740px;
+  margin: 14px auto;
+}
+#print {
+  display: none;
+}
+:is(#area, dialog) footer {
+  margin-top: 16px;
+  font-size: 12px;
+  color: #54695f;
+}
+:is(#area, dialog) button:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+@media (max-width: 1100px) {
+  :is(#area, dialog) .split {
+    grid-template-columns: minmax(305px, 0.9fr) minmax(340px, 1.1fr);
+  }
+}
+@media (max-width: 735px) {
+  :is(#area, dialog) .split,
+  :is(#area, dialog) .two {
+    grid-template-columns: 100%;
+  }
+  :is(#area, dialog) h1 {
+    font-size: 22px;
+  }
+  :is(#area, dialog) .card:not(.preview) {
+    padding: 16px;
+  }
+  :is(#area, dialog) .stage {
+    max-height: none;
+    padding: 10px;
+  }
+  :is(#area, dialog) .actions,
+  :is(#area, dialog) .flex,
+  :is(#area, dialog) .analysis-tabs {
+    gap: 6px;
+  }
+  :is(#area, dialog) select,
+  :is(#area, dialog) button {
+    padding: 10px;
+    font-size: 12px;
+  }
+  :is(#area, dialog) .config .flex {
+    flex-wrap: wrap;
+  }
+  :is(#area, dialog) .preview .row {
+    gap: 4px;
+  }
+  :is(#area, dialog) .preview h2 {
+    font-size: 13px;
+  }
+}
+#area,
+dialog {
+  font:
+    14px/1.48 Montserrat,
+    Arial,
+    sans-serif;
+  color: #182821;
+}
+#area .card {
+  display: block;
+}
+#area .config select {
+  width: auto;
+  max-width: 100%;
+  height: auto;
+}
+#area .series {
+  grid-template-columns: minmax(65px, auto) minmax(12px, 1fr) auto;
+  overflow-wrap: anywhere;
+}
+#area .series span {
+  max-width: 180px;
+}
+#area .rank div {
+  min-width: 0;
+}
+#area .preview .stage:focus-visible {
+  outline: 3px solid #1d4ed8;
+  outline-offset: -4px;
+}
+#area .config textarea {
+  display: block;
+}
+#area .account-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 12px;
+  margin: 14px 0;
+}
+#area .details {
+  margin: 20px 0;
+}
+#area .details summary {
+  font-weight: 700;
+  cursor: pointer;
+  padding-block: 10px;
+}
+#area .details section {
+  margin: 14px 0;
+}
+#area .details .stat-card {
+  background: white;
+  padding: 15px;
+  min-width: 0;
+  border: 1px solid #d5ddd7;
+  border-radius: 12px;
+}
+#area .details .stat-value {
+  font-size: 23px;
+  font-weight: bold;
+}
+#area .details .stat-caption {
+  font-size: 12px;
+}
+#area .config .flex {
+  flex-wrap: wrap;
+}
+#area .config .flex button {
+  min-width: max-content;
+}
+#area .config select {
+  flex-basis: 75px;
+}
+#area .config select[aria-label="Periodicidade"] {
+  flex-basis: 114px;
+}
+#area .config select[aria-label="Período"] {
+  flex-basis: 102px;
+}
+@media (max-width: 980px) {
+  #area .split,
+  #area .two {
+    grid-template-columns: 100%;
+  }
+}
+@media (max-width: 450px) {
+  #area .config select {
+    flex-basis: 100%;
+  }
+  #area .bar select {
+    max-width: 100%;
+  }
+  #area .series span {
+    max-width: 110px;
+  }
+}
+@page {
+  size: A4;
+  margin: 0;
+}
+@media print {
+  body[data-pagina="relatorios"] > *:not(#print),
+  body:before,
+  dialog[open] {
+    display: none !important;
+  }
+  #print {
+    display: block;
+  }
+  #print canvas {
+    box-shadow: none;
+    break-after: page;
+  }
+  #print canvas:last-child {
+    break-after: auto;
+  }
+  body {
+    background: white;
+  }
+}
+@media print {
+  body.metrics-shell {
+    display: block;
+    margin: 0;
+    padding: 0;
+  }
+  #print canvas {
+    display: block;
+    width: 208mm;
+    height: auto;
+    margin: 0 auto;
+  }
+}
+
+#transcript {
+  padding: 0 16px 16px;
+}
+#transcript summary {
+  color: #194bc6;
+  font-weight: 700;
+  cursor: pointer;
+}
+#transcript p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#area .config h2,
+#area .preview h2 {
+  font-size: 15px;
+}
+#area .details .strategy-scroll {
+  max-width: 100%;
+}
+#area .details a {
+  display: inline;
+  padding: 0;
+  border: none;
+  color: #1646bd;
+}

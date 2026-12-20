@@ -65,8 +65,8 @@ test('D1: rede lembrada na sessão não substitui a Visão geral; links diretos 
   await page.waitForSelector('#tab-instagram[aria-selected=true]');
   await page.goto(base + 'index.html', {waitUntil: 'networkidle'}); await pronta(page);
   assert.equal(await page.textContent('#page-title'), 'Visão geral');
-  for (const [url, esperado] of [['index.html?rede=facebook', 'Facebook'], ['index.html?rede=instagram', 'Instagram'], ['index.html?ano=2025&tipo=trimestre&tri=2', 'Facebook'], ['index.html#strategic-analysis', 'Facebook'], ['index.html?acao=relatorios', 'Facebook']]) {
-    await page.goto(base + url, {waitUntil: 'networkidle'}); await page.waitForSelector('.stat-card');
+  for (const [url, esperado] of [['index.html?rede=facebook', 'Facebook'], ['index.html?rede=instagram', 'Instagram'], ['index.html?ano=2025&tipo=trimestre&tri=2', 'Facebook'], ['index.html#strategic-analysis', 'Análise estratégica'], ['index.html?acao=relatorios', 'Relatórios']]) {
+    await page.goto(base + url, {waitUntil: 'networkidle'}); await page.waitForSelector(esperado==='Análise estratégica'?'.analysis-tabs':esperado==='Relatórios'?'.config':'.stat-card');
     assert.equal(await page.textContent('#page-title'), esperado, url);
   }
   await context.close();
@@ -101,11 +101,11 @@ test('navegação: filtros preservados Visão geral → Facebook → Visão gera
   await context.close();
 });
 
-test('atalhos: Análise estratégica leva à rede com a seção visível; Relatórios abre o diálogo a partir da Visão geral', {skip}, async () => {
+test('atalhos: Análise estratégica abre em página própria e o PDF rápido abre o diálogo a partir da Visão geral', {skip}, async () => {
   const {context, page} = await abrir('index.html?vista=visao-geral&ano=2026&tipo=trimestre&tri=3'); await pronta(page);
-  await page.click('#app-nav-inner a[href="#strategic-analysis"]'); await page.waitForSelector('.stat-card');
-  assert.equal(await page.textContent('#page-title'), 'Facebook'); assert.match(page.url(), /#strategic-analysis/);
-  await page.waitForFunction(() => !document.getElementById('strategic-analysis').hidden, null, {timeout: 20000});
+  await page.click('#app-nav-inner a[href="analise.html"]'); await page.waitForSelector('.analysis-tabs');
+  assert.equal(await page.textContent('#page-title'),'Análise estratégica');
+  assert.match(page.url(),/analise\.html/);
   await page.click('#app-nav-inner a[data-destino=visao-geral]'); await pronta(page);
   await page.click('#btnReport'); await page.waitForSelector('#report-dialog[open]');
   await page.click('#report-dialog .dialog-close'); await context.close();

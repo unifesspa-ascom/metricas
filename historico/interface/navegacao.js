@@ -13,13 +13,13 @@ const GRUPOS=[
 ];
 // paginas: em quais páginas do painel o destino funciona (index = painel de métricas; rgi = Indicador RGI; status = Status das coletas).
 const DESTINOS=[
- {id:'visao-geral',grupo:'navegacao',rotulo:'Visão geral',icone:'grade',pronto:true,tipo:'link',href:'index.html',paginas:['index','rgi','status']},
- {id:'facebook',grupo:'redes',rotulo:'Facebook',icone:'facebook',pronto:true,tipo:'rede',rede:'facebook',href:'index.html?rede=facebook',paginas:['index','rgi','status']},
- {id:'instagram',grupo:'redes',rotulo:'Instagram',icone:'instagram',pronto:true,tipo:'rede',rede:'instagram',href:'index.html?rede=instagram',paginas:['index','rgi','status']},
- {id:'analise',grupo:'estrategia',rotulo:'Análise estratégica',icone:'grafico',pronto:true,tipo:'link',href:'#strategic-analysis',hrefFora:'index.html#strategic-analysis',paginas:['index','rgi','status']},
- {id:'relatorios',grupo:'contas',rotulo:'Relatórios',icone:'relatorio',pronto:true,tipo:'acao',botao:'btnReportNav',hrefFora:'index.html?acao=relatorios',paginas:['index','rgi','status']},
- {id:'rgi',grupo:'contas',rotulo:'Indicador RGI',icone:'rgi',pronto:true,tipo:'link',href:'rgi.html',paginas:['index','rgi','status']},
- {id:'status',grupo:'sistema',rotulo:'Status das coletas',icone:'pulso',pronto:true,tipo:'link',href:'status.html',paginas:['index','rgi','status']}
+ {id:'visao-geral',grupo:'navegacao',rotulo:'Visão geral',icone:'grade',pronto:true,tipo:'link',href:'index.html',paginas:['index','rgi','status','analise','relatorios']},
+ {id:'facebook',grupo:'redes',rotulo:'Facebook',icone:'facebook',pronto:true,tipo:'rede',rede:'facebook',href:'index.html?rede=facebook',paginas:['index','rgi','status','analise','relatorios']},
+ {id:'instagram',grupo:'redes',rotulo:'Instagram',icone:'instagram',pronto:true,tipo:'rede',rede:'instagram',href:'index.html?rede=instagram',paginas:['index','rgi','status','analise','relatorios']},
+ {id:'analise',grupo:'estrategia',rotulo:'Análise estratégica',icone:'grafico',pronto:true,tipo:'link',href:'analise.html',paginas:['index','rgi','status','analise','relatorios']},
+ {id:'relatorios',grupo:'contas',rotulo:'Relatórios',icone:'relatorio',pronto:true,tipo:'link',href:'relatorios.html',paginas:['index','rgi','status','analise','relatorios']},
+ {id:'rgi',grupo:'contas',rotulo:'Indicador RGI',icone:'rgi',pronto:true,tipo:'link',href:'rgi.html',paginas:['index','rgi','status','analise','relatorios']},
+ {id:'status',grupo:'sistema',rotulo:'Status das coletas',icone:'pulso',pronto:true,tipo:'link',href:'status.html',paginas:['index','rgi','status','analise','relatorios']}
 ];
 // Ícones: mesmos traçados e estilo do Clipping (viewBox 24, traço 1,8, 21 px). Constantes internas, sem dados externos.
 const ICONES={
@@ -39,9 +39,6 @@ function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','
 function itemHTML(d,pagina,redeAtiva){
  const ic=svg(d.icone),nome='<span>'+esc(d.rotulo)+'</span>';
  if(d.tipo==='rede'&&pagina==='index')return ''; // abas renderizadas por app.js (role=tab)
- // Fora do painel principal, destinos que dependem dele viram links para index.html e ativam a função ali (filtros da E2 preservados via sessionStorage).
- if(pagina!=='index'&&d.hrefFora)return '<a class="nav-item" href="'+esc(d.hrefFora)+'">'+ic+nome+'</a>';
- if(d.tipo==='acao')return '<button class="nav-item" id="'+d.botao+'" type="button">'+ic+nome+'</button>';
  const atual=d.id===pagina?' aria-current="page"':'';
  return '<a class="nav-item" href="'+esc(d.href)+'"'+(d.id==='visao-geral'?' data-destino="visao-geral"':'')+atual+'>'+ic+nome+'</a>';
 }
@@ -78,6 +75,15 @@ function menuRecolhivel(win,doc){
 function focarTitulo(doc){const h=doc.getElementById('page-title')||doc.querySelector('main h1, main h2');if(!h)return false;if(!h.hasAttribute('tabindex'))h.setAttribute('tabindex','-1');h.focus();return doc.activeElement===h;}
 function iniciar(win,doc){
  const pagina=doc.body.dataset.pagina||'index';
+ if(pagina==='index'){
+  const params=new URLSearchParams(win.location.search);
+  const legacy=params.get('acao')==='relatorios'?'relatorios':win.location.hash==='#strategic-analysis'?'analise':null;
+  if(legacy){
+   params.delete('acao');
+   win.location.replace(legacy+'.html'+(params.size?'?'+params:''));
+   return;
+  }
+ }
  montar(doc,pagina);menuRecolhivel(win,doc);
 }
 if(typeof document!=='undefined'&&typeof window!=='undefined')iniciar(window,document);
