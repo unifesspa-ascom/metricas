@@ -309,3 +309,68 @@ E0 (concluída) → **E1 Shell** → **E2 Filtros** → **E6 Status das coletas 
 
 ### 22.3 Escopo e entrega da E1 (implementada)
 Shell com identidade do Clipping, cabeçalho e conteúdo em largura total, menu lateral rente à borda, menu recolhível no celular (botão hambúrguer, teclado), registro de navegação com os sete destinos aprovados (Visão geral e Status das coletas ficam **ocultos** até as etapas E3/E6 — sem páginas vazias), sem alterar dados, fórmulas, RGI, Supabase, coletores ou rotinas. Detalhes em `docs/modernizacao/E1-SHELL.md`.
+
+---
+
+## Atualização do programa — 20/12/2026 (revisada após a integração de #46, #59 e #60)
+
+Detalhes das investigações em `AUDITORIA-2026-12-20.md` (mesma pasta).
+
+### Concluído e publicado (`main` em `3f2abd2`)
+E1 shell/navegação · E2 filtros e períodos · E3 Visão geral como página inicial (#46) · Análise estratégica e Relatórios como páginas independentes, com configuração, seleção de conteúdo, pré-visualização A4, PDF, Excel e impressão explícita (#59) · E4 Facebook e Instagram em cinco abas, componentes compartilhados, exportação com escopo explícito e fontes independentes (#60) · E6 Status das coletas e RGI. Validação em produção (desktop e celular, dados reais): axe 0 violações, CSV/XLSX/PDF, sem impressão automática.
+
+### Estado mantido por decisão do programa
+Integração institucional desativada · backup desligado (PR #55 aberto) · coleta de stories a cada 3 h · PR #44 sem merge · sem importação histórica · Supabase sem alterações.
+
+### E5 e E7 — o que efetivamente falta (sem recriar o que o #59 entregou)
+O #59 já cobre: análise com abas Desempenho, Destaques, Formatos, Dias e horários, Audiência e Comparativos; filtros de período; relatório com modelos Executivo/Gerencial/Completo/Personalizado, períodos mensal/trimestral/anual, seleção de seções, pré-visualização A4, Baixar PDF, Excel, Imprimir e "Considerações institucionais".
+
+| Etapa | Lacuna real | Evidência |
+|---|---|---|
+| E5 | Texto de **limites da análise** ("amostra", n mínimo, "correlação não é causa", fuso declarado) ainda não existe nas abas | nenhuma ocorrência de "correlação"/"amostra" em `areas.js`, `strategy.js` ou `app.js` |
+| E5 | Seção "Perguntas e limites" (o que a análise não responde) | não existe |
+| E7 | **Paridade relatório × páginas** automatizada (números do relatório iguais aos das abas) | só há testes de estrutura |
+| E7 | Seção Stories do relatório mostra só a contagem ("provisória"); avaliar incluir alcance/visualizações/respostas já existentes nas abas | relatório Instagram T3/2026 mostra apenas "425" |
+| E7 | Filtro de formato no PDF (pendência registrada na E2) | `E2-FILTROS.md` §6 |
+| E7 | Revisão do texto institucional padrão com a Ascom | conteúdo, não código |
+
+### Pendências em três categorias
+
+**A. Obrigatórias para o encerramento do programa**
+1. Status das coletas: restabelecer (pela equipe, na automação externa) as sincronizações do Supabase e a etapa de stories do Facebook; confirmar recuperação no painel.
+2. Mensagem clara para "Última coleta" em períodos históricos (ver §Datas na auditoria) — correção de interface, em PR próprio.
+3. Backup: chave `age` offline, limite de cobrança US$ 0, login de backup, segredos, execução manual, teste de recuperação; só então mesclar o #55 e habilitar agendamentos.
+4. Integração institucional, **nesta ordem**: (i) backup validado → (ii) importação histórica autorizada → (iii) conciliação → (iv) homologação → (v) validação em paralelo com o painel atual → (vi) só então ativação pública da nova base.
+5. E5/E7: itens "limites da análise" e "paridade relatório × páginas" acima.
+6. E8: revisão final de documentação, treinamento da equipe e limpeza das branches integradas.
+7. Decisão sobre o PR #44 (recomendação na auditoria: não mesclar agora).
+
+**B. Melhorias recomendadas**
+- Stories de Instagram: linhas com origem "Metricool" mostram visualizações/alcance n/d e respostas 0 (investigar se o 0 é informado pela fonte).
+- Seção de Stories no relatório com métricas, não só contagem.
+- Filtro de formato no PDF.
+- Aviso de defasagem na própria aba Stories quando o resumo do Supabase estiver atrasado.
+- Alerta externo para falha da automação diária (hoje não há acesso aos registros de execução).
+
+**C. Evoluções futuras**
+- Coleta de stories mais frequente, caso a decisão sobre o #44 seja favorável e o agendador do GitHub se mostre confiável.
+- Relatórios agendados/automáticos; modelos institucionais adicionais.
+- Painel de qualidade dos dados por fonte; comparação entre períodos personalizados.
+
+### Cronograma objetivo e critérios de aceite
+*Proposta, sujeita à revisão após a auditoria de aproveitamento das métricas.*
+
+Datas a partir da autorização de cada item; itens dependentes do usuário marcados (U).
+
+| # | Entrega | Prazo | Critério de aceite |
+|---|---|---|---|
+| 1 | Restabelecer sincronizações Supabase e stories FB (U) | até 23/12 | catálogo mostra as 4 fontes "Atualizada"; `sincronizado_em` do dia |
+| 2 | PR "Última coleta" com data de coleta/importação/arquivo distintas | 23/12 | nenhum "n/d" nu em período histórico; mensagem explícita; testes e axe verdes |
+| 3 | Decisão #44 | 26/12 | decisão registrada; se mesclar, base atualizada e 7 dias de monitoramento |
+| 4 | E5 — limites da análise | 29/12 | texto visível em cada aba; teste de presença; axe 0 |
+| 5 | E7 — paridade e Stories no relatório | 02/01 | teste automatizado relatório = páginas em 3 períodos × 2 redes |
+| 6 | Backup validado (U) | 05/01 | execução manual + recuperação com manifesto SHA-256 conferido |
+| 7 | Importação histórica autorizada + conciliação | após 6 | relatório de conciliação sem divergências não explicadas; autorização expressa |
+| 8 | Homologação + validação em paralelo (≥ 7 dias) | após 7 | valores do painel atual = nova base nos indicadores públicos |
+| 9 | Ativação pública da nova base | após 8 | autorização expressa; reversão testada |
+| 10 | E8 — encerramento | após 9 | suítes completas, auditoria WCAG, documentação e branches limpas |
