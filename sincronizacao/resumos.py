@@ -54,7 +54,15 @@ def counts(doc):
 def preserve(table, old, new):
     check(new["schema_version"] == old["schema_version"] == 1, "schema")
     if table == RGI:
-        check(not (counts(old) - counts(new)), "rgi_reduction")
+        before, after = counts(old), counts(new)
+        check(not (before - after), "rgi_reduction")
+        def closed(doc):
+            return {r["trimestre"] for r in doc["cobertura"] if r["fonte"] == "historico"}
+        check(closed(old) <= closed(new), "reopened_quarter")
+        for q in closed(new):
+            def totals(values):
+                return {k: n for k, n in values.items() if k[0] == q}
+            check(totals(before) == totals(after), "closed_quarter_changed")
         dates = {(r["trimestre"], r["fonte"]): r.get("coleta") for r in new["cobertura"]}
         for r in old["cobertura"]:
             if r.get("coleta"):
@@ -67,11 +75,16 @@ def preserve(table, old, new):
     for key, row in index_records(old).items():
         check(key in after, "lost_story")
         current = after[key]
+        for field in ("date", "published_at", "format", "network", "group", "year", "quarter", "period"):
+            check(current.get(field) == row.get(field), "story_identity_changed")
         for field in ("metrics", "navigation_available"):
             prev, nxt = (r if field == "metrics" else r.get("provenance", {}) for r in (row, current))
             for name, value in (prev.get(field) or {}).items():
                 if value is not None:
-                    check((nxt.get(field) or {}).get(name) is not None, "lost_metric")
+                    candidate = (nxt.get(field) or {}).get(name)
+                    check(candidate is not None, "lost_metric")
+                    if type(value) in (int, float) and value > 0:
+                        check(candidate != 0, "metric_reset")
 
 
 def build(root=ROOT):
@@ -150,18 +163,50 @@ def freshness(docs, now):
     return issues
 
 
-def check_access(cur):
+def check_access(cur, apply):
     # Uma SELECT com RLS sem política retorna zero linhas, mesmo com dados.
     cur.execute("""SELECT NOT (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication)
                    FROM pg_roles WHERE rolname=current_user""")
     check(cur.fetchone() == (True,), "unsafe_role")
+    cur.execute("""SELECT 1 FROM pg_auth_members WHERE current_user::regrole::oid IN (member,roleid)""")
+    check(cur.fetchone() is None, "role_membership")
     for table in TABLES:
+        cur.execute("SELECT has_table_privilege(%s, 'DELETE, TRUNCATE, TRIGGER')", ("public." + table,))
+        check(cur.fetchone() == (False,), "unsafe_privileges")
+        if apply:
+            cur.execute("""SELECT 1 FROM pg_trigger WHERE tgrelid=%s::regclass
+                           AND tgname='resumos_gravador' AND tgenabled IN ('O','A')
+                           AND tgtype=62 AND tgfoid=to_regprocedure('public.resumos_exigir_gravador()')
+                           AND tgqual IS NULL AND current_setting('session_replication_role')='origin'""",
+                        ("public." + table,))
+            check(cur.fetchone() == (1,), "writer_guard_missing")
         cur.execute("""SELECT row_security_active(%s::regclass), cmd, policyname
                        FROM pg_policies WHERE schemaname='public' AND tablename=%s
                        AND roles=ARRAY[current_user] AND permissive='PERMISSIVE'""",
                     ("public." + table, table))
         check(set(cur.fetchall()) == {(True, "SELECT", "sync_ler"), (True, "INSERT", "sync_inserir"),
                                       (True, "UPDATE", "sync_atualizar")}, "rls_missing")
+
+
+def archived_changes(conn, archived):
+    """Compara conteúdo, sem confundir a hora da última consulta global com uma retificação."""
+    if not archived:
+        return []
+    changes = []
+    with conn, conn.cursor() as cur:
+        cur.execute("SET TRANSACTION READ ONLY")
+        cur.execute("SELECT current_user")
+        check(cur.fetchone() == (ROLE,), "wrong_role")
+        check_access(cur, False)
+        for (table, year, q), doc in archived.items():
+            check(table in TABLES, "scope")
+            cur.execute(f"SELECT resumo FROM public.{table} WHERE ano=%s" +
+                        (" AND trimestre=%s" if q else ""), (year, q) if q else (year,))
+            row = cur.fetchone()
+            field = "registros" if table == RGI else "records"
+            if not row or row[0].get(field) != doc[field]:
+                changes.append(f"{table} {year} Q{q or '-'}: conferir divergência fora da janela")
+    return changes
 
 
 def sync(conn, docs, apply=False):
@@ -174,7 +219,7 @@ def sync(conn, docs, apply=False):
         cur.execute("SET LOCAL statement_timeout='25s'")
         cur.execute("SELECT current_user, pg_try_advisory_xact_lock(52001201)")
         check(cur.fetchone() == (ROLE, True), "wrong_role_or_busy")
-        check_access(cur)
+        check_access(cur, apply)
         # Só o exercício em processamento pode receber alterações. Uma fonte
         # inteira ausente também deve ser detectada antes de qualquer INSERT.
         years = sorted({y for _, y, _ in docs})
@@ -250,7 +295,9 @@ def main():
     check(mode != "apply" or os.environ.get("WRITE_ALLOWED") == "sim", "write_disabled")
     now = dt.datetime.now(ZONE)
     # O recálculo histórico pertence a outro processo.
-    docs = active_batch(docs, now)
+    inventory = docs
+    docs = active_batch(inventory, now)
+    archived = {k: v for k, v in inventory.items() if k[1] < now.year and k not in docs}
     alerts = freshness(docs, now)
     for alert in alerts:
         print("::warning::" + alert)
@@ -267,6 +314,9 @@ def main():
     conn = psycopg2.connect(host=host, dbname="postgres", port=5432, user=opts["user"],
                             password=opts["password"], sslmode="verify-full", connect_timeout=12)
     try:
+        for message in archived_changes(conn, archived):
+            alerts.append(message)
+            print("::warning::" + message)
         changed = sync(conn, docs, apply=mode == "apply")
     finally:
         conn.close()

@@ -74,6 +74,28 @@ class Rules(unittest.TestCase):
         with self.assertRaisesRegex(s.CheckError, "rgi_reduction"):
             s.preserve(s.RGI, old, new)
 
+    def test_closed_quarter(self):
+        old = batch()[RGI]
+        old["cobertura"][0].update(fonte="historico")
+        new = copy.deepcopy(old)
+        new["registros"][0]["quantidade"] += 5
+        with self.assertRaisesRegex(s.CheckError, "closed_quarter_changed"):
+            s.preserve(s.RGI, old, new)
+        with self.assertRaisesRegex(s.CheckError, "reopened_quarter"):
+            s.preserve(s.RGI, old, batch()[RGI])
+
+    def test_identity_and_reset(self):
+        for key in (FB, IG):
+            old = batch()[key]
+            old["records"][0]["metrics"]["views"] = 7
+            for field in ("date", "published_at", "format", "network", "group", "year", "quarter", "period"):
+                new = copy.deepcopy(old)
+                new["records"][0][field] = "changed"
+                with self.assertRaisesRegex(s.CheckError, "story_identity_changed"):
+                    s.preserve(key[0], old, new)
+            with self.assertRaisesRegex(s.CheckError, "metric_reset"):
+                s.preserve(key[0], old, batch()[key])
+
     def test_stale(self):
         now = dt.datetime(2026, 12, 20, 12, tzinfo=s.ZONE)
         self.assertFalse(s.freshness(batch(), now))
@@ -140,6 +162,7 @@ class LocalDatabase(unittest.TestCase):
                 c.execute(f"CREATE TABLE {table} (ano int{tri}, resumo jsonb NOT NULL, sincronizado_em timestamptz, PRIMARY KEY ({pk}))")
                 c.execute(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY")
             c.execute((ROOT / "sincronizacao/preparar.sql").read_text())
+            c.execute((ROOT / "sincronizacao/exclusividade.sql").read_text())
             c.execute("SELECT extract(year from now() at time zone 'America/Belem')::int")
             cls.year = c.fetchone()[0]
         cls.conn = psycopg2.connect(dsn, user=s.ROLE)
@@ -147,7 +170,9 @@ class LocalDatabase(unittest.TestCase):
 
     def setUp(self):
         with self.admin.cursor() as c:
-            c.execute("TRUNCATE " + ",".join(s.TABLES))
+            with self.admin:
+                c.execute("SET LOCAL session_replication_role = replica")
+                c.execute("TRUNCATE " + ",".join(s.TABLES))
 
     def run_sync(self, docs, apply=False):
         # Exercício de teste móvel para exercitar a política em qualquer ano.
@@ -190,6 +215,47 @@ class LocalDatabase(unittest.TestCase):
         import psycopg2
         with self.assertRaises(psycopg2.errors.InsufficientPrivilege), self.conn, self.conn.cursor() as c:
             c.execute(f"INSERT INTO {s.RGI}(ano,resumo) VALUES (2024,'{{}}')")
+
+    def test_writer_exclusive(self):
+        import psycopg2
+        with self.admin.cursor() as c:
+            for table in s.TABLES:
+                with self.assertRaises(psycopg2.errors.InsufficientPrivilege):
+                    c.execute(f"UPDATE {table} SET sincronizado_em=now()")
+            c.execute((ROOT / "sincronizacao/retirar_exclusividade.sql").read_text())
+            try:
+                self.assertEqual(self.run_sync(batch()), 3)
+                with self.assertRaisesRegex(s.CheckError, "writer_guard_missing"):
+                    self.run_sync(batch(), True)
+                c.execute(f"UPDATE {s.FB} SET sincronizado_em=now()")
+            finally:
+                c.execute((ROOT / "sincronizacao/exclusividade.sql").read_text())
+
+    def test_excess_grants(self):
+        with self.admin.cursor() as c:
+            c.execute(f"GRANT DELETE ON {s.FB} TO metricas_sync")
+            try:
+                with self.assertRaisesRegex(s.CheckError, "unsafe_privileges"):
+                    self.run_sync(batch())
+            finally:
+                c.execute(f"REVOKE DELETE ON {s.FB} FROM metricas_sync")
+
+    def test_archived_compare(self):
+        self.run_sync(batch(), True)
+        old = {(t,self.year,q):v for (t,y,q),v in batch().items()}
+        old[s.IG,self.year,4]["meta_coleta"] = "2027-02-02T12:00:00Z"
+        self.assertEqual(s.archived_changes(self.conn, old), [])
+        old[s.IG,self.year,4]["records"][0]["metrics"]["views"] = 5
+        self.assertEqual(len(s.archived_changes(self.conn, old)), 1)
+        self.assertEqual(self.run_sync(batch()), 0)
+
+    def test_rls_update_outside_window(self):
+        with self.admin.cursor() as c, self.admin:
+            c.execute("SET LOCAL session_replication_role = replica")
+            c.execute(f"INSERT INTO {s.RGI}(ano,resumo) VALUES (%s,'{{}}')", (self.year+1,))
+        with self.conn, self.conn.cursor() as c:
+            c.execute(f"UPDATE {s.RGI} SET sincronizado_em=now() WHERE ano=%s", (self.year+1,))
+            self.assertEqual(c.rowcount, 0)
 
     def test_real_roundtrip(self):
         docs = s.build()

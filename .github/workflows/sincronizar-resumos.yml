@@ -18,10 +18,6 @@ on:
 #      - 'historico/data/metricool-facebook-stories-*.json'
 #      - 'dados/stories.json'
 #      - 'dados/posts.json'
-#  workflow_run:
-#    workflows: ['Observar stories do Instagram', 'Atualizar Metricas']
-#    types: [completed]
-#    branches: [main]
 
 permissions: {}
 concurrency:
@@ -32,8 +28,7 @@ jobs:
     if: >-
       github.repository == 'unifesspa-ascom/metricas' &&
       github.ref == 'refs/heads/main' &&
-      vars.RESUMOS_HABILITADOS == 'sim' &&
-      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+      vars.RESUMOS_HABILITADOS == 'sim'
     runs-on: ubuntu-latest
     environment: resumos-producao
     timeout-minutes: 8
@@ -53,18 +48,13 @@ jobs:
       - name: Sincronizar e comparar com a leitura pública
         env:
           SYNC_DSN: ${{ secrets.RESUMOS_DSN }}
-          SYNC_MODE: ${{ inputs.mode || 'apply' }}
+          SYNC_MODE: ${{ inputs.mode || 'compare' }}
           WRITE_ALLOWED: ${{ vars.RESUMOS_GRAVAR }}
-          CA_PEM: ${{ vars.RESUMOS_CA_PEM }}
+          PGSSLROOTCERT: /etc/ssl/certs/ca-certificates.crt
         run: |
           if [ "$SYNC_MODE" != compare ] && [ "$WRITE_ALLOWED" != sim ]; then
             echo "::error::Escrita desabilitada"
             exit 1
-          fi
-          export PGSSLROOTCERT=/etc/ssl/certs/ca-certificates.crt
-          if [ -n "$CA_PEM" ]; then
-            export PGSSLROOTCERT="$RUNNER_TEMP/resumos-ca.pem"
-            echo "$CA_PEM" > "$PGSSLROOTCERT"
           fi
           python -B sincronizacao/resumos.py --mode "$SYNC_MODE"
   alert:
