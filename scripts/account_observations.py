@@ -6,22 +6,13 @@ import os
 from pathlib import Path
 import re
 import tempfile
-from zoneinfo import ZoneInfo
 from account_metric_quality import counter
-from meta_graph_config import graph_config, valid_version
+from account_schema import BRT, FB_METRICS, IG_METRICS, NETWORKS, summarize_all, timestamp, validate
+from meta_graph_config import graph_config
 from posts_workflow_guard import auth_environment, canonical, decode, git, text_git, require
 
 TARGET="dados/contas.json"
-NETWORKS=("facebook","instagram")
-FB_METRICS=("page_daily_follows_unique","page_daily_unfollows_unique","page_media_view","page_total_media_view_unique","page_post_engagements","page_views_total")
-IG_METRICS=("reach","views","accounts_engaged","profile_links_taps","total_interactions")
-BRT=ZoneInfo("America/Sao_Paulo")
 ID=re.compile(r"[0-9]+\Z")
-
-def timestamp(value):
-    result=dt.datetime.fromisoformat(value.replace("Z","+00:00"))
-    require(result.tzinfo is not None,"timestamp_timezone")
-    return result
 
 def metric_entry(doc,name):
     if not isinstance(doc,dict) or not isinstance(doc.get("data"),list):
@@ -126,36 +117,20 @@ def collect(session,version,base,page,token,now):
         print(net+": followers_count="+("observed" if "followers_count" in r else "unavailable")+"; insights="+str(len(r.get("insights",{})))+"; flows="+str(bool(r.get("flows"))))
     return obs
 
-def validate(doc):
-    require(set(doc)=={"schema_version","source","observations"} and doc["schema_version"]==1 and doc["source"]=="Meta Graph API" and isinstance(doc["observations"],list),"account_document")
-    last=""
-    for o in doc["observations"]:
-        require(set(o)=={"date","captured_at","api_version","requested_since","requested_until","networks"},"observation_keys")
-        day=o["date"]
-        require(dt.date.fromisoformat(day).isoformat()==day and day>last and timestamp(o["captured_at"]).astimezone(BRT).date().isoformat()==day and valid_version(o["api_version"]),"observation_date")
-        require(o["requested_until"]==day and o["requested_since"]==(dt.date.fromisoformat(day)-dt.timedelta(days=1)).isoformat(),"observation_window")
-        last=day
-        require(isinstance(o["networks"],dict) and bool(o["networks"]) and set(o["networks"])<=set(NETWORKS),"network_scope")
-        for net,r in o["networks"].items():
-            require(isinstance(r,dict) and "insights" in r and set(r)<=({"insights","followers_count"}|({"flows"} if net=="instagram" else set())),"network_keys")
-            require("followers_count" not in r or counter(r["followers_count"]) is not None,"followers_counter")
-            ins=r["insights"]
-            require(isinstance(ins,dict) and set(ins)<=set(FB_METRICS if net=="facebook" else IG_METRICS),"metric_scope")
-            for m,v in ins.items():
-                require(isinstance(v,dict) and set(v)==({"value","end_time"} if net=="facebook" else {"value"}) and counter(v["value"]) is not None,"metric_counter")
-                if net=="facebook":
-                    require(timestamp(v["end_time"]).astimezone(BRT).date().isoformat() in (o["requested_since"],day),"native_end_time")
-            if "flows" in r:
-                require(set(r["flows"])=={"follows","unfollows"} and all(counter(v) is not None for v in r["flows"].values()),"flow_counter")
-            require("followers_count" in r or bool(ins) or bool(r.get("flows")),"empty_network")
-    return doc
-
 def merge(before,obs):
     validate(before)
     if not obs["networks"] or (before["observations"] and obs["date"]<=before["observations"][-1]["date"]): return before
     return validate({**before,"observations":[*before["observations"],obs]})
 
+def already_observed(before,now):
+    """One observation per day: a second run on the same day must not spend requests."""
+    obs=before["observations"]
+    return bool(obs) and obs[-1]["date"]==now.astimezone(BRT).date().isoformat()
+
 def publish(repo,work):
+    if not (work/"candidate.json").exists():
+        print("account: no candidate (collection skipped); nothing published")
+        return
     before=validate(decode((repo/TARGET).read_bytes()))
     after=validate(decode((work/"candidate.json").read_bytes()))
     require(after["observations"][:len(before["observations"])]==before["observations"] and len(after["observations"])<=len(before["observations"])+1,"account_history_changed")
@@ -169,7 +144,7 @@ def publish(repo,work):
     git(repo,"fetch","--no-tags","origin","refs/heads/main",env=auth)
     remote=text_git(repo,"rev-parse","FETCH_HEAD")
     git(repo,"merge-base","--is-ancestor",head,remote)
-    protected=(TARGET,"scripts/account_observations.py","scripts/account_metric_quality.py","scripts/meta_graph_config.py","scripts/posts_workflow_guard.py",".github/workflows/update-account-observations.yml")
+    protected=(TARGET,"scripts/account_observations.py","scripts/account_schema.py","scripts/account_metric_quality.py","scripts/meta_graph_config.py","scripts/posts_workflow_guard.py",".github/workflows/update-account-observations.yml")
     require(not text_git(repo,"log","--format=%H",head+".."+remote,"--",*protected),"remote_account_changed")
     raw=canonical(after)+b"\n"
     with tempfile.TemporaryDirectory(dir=work) as indexdir:
@@ -201,8 +176,12 @@ def main():
             token=os.environ.get("FB_PAGE_ACCESS_TOKEN","")
             require(ID.fullmatch(page) and token,"account_credentials")
             before=validate(decode((args.repo/TARGET).read_bytes()))
+            now=dt.datetime.now(BRT)
+            if already_observed(before,now):
+                print("account: today already has an observation; no requests made")
+                return
             with requests.Session() as session:
-                obs=collect(session,version,base,page,token,dt.datetime.now(BRT))
+                obs=collect(session,version,base,page,token,now)
             require(bool(obs["networks"]),"account_no_observations")
             args.work.mkdir(parents=True,exist_ok=False)
             (args.work/"candidate.json").write_bytes(canonical(merge(before,obs)))
