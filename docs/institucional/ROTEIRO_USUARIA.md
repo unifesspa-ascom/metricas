@@ -31,14 +31,14 @@ create role inst_backup_login login password 'COLE-AQUI-A-SENHA' in role inst_ba
 4. No topo da página do projeto, clique em **Connect** → escolha **Session pooler** (porta 5432). Anote **Host**, **Port** e **User**. O usuário tem a forma `inst_backup_login.<código-do-projeto>`.
 
 ## Etapa 4 — Cadastrar os segredos no GitHub (uma vez, ~10 min)
-No repositório `metricas-backup`: **Settings** → **Environments** → **New environment** → nome **`backup-producao`**.
-1. Em “Deployment branches and tags”, escolha **Selected branches** e permita apenas **main**.
-2. Em “Environment secrets”, **Add secret** quatro vezes (nome → valor):
+No repositório `metricas-backup`: **Settings** → **Secrets and variables** → **Actions** → aba **Secrets** → **New repository secret** (não use “Environments”: o plano gratuito não oferece em repositório privado).
+1. Antes, em **Settings → Collaborators**, confirme que **só você** tem acesso (ninguém mais com permissão de escrita).
+2. **New repository secret** quatro vezes (nome → valor):
    - `INST_BACKUP_PGHOST` → o Host
    - `INST_BACKUP_PGPORT` → `5432`
    - `INST_BACKUP_PGUSER` → o User completo
    - `INST_BACKUP_PGPASSWORD` → a senha da Etapa 3
-3. Em **Settings → Secrets and variables → Actions → Variables**, crie:
+3. Na aba **Variables** da mesma página, crie:
    - `BACKUP_AGE_PUBLIC_KEY` → a chave pública `age1…` (Etapa 1)
    - `CODIGO_METRICAS_SHA` → o código que eu informar (uma linha de 40 letras/números do código revisado)
 4. Em **Settings → Actions → General**: “Fork pull request workflows” → desmarque a execução de PRs de fora; “Workflow permissions” → **Read repository contents**; marque a opção de permitir criar issues se pedir.

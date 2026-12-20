@@ -84,7 +84,13 @@ class WorkflowsModelo(unittest.TestCase):
         b = self.docs["backup.yml"]["jobs"]
         self.assertEqual(b["diario"]["permissions"], {"contents": "read"})
         self.assertEqual(b["mensal"]["permissions"], {"contents": "write"})
-        self.assertEqual(b["diario"]["environment"], "backup-producao")
+        self.assertNotIn("environment", b["diario"])                              # Environments indisponíveis em privado no plano gratuito
+        cond = b["diario"]["if"]
+        for trava in ("BACKUP_HABILITADO == 'sim'", "github.repository == 'unifesspa-ascom/metricas-backup'", "github.ref == 'refs/heads/main'"):
+            self.assertIn(trava, cond)
+        for n, d in self.docs.items():
+            gat = d.get(True, d.get("on", {}))
+            self.assertFalse({"pull_request", "pull_request_target", "push", "workflow_run"} & set(gat), n)
         texto_mensal = json.dumps(b["mensal"]); self.assertNotIn("secrets.", texto_mensal)
         self.assertNotIn("secrets.", json.dumps(self.docs["monitor.yml"]))
         self.assertEqual(self.docs["monitor.yml"]["jobs"]["monitorar"]["permissions"], {"contents": "read", "actions": "read", "issues": "write"})

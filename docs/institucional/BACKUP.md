@@ -22,3 +22,6 @@ Ver `backup-repo/RECUPERACAO.md`. Ensaio automatizado cobre dump → criptografi
 
 ## Estado
 Preparado e **desativado**. Nenhum segredo cadastrado; nenhum agendamento ativo. Passo a passo para a responsável: `ROTEIRO_USUARIA.md`.
+
+## Segredos sem Environments (plano gratuito)
+Environments com segredos próprios e restrição de branch **não estão disponíveis em repositório privado no plano gratuito do GitHub** (nem proteção de branch). Alternativa adotada, sem custo: segredos de repositório usados só pelo job `diario`, com trava por repositório, branch `main` e interruptor `BACKUP_HABILITADO`; gatilhos apenas manual/agendado; login do banco somente leitura (`inst_backup`); repositório privado, sem forks e sem colaboradores com escrita. **Risco residual:** quem tiver escrita no repositório poderia criar uma branch com workflow alterado e ler os segredos; por isso o acesso deve ficar restrito à responsável. Em plano pago, reintroduzir o Environment é um ganho adicional.

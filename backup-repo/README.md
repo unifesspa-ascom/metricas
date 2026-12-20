@@ -13,7 +13,7 @@ Cada backup diário só é aceito depois de: (1) `pg_dump` pelo login somente le
 
 ## Segurança
 - Workflows só têm `workflow_dispatch` (e `schedule` quando autorizado): **nunca** `pull_request`/`push`. PRs e contribuições externas não alcançam segredos.
-- Segredos do banco só existem no Environment `backup-producao` (restrito à branch `main`) e só o job `diario` os usa. O job `mensal` não tem segredos; o monitor não tem segredos.
+- Segredos do banco são **segredos de repositório** (o plano gratuito não oferece Environments em repositório privado) e só o job `diario` os usa, que só executa na branch `main` deste repositório. Compensações: login do banco **somente leitura**, repositório privado, sem forks e **sem colaboradores com permissão de escrita** (quem tem escrita poderia criar uma branch com workflow alterado e ler os segredos). O job `mensal` não tem segredos; o monitor não tem segredos.
 - Permissões mínimas por job; ações externas fixadas por SHA; o código de backup é obtido do repositório público `metricas` num **commit fixado** (`CODIGO_METRICAS_SHA`), revisado antes de cada atualização.
 - A **chave privada de recuperação nunca** entra aqui, nos logs ou nos arquivos de backup.
 
