@@ -470,7 +470,7 @@
    "registros": null
   },
   {
-   "bytes": 463182,
+   "bytes": 464572,
    "caminho": "dados/stories.json",
    "campo_data": "runs[-1].finished_at",
    "coleta": {
@@ -478,7 +478,7 @@
     "listing_status": "complete",
     "status": "complete"
    },
-   "coletado_em": "2026-12-20T17:21:37Z",
+   "coletado_em": "2026-12-20T21:36:04Z",
    "estrutura": {
     "problemas": [],
     "valida": true
@@ -514,8 +514,8 @@
     "nivel": "normal",
     "respostas_com_cabecalho": 10,
     "respostas_total": 10,
-    "ultima_execucao": "2026-12-20T17:21:37.546598+00:00",
-    "ultima_medicao": "2026-12-20T17:21:37.546541+00:00"
+    "ultima_execucao": "2026-12-20T21:36:04.220686+00:00",
+    "ultima_medicao": "2026-12-20T21:36:04.220636+00:00"
    }
   }
  ],
@@ -975,7 +975,7 @@
  },
  "execucoes": {
   "disponivel": true,
-  "obtido_em": "2026-12-20T21:29:03Z",
+  "obtido_em": "2026-12-20T21:36:33Z",
   "workflows": {
    "audit-social-sources.yml": {
     "cadencia": {
@@ -1259,8 +1259,8 @@
    },
    "update-stories.yml": {
     "cadencia": {
-     "agendadas": 56,
-     "execucoes": 57,
+     "agendadas": 57,
+     "execucoes": 58,
      "intervalo_maximo_horas": 28.9,
      "intervalo_mediano_horas": 12.5,
      "janela_dias": 30
@@ -1269,32 +1269,32 @@
     "falhas_recentes": 0,
     "ocorrencias": [],
     "ultima": {
-     "concluida_em": "2026-12-20T17:21:42Z",
+     "concluida_em": "2026-12-20T21:36:09Z",
      "conclusao": "success",
      "evento": "schedule",
-     "iniciada_em": "2026-12-20T17:21:23Z"
+     "iniciada_em": "2026-12-20T21:35:50Z"
     },
     "ultima_conclusiva": {
-     "concluida_em": "2026-12-20T17:21:42Z",
+     "concluida_em": "2026-12-20T21:36:09Z",
      "conclusao": "success",
      "evento": "schedule",
-     "iniciada_em": "2026-12-20T17:21:23Z"
+     "iniciada_em": "2026-12-20T21:35:50Z"
     },
     "ultimo_sucesso": {
-     "concluida_em": "2026-12-20T17:21:42Z",
+     "concluida_em": "2026-12-20T21:36:09Z",
      "conclusao": "success",
      "evento": "schedule",
-     "iniciada_em": "2026-12-20T17:21:23Z"
+     "iniciada_em": "2026-12-20T21:35:50Z"
     }
    }
   }
  },
  "fuso": "America/Sao_Paulo",
- "gerado_em": "2026-12-20T21:29:03Z",
+ "gerado_em": "2026-12-20T21:36:33Z",
  "schema_version": 1,
  "supabase": {
   "disponivel": true,
-  "obtido_em": "2026-12-20T21:29:03Z",
+  "obtido_em": "2026-12-20T21:36:33Z",
   "tabelas": {
    "metricas_facebook_stories_resumos": {
     "linhas": 1,
