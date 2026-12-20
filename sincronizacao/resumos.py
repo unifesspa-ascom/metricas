@@ -104,8 +104,12 @@ def build(root=ROOT):
 
 
 def active_batch(docs, now):
-    docs = {k: v for k, v in docs.items() if k[1] == now.year}
-    check((RGI, now.year, None) in docs, "current_year_absent")
+    now = now.astimezone(ZONE)
+    years = {now.year}
+    if now.month == 1 and now.day <= 7:
+        years.add(now.year - 1)
+    docs = {k: v for k, v in docs.items() if k[1] in years and k[1] >= 2025}
+    check(docs and all((RGI, y, None) in docs for _, y, _ in docs), "current_year_absent")
     for (table, _, _), doc in docs.items():
         if table == IG:
             check(doc.get("meta_estado") == "complete", "meta_incomplete")
@@ -127,6 +131,9 @@ def freshness(docs, now):
     """Alerta por origem mesmo quando o banco reflete fielmente um arquivo parado."""
     local = now.astimezone(ZONE)
     year, q = local.year, (local.month - 1) // 3 + 1
+    if local.month == 1 and local.day <= 7 and (RGI, year, None) not in docs:
+        # Nenhum registro no novo exercício. Avaliar a última janela disponível.
+        year, q = year - 1, 4
     issues = []
     for t in (IG, FB):
         row = docs.get((t, year, q), {})
@@ -137,10 +144,24 @@ def freshness(docs, now):
     if not meta or not dt.timedelta() <= local - dt.datetime.fromisoformat(meta) <= dt.timedelta(hours=6):
         issues.append("Instagram: conferir coleta Meta")
     feeds = docs.get((RGI, year, None), {}).get("cobertura", [])
-    if not any(r["trimestre"] == q and r["fonte"] == "metricool" and
+    if not any(r["trimestre"] == q and r["fonte"] == "metricool" and r.get("coleta") and
                0 <= (local.date() - dt.date.fromisoformat(r["coleta"])).days <= 1 for r in feeds):
         issues.append("RGI: conferir arquivo de publicações Metricool")
     return issues
+
+
+def check_access(cur):
+    # Uma SELECT com RLS sem política retorna zero linhas, mesmo com dados.
+    cur.execute("""SELECT NOT (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication)
+                   FROM pg_roles WHERE rolname=current_user""")
+    check(cur.fetchone() == (True,), "unsafe_role")
+    for table in TABLES:
+        cur.execute("""SELECT row_security_active(%s::regclass), cmd, policyname
+                       FROM pg_policies WHERE schemaname='public' AND tablename=%s
+                       AND roles=ARRAY[current_user] AND permissive='PERMISSIVE'""",
+                    ("public." + table, table))
+        check(set(cur.fetchall()) == {(True, "SELECT", "sync_ler"), (True, "INSERT", "sync_inserir"),
+                                      (True, "UPDATE", "sync_atualizar")}, "rls_missing")
 
 
 def sync(conn, docs, apply=False):
@@ -153,6 +174,7 @@ def sync(conn, docs, apply=False):
         cur.execute("SET LOCAL statement_timeout='25s'")
         cur.execute("SELECT current_user, pg_try_advisory_xact_lock(52001201)")
         check(cur.fetchone() == (ROLE, True), "wrong_role_or_busy")
+        check_access(cur)
         # Só o exercício em processamento pode receber alterações. Uma fonte
         # inteira ausente também deve ser detectada antes de qualquer INSERT.
         years = sorted({y for _, y, _ in docs})
@@ -175,6 +197,9 @@ def sync(conn, docs, apply=False):
             cur.execute(read + (" FOR UPDATE" if apply else ""), params)
             row = cur.fetchone()
             if row and row[0] == doc:
+                if apply:
+                    cur.execute(f"UPDATE public.{table} SET sincronizado_em=now() WHERE {where}", params)
+                    check(cur.rowcount == 1, "check_not_recorded")
                 print(table, year, quarter, "idêntico")
                 continue
             if row:
@@ -182,12 +207,12 @@ def sync(conn, docs, apply=False):
             changed += 1
             if apply:
                 if row:
-                    cur.execute(f"UPDATE public.{table} SET resumo=%s,sincronizado_em=now() WHERE {where}",
+                    cur.execute(f"UPDATE public.{table} SET resumo=%s,sincronizado_em=now(),alterado_em=now() WHERE {where}",
                                 (Json(doc), *params))
                 else:
                     columns = ", ".join(keys)
                     slots = ", ".join(["%s"] * len(keys))
-                    cur.execute(f"INSERT INTO public.{table} ({columns},resumo,sincronizado_em) VALUES ({slots},%s,now())",
+                    cur.execute(f"INSERT INTO public.{table} ({columns},resumo,sincronizado_em,alterado_em) VALUES ({slots},%s,now(),now())",
                                 (*params, Json(doc)))
             print(table, year, quarter, "alteração na transação" if apply else "diferença")
         if apply:
@@ -222,6 +247,7 @@ def main():
     check(os.environ.get("GITHUB_REPOSITORY") == "unifesspa-ascom/metricas"
           and os.environ.get("GITHUB_REF") == "refs/heads/main"
           and os.environ.get("SYNC_MODE") == mode, "disabled")
+    check(mode != "apply" or os.environ.get("WRITE_ALLOWED") == "sim", "write_disabled")
     now = dt.datetime.now(ZONE)
     # O recálculo histórico pertence a outro processo.
     docs = active_batch(docs, now)

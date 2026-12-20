@@ -38,6 +38,7 @@ class Rules(unittest.TestCase):
         self.assertEqual(list(events), ["workflow_dispatch"])
         self.assertEqual(events["workflow_dispatch"]["inputs"]["mode"]["default"], "compare")
         job = workflow["jobs"]["sync"]
+        self.assertEqual(job["environment"], "resumos-producao")
         self.assertEqual(job["permissions"], {"contents": "read"})
         for rule in ("refs/heads/main", "RESUMOS_HABILITADOS", "unifesspa-ascom/metricas"):
             self.assertIn(rule, job["if"])
@@ -89,6 +90,28 @@ class Rules(unittest.TestCase):
         with self.assertRaisesRegex(s.CheckError, "future_metricool"):
             s.active_batch(docs, now)
 
+    def test_year_boundary(self):
+        new_year = dt.datetime(2027, 1, 1, 12, tzinfo=s.ZONE)
+        docs = batch()
+        docs[IG].update(meta_estado="complete", meta_coleta="2027-01-01T14:00:00Z")
+        for key in (IG, FB):
+            docs[key]["metricool_coleta"] = "2026-12-31"
+        docs[RGI]["cobertura"][0]["coleta"] = "2026-12-31"
+        self.assertEqual(s.active_batch(docs, new_year), docs)
+        self.assertFalse(s.freshness(docs, new_year))
+        with self.assertRaisesRegex(s.CheckError, "current_year_absent"):
+            s.active_batch(docs, new_year.replace(day=8))
+        key = (s.RGI, 2027, None)
+        docs[key] = dict(docs[RGI], ano=2027)
+        self.assertEqual(len(s.active_batch(docs, new_year.replace(day=7))), 4)
+        self.assertEqual(list(s.active_batch(docs, new_year.replace(day=8))), [key])
+        self.assertEqual(len(s.active_batch(docs, dt.datetime(2027,1,8,2,tzinfo=dt.timezone.utc))), 4)
+
+    def test_missing_date(self):
+        docs = batch()
+        docs[RGI]["cobertura"][0]["coleta"] = None
+        self.assertEqual(len(s.freshness(docs, dt.datetime(2026,12,20,12,tzinfo=s.ZONE))), 1)
+
     def test_public(self):
         docs = batch()
         replies = iter(docs.values())
@@ -115,7 +138,10 @@ class LocalDatabase(unittest.TestCase):
                 tri = ", trimestre int" if table != s.RGI else ""
                 pk = "ano,trimestre" if tri else "ano"
                 c.execute(f"CREATE TABLE {table} (ano int{tri}, resumo jsonb NOT NULL, sincronizado_em timestamptz, PRIMARY KEY ({pk}))")
-                c.execute(f"GRANT SELECT, INSERT, UPDATE(resumo,sincronizado_em) ON {table} TO metricas_sync")
+                c.execute(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY")
+            c.execute((ROOT / "sincronizacao/preparar.sql").read_text())
+            c.execute("SELECT extract(year from now() at time zone 'America/Belem')::int")
+            cls.year = c.fetchone()[0]
         cls.conn = psycopg2.connect(dsn, user=s.ROLE)
         cls.addClassCleanup(cls.conn.close)
 
@@ -123,29 +149,72 @@ class LocalDatabase(unittest.TestCase):
         with self.admin.cursor() as c:
             c.execute("TRUNCATE " + ",".join(s.TABLES))
 
+    def run_sync(self, docs, apply=False):
+        # Exercício de teste móvel para exercitar a política em qualquer ano.
+        scoped = {(t,self.year,q):dict(doc,ano=self.year)
+                  for (t,y,q),doc in docs.items() if y == max(k[1] for k in docs)}
+        return s.sync(self.conn, scoped, apply)
+
+    def test_missing_policy(self):
+        self.run_sync(batch(), True)
+        for policy in ("sync_ler", "sync_inserir", "sync_atualizar"):
+            with self.admin.cursor() as c:
+                c.execute(f"ALTER POLICY {policy} ON {s.FB} TO postgres")
+                try:
+                    for write in (False, True):
+                        with self.assertRaisesRegex(s.CheckError, "rls_missing"):
+                            self.run_sync(batch(), write)
+                finally:
+                    c.execute(f"ALTER POLICY {policy} ON {s.FB} TO metricas_sync")
+
+    def test_check_vs_change(self):
+        def times():
+            with self.admin.cursor() as c:
+                c.execute(f"SELECT sincronizado_em,alterado_em FROM {s.IG}")
+                return c.fetchone()
+        docs = batch()
+        self.run_sync(docs, True)
+        first = times()
+        self.assertEqual(first[0], first[1])
+        self.assertEqual(self.run_sync(docs), 0)
+        self.assertEqual(first, times())
+        self.assertEqual(self.run_sync(docs, True), 0)
+        second = times()
+        self.assertGreater(second[0], first[0])
+        self.assertEqual(second[1], first[1])
+        docs[IG]["records"][0]["metrics"]["views"] = 7
+        self.assertEqual(self.run_sync(docs, True), 1)
+        self.assertGreater(times()[1], second[1])
+
+    def test_rls_old_year(self):
+        import psycopg2
+        with self.assertRaises(psycopg2.errors.InsufficientPrivilege), self.conn, self.conn.cursor() as c:
+            c.execute(f"INSERT INTO {s.RGI}(ano,resumo) VALUES (2024,'{{}}')")
+
     def test_real_roundtrip(self):
         docs = s.build()
-        self.assertEqual(s.sync(self.conn, docs), len(docs))
-        self.assertEqual(s.sync(self.conn, docs, True), len(docs))
-        self.assertEqual(s.sync(self.conn, docs, True), 0)
-        self.assertEqual(s.sync(self.conn, docs), 0)
+        docs = {k:v for k,v in docs.items() if k[1] == max(key[1] for key in docs)}
+        self.assertEqual(self.run_sync(docs), len(docs))
+        self.assertEqual(self.run_sync(docs, True), len(docs))
+        self.assertEqual(self.run_sync(docs, True), 0)
+        self.assertEqual(self.run_sync(docs), 0)
 
     def test_rollback_third_table(self):
         docs = batch()
-        s.sync(self.conn, docs, True)
+        self.run_sync(docs, True)
         for key in (IG, FB):
             docs[key]["records"][0]["metrics"]["views"] = 11
         docs[RGI]["registros"].pop()
         with self.assertRaisesRegex(s.CheckError, "rgi_reduction"):
-            s.sync(self.conn, docs, True)
-        self.assertEqual(s.sync(self.conn, batch()), 0)
+            self.run_sync(docs, True)
+        self.assertEqual(self.run_sync(batch()), 0)
 
     def test_source_absent(self):
         docs = batch()
-        s.sync(self.conn, docs, True)
+        self.run_sync(docs, True)
         del docs[FB]
         with self.assertRaisesRegex(s.CheckError, "missing_source"):
-            s.sync(self.conn, docs, True)
+            self.run_sync(docs, True)
 
     def test_restricted(self):
         import psycopg2
@@ -159,6 +228,6 @@ class LocalDatabase(unittest.TestCase):
             c.execute("SELECT pg_advisory_lock(52001201)")
             try:
                 with self.assertRaisesRegex(s.CheckError, "busy"):
-                    s.sync(self.conn, batch(), True)
+                    self.run_sync(batch(), True)
             finally:
                 c.execute("SELECT pg_advisory_unlock(52001201)")
