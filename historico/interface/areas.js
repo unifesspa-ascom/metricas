@@ -74,6 +74,7 @@ let data = [],
   stories = {},
   aud = [],
   audDate = "",
+  audState = "carregando",
   years = [],
   sourceWarning = "";
 const $ = (s) => document.querySelector(s),
@@ -406,8 +407,11 @@ function panel(n, t) {
       "<small>Os horários mostram quando a Ascom publicou. Horários sem fuso confirmado ficam de fora. A frequência sozinha não indica o melhor horário.</small>";
   }
   if (t === 4)
-    html = !aud[n]?.length
-      ? "<p>Audiência indisponível.</p>"
+    html =
+      audState === "carregando"
+        ? "<p>Carregando audiência…</p>"
+        : !aud[n]?.length
+      ? "<p>Audiência indisponível no momento. As demais abas não são afetadas e nenhum valor é substituído por zero.</p>"
       : "<p>Principais cidades do público · " +
         date(audDate) +
         "</p>" +
@@ -1035,11 +1039,6 @@ async function init() {
     bundle = base;
     sourceWarning = "Publicações do Instagram indisponíveis.";
   }
-  const snapshot = await audience;
-  if (snapshot) {
-    audDate = snapshot.collectedOn;
-    aud = names.map((n) => AUDIENCIA.cidades(snapshot, n, 5));
-  }
   manifest = bundle.manifest;
   years = [
     ...new Set(
@@ -1098,6 +1097,15 @@ async function init() {
     ]);
   }
   render();
+  // A audiência carrega à parte: a demora ou a falha dela nunca atrasa a Análise, os Relatórios ou as demais abas.
+  audience.then((snapshot) => {
+    if (snapshot) {
+      audDate = snapshot.collectedOn;
+      aud = names.map((n) => AUDIENCIA.cidades(snapshot, n, 5));
+    }
+    audState = snapshot ? "ok" : "indisponivel";
+    if (!report && tab === 4) render();
+  });
 }
 init().catch((error) => {
   console.error(error);

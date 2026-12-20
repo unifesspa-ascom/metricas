@@ -11,7 +11,7 @@ test('index.html: barra de filtros com rótulos associados, botão de recolher a
  assert.match(h,/<option value="nenhuma">Sem comparação<\/option><option value="anterior">Trimestre anterior<\/option><option value="ano-anterior">Mesmo trimestre do ano anterior<\/option>/);   // E3 r2: rótulos curtos (adaptados ao tipo de período em tempo de execução)
  assert.ok(h.indexOf('periodos.js')<h.indexOf('interface/app.js'),'periodos.js carrega antes do app.js');
  for(const f of ['filtros.css','periodos.js'])assert.match(h,new RegExp('interface/'+f.replace('.','\\.')+'\\?v=e3-r2'));
- assert.match(h,/interface\/app\.js\?v=e4-1/);
+ assert.ok(h.includes('interface/app.js?v='+require('./tokens_cache.cjs')['app.js']));
 });
 test('rgi.html continua sem a barra de filtros (fora do escopo da E2)',()=>{
  assert.doesNotMatch(read('rgi.html'),/filter-bar|compare-select/);

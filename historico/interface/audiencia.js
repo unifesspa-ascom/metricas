@@ -7,11 +7,15 @@ const dataValida=s=>typeof s==='string'&&/^\d{4}-\d\d-\d\d$/.test(s);
 function valido(s){return !!s&&typeof s==='object'&&dataValida(s.collectedOn)&&!!s.networks&&typeof s.networks==='object';}
 const cache=new Map();
 // Uma requisição por URL em cada página; falha de rede ou arquivo inválido → null (nunca zeros inventados).
-function carregar(url,fetchFn){
+const LIMITE_MS=12000;
+function carregar(url,fetchFn,opcoes){
  const chave=String(url);
  if(!cache.has(chave)){
-  const f=fetchFn||(typeof fetch==='function'?fetch.bind(globalThis):null);
-  cache.set(chave,(f?Promise.resolve().then(()=>f(chave)).then(r=>r&&r.ok?r.json():null).then(s=>valido(s)?s:null):Promise.resolve(null)).catch(()=>null));
+  const f=fetchFn||(typeof fetch==='function'?fetch.bind(globalThis):null),ms=(opcoes&&opcoes.limiteMs)??LIMITE_MS;
+  let timer;
+  const prazo=new Promise(r=>{timer=setTimeout(()=>r(null),ms);});          // demora excessiva = indisponível (nunca bloqueia quem chamou)
+  const leitura=(f?Promise.resolve().then(()=>f(chave)).then(r=>r&&r.ok?r.json():null).then(s=>valido(s)?s:null):Promise.resolve(null)).catch(()=>null);
+  cache.set(chave,Promise.race([leitura,prazo]).finally(()=>clearTimeout(timer)));
  }
  return cache.get(chave);
 }

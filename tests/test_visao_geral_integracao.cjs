@@ -16,8 +16,8 @@ test('index.html carrega visao-geral.js antes do app.js e todos os arquivos alte
   // E4: accounts.js ganhou região rolável focável (acessibilidade) e passou ao token e4-1.
   for (const f of ['accounts.js'])
     assert.match(h, new RegExp('interface/' + f.replace('.', '\\.') + '\\?v=e4-1'), f);
-  for (const p of ['index.html','rgi.html','status.html','analise.html','relatorios.html']) assert.match(read(p), /interface\/navegacao\.js\?v=areas-1/,p);
-  for (const p of ['index.html','analise.html','relatorios.html']) assert.match(read(p), /interface\/app\.js\?v=e4-1/,p);
+  for (const p of ['index.html','rgi.html','status.html','analise.html','relatorios.html']) assert.ok(read(p).includes('interface/navegacao.js?v=' + require('./tokens_cache.cjs')['navegacao.js']),p);
+  for (const p of ['index.html','analise.html','relatorios.html']) assert.ok(read(p).includes('interface/app.js?v=' + require('./tokens_cache.cjs')['app.js']),p);
   assert.ok(fs.existsSync(path.join(__dirname, '..', 'historico/interface/visao-geral.css')));
 });
 

@@ -46,3 +46,12 @@ A apresentação continua distinta: redes = leitura de uma rede; Análise = comp
 5. **Formatos nas duas páginas.** A Análise tem "Formatos" entre redes; a E4 tem por rede. *Proposta:* regra única: redes = leitura de uma rede; Análise = comparações entre redes, ambas usando `HistoricalDashboard.metricSum`.
 6. **Estilo de abas.** O padrão está em `areas.css` (escopo `#area`) e agora também em `redes.css`. *Proposta:* mover a classe de abas para `shell.css` e usar nas duas.
 7. **Base do #59** é `claude/e3-visao-geral`: reapontar para `main` após o merge do #46.
+
+## Ajustes pós-revisão do PR #60
+
+- **Limpar filtros** descarta também qualquer filtro suspenso (`state.suspenso`): Reel/Story não reaparece ao voltar ao Resumo nem após recarregar.
+- **Exportação pela aba Stories**: o conteúdo já vem em *Story* (o usuário pode escolher outro), com nota e frase de escopo explícitas ("Será exportado: rede · período · formato · arquivo"). Testes comparam os registros exibidos com CSV e XLSX.
+- **Independência das fontes**: `AUDIENCIA.carregar` tem limite de 12 s; a Audiência é carregada sem bloquear Análise estratégica, Relatórios nem as demais abas; indisponibilidade é informada, nunca como zero.
+- **Compatibilidade**: `navegacao.js` não usa mais `URLSearchParams.size`; filtros de links legados (`?acao=relatorios`, `#strategic-analysis`) são preservados.
+- **Tokens de cache** unificados em `tests/tokens_cache.cjs` (`e4-3`) e verificados por `tests/test_tokens_compartilhados.cjs`.
+- Testes: `tests/browser/redes-ajustes.browser.cjs` (16 casos, incluindo axe e Montserrat).
