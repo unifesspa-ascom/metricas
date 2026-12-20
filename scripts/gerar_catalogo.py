@@ -116,50 +116,121 @@ CONTAS_ESPERADAS = {
                  "page_total_media_view_unique", "page_post_engagements", "page_views_total"),
     "instagram": ("reach", "views", "accounts_engaged", "profile_links_taps", "total_interactions"),
 }
-CONTAS_PROBLEMAS = ("no_data_available", "unsupported_metric", "insufficient_permission", "validation_error", "communication_failure")
+CONTAS_PROBLEMAS = ("no_data_available", "unsupported_metric", "insufficient_permission", "request_error", "validation_error",
+                    "communication_failure", "account_unavailable", "not_executed")
+CONTAS_MAX = 2 ** 53 - 1
+
+
+def _contador(v):
+    """Contador observado: inteiro >= 0. Booleanos, textos, decimais, negativos e null não são valores."""
+    return type(v) is int and 0 <= v <= CONTAS_MAX
+
+
+def _dia_brt(valor):
+    try:
+        d = dt.datetime.fromisoformat(valor.replace("Z", "+00:00"))
+    except (AttributeError, ValueError):
+        return None
+    return d.astimezone(BRT).date().isoformat() if d.tzinfo else None
+
+
+def _estado_item(rede, chave, r, dia, com_cobertura):
+    """('valido'|'ausente'|'invalido'|'defasado', None) conforme o CONTEÚDO gravado, não a presença da chave."""
+    if chave == "followers_count":
+        v = r.get("followers_count")
+        return ("ausente" if v is None else "valido" if _contador(v) else "invalido")
+    ins = r.get("insights") if isinstance(r.get("insights"), dict) else {}
+    if chave not in ins or ins[chave] in (None, {}, ""):
+        return "ausente"
+    item = ins[chave]
+    if not isinstance(item, dict):
+        return "invalido"
+    if rede == "facebook":
+        if set(item) != {"value", "end_time"}:
+            return "ausente" if item.get("value") is None and set(item) <= {"value", "end_time"} else "invalido"
+        if item["value"] is None:
+            return "ausente"
+        if not _contador(item["value"]) or _dia_brt(item["end_time"]) is None:
+            return "invalido"
+        # Valor de bucket anterior não é medição do período da observação.
+        fim = _dia_brt(item["end_time"])
+        return "valido" if fim == dia or (not com_cobertura and fim == _dia_anterior(dia)) else "defasado"
+    if set(item) != {"value"}:
+        return "invalido"
+    return "ausente" if item["value"] is None else "valido" if _contador(item["value"]) else "invalido"
+
+
+def _codigo_item(estado, registrado):
+    """None quando o item conta como coletado; senão o código do problema (sem confiar só na cobertura gravada)."""
+    if estado == "valido":
+        return None if registrado in (None, "ok") else "inconsistente"   # valor presente, cobertura diz que faltou
+    if registrado == "ok" or estado == "defasado":
+        return "inconsistente"                                           # cobertura diz ok sem valor atual válido
+    if estado == "invalido":
+        return "validation_error"
+    return registrado if registrado in CONTAS_PROBLEMAS else "sem_registro"
+
+
+def _dia_anterior(dia):
+    try:
+        return (dt.date.fromisoformat(dia) - dt.timedelta(days=1)).isoformat()
+    except (TypeError, ValueError):
+        return None
 
 
 def cobertura_contas(dados):
     """Completude da última observação de conta, só com contagens, códigos fixos e nomes de métricas.
 
-    Observações novas trazem a cobertura gravada pelo coletor; as anteriores (só seguidores) não registram
-    o motivo, então a completude é derivada dos Insights ausentes e o motivo fica como "sem_registro".
-    Ausência nunca é tratada como valor: apenas contada como item não coletado."""
+    A classificação vem do CONTEÚDO (zero legítimo é valor; null, vazio, estrutura inválida, booleano, negativo,
+    decimal e bucket defasado não são) e é conferida com a cobertura e o resumo gravados pelo coletor: qualquer
+    divergência vira `inconsistente` e impede "complete". Observações anteriores (sem cobertura) são derivadas e o
+    motivo fica "sem_registro". Ausência nunca é tratada como valor."""
     obs = dados.get("observations") if isinstance(dados, dict) else None
     if not isinstance(obs, list) or not obs or not isinstance(obs[-1], dict):
         return None
     ultima = obs[-1]
+    dia = ultima.get("date")
     redes_obs = ultima.get("networks") if isinstance(ultima.get("networks"), dict) else {}
-    redes, algum_completo = {}, False
+    redes, algum_valor, inconsistencias = {}, False, []
     for rede, metricas in CONTAS_ESPERADAS.items():
         r = redes_obs.get(rede) if isinstance(redes_obs.get(rede), dict) else {}
-        insights = r.get("insights") if isinstance(r.get("insights"), dict) else {}
         cobertura = r.get("coverage") if isinstance(r.get("coverage"), dict) else None
-        problemas = {}
+        problemas, diagnostico, insights_validos = {}, None, 0
+        if cobertura and isinstance(cobertura.get("network"), dict) and cobertura["network"].get("status") in CONTAS_PROBLEMAS:
+            diagnostico = cobertura["network"]["status"]
         for chave in ("followers_count", *metricas):
-            presente = ("followers_count" in r) if chave == "followers_count" else chave in insights
-            if presente:
+            estado = _estado_item(rede, chave, r, dia, cobertura is not None)
+            registrado = (cobertura.get(chave) or {}).get("status") if cobertura else None
+            codigo = _codigo_item(estado, registrado)
+            if codigo is None:
+                if chave != "followers_count":
+                    insights_validos += 1
                 continue
-            estado = cobertura.get(chave, {}) if cobertura else {}
-            codigo = estado.get("status") if estado.get("status") in CONTAS_PROBLEMAS else "sem_registro"
+            if codigo == "inconsistente":
+                inconsistencias.append(rede + ":" + chave)
             problemas.setdefault(codigo, []).append(chave)
         esperados = 1 + len(metricas)
         observados = esperados - sum(len(v) for v in problemas.values())
-        if observados == esperados:
-            estado_rede = "complete"
-        elif insights:
-            estado_rede = "partial"
-        else:
-            estado_rede = "no_data_available"
-        algum_completo = algum_completo or estado_rede in ("complete", "partial")
+        estado_rede = "complete" if observados == esperados else "partial" if insights_validos else "no_data_available"
+        algum_valor = algum_valor or observados > 0
         redes[rede] = {"status": estado_rede, "observados": observados, "esperados": esperados, "problemas": problemas}
+        if diagnostico:
+            redes[rede]["diagnostico"] = diagnostico
     if all(v["status"] == "complete" for v in redes.values()):
         status = "complete"
-    elif algum_completo:
+    elif any(v["status"] in ("complete", "partial") for v in redes.values()):
         status = "partial"
     else:
         status = "no_data_available"
-    return {"status": status, "data": ultima.get("date"), "origem": "registrada" if isinstance(ultima.get("collection"), dict) else "derivada", "redes": redes}
+    gravado = ultima.get("collection")
+    if isinstance(gravado, dict) and gravado.get("status") != status:
+        inconsistencias.append("collection")
+    if inconsistencias and status == "complete":
+        status = "partial"
+    resultado = {"status": status, "data": dia, "origem": "registrada" if isinstance(gravado, dict) else "derivada", "redes": redes}
+    if inconsistencias:
+        resultado["inconsistencias"] = sorted(set(inconsistencias))
+    return resultado
 
 
 def relatorio_coleta(nome, dados):

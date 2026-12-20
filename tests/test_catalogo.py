@@ -345,8 +345,107 @@ class CoberturaContas(unittest.TestCase):
         self.assertNotIn("reason", json.dumps(c))                            # motivos livres não vão para o catálogo
 
     def test_coleta_completa_e_ausencia_de_observacoes(self):
-        ins = {"facebook": {"followers_count": 1, "insights": {m: {"value": 1, "end_time": "x"} for m in g.CONTAS_ESPERADAS["facebook"]}},
+        ins = {"facebook": {"followers_count": 1, "insights": {m: {"value": 1, "end_time": "2026-12-20T08:00:00+00:00"} for m in g.CONTAS_ESPERADAS["facebook"]}},
                "instagram": {"followers_count": 1, "insights": {m: {"value": 1} for m in g.CONTAS_ESPERADAS["instagram"]}}}
-        self.assertEqual(g.relatorio_coleta("dados/contas.json", {"observations": [{"date": "d", "networks": ins}]})["status"], "complete")
+        self.assertEqual(g.relatorio_coleta("dados/contas.json", {"observations": [{"date": "2026-12-20", "networks": ins}]})["status"], "complete")
         self.assertIsNone(g.relatorio_coleta("dados/contas.json", {"observations": []}))
         self.assertIsNone(g.relatorio_coleta("dados/outro.json", {"observations": [self.OBS]}))
+
+
+class CoberturaContasConteudo(unittest.TestCase):
+    """A classificação vem do CONTEÚDO gravado e é coerente com a cobertura e o resumo do coletor."""
+    DIA = "2026-12-21"
+    FIM = "2026-12-21T08:00:00+00:00"
+
+    def obs(self, fb_ins=None, ig_ins=None, fb_cov=None, ig_cov=None, fb_followers=1, ig_followers=2, collection=None, fb_extra=None, ig_extra=None):
+        fb = {"insights": fb_ins if fb_ins is not None else {m: {"value": 0, "end_time": self.FIM} for m in g.CONTAS_ESPERADAS["facebook"]}}
+        ig = {"insights": ig_ins if ig_ins is not None else {m: {"value": 0} for m in g.CONTAS_ESPERADAS["instagram"]}}
+        if fb_followers is not None: fb["followers_count"] = fb_followers
+        if ig_followers is not None: ig["followers_count"] = ig_followers
+        if fb_cov is not None: fb["coverage"] = fb_cov
+        if ig_cov is not None: ig["coverage"] = ig_cov
+        o = {"date": self.DIA, "networks": {"facebook": {**fb, **(fb_extra or {})}, "instagram": {**ig, **(ig_extra or {})}}}
+        if collection: o["collection"] = {"status": collection}
+        return {"observations": [o]}
+
+    def cob(self, **kw): return g.relatorio_coleta("dados/contas.json", self.obs(**kw))
+
+    def test_zero_legitimo_e_valor(self):
+        c = self.cob()                                       # todos os Insights = 0
+        self.assertEqual(c["status"], "complete")
+        self.assertNotIn("inconsistencias", c)
+
+    def test_null_vazio_e_estruturas_invalidas_nao_sao_valores(self):
+        fb = {m: {"value": 0, "end_time": self.FIM} for m in g.CONTAS_ESPERADAS["facebook"]}
+        casos = {
+            "null": {"value": None, "end_time": self.FIM}, "item_null": None, "vazio": {}, "texto": "7",
+            "booleano": {"value": True, "end_time": self.FIM}, "negativo": {"value": -1, "end_time": self.FIM},
+            "decimal": {"value": 1.5, "end_time": self.FIM}, "texto_no_valor": {"value": "1", "end_time": self.FIM},
+            "sem_end_time": {"value": 1}, "end_time_invalido": {"value": 1, "end_time": "ontem"}, "chave_extra": {"value": 1, "end_time": self.FIM, "x": 1},
+        }
+        for nome, item in casos.items():
+            ins = {**fb, "page_media_view": item}
+            c = self.cob(fb_ins=ins)
+            self.assertNotEqual(c["status"], "complete", nome)
+            self.assertEqual(c["redes"]["facebook"]["observados"], 6, nome)
+            self.assertIn("page_media_view", sum(c["redes"]["facebook"]["problemas"].values(), []), nome)
+        c = self.cob(fb_ins={**fb, "page_media_view": {"value": None, "end_time": self.FIM}})
+        self.assertEqual(c["redes"]["facebook"]["problemas"], {"sem_registro": ["page_media_view"]})   # null = ausente, sem motivo registrado
+        c = self.cob(fb_ins={**fb, "page_media_view": {"value": True, "end_time": self.FIM}})
+        self.assertEqual(c["redes"]["facebook"]["problemas"], {"validation_error": ["page_media_view"]})
+
+    def test_instagram_valores_invalidos(self):
+        for item in ({"value": None}, {}, {"value": False}, {"value": -3}, {"value": 2.0}, {"value": "2"}, {"v": 2}, 5, None):
+            ig = {m: {"value": 0} for m in g.CONTAS_ESPERADAS["instagram"]}; ig["reach"] = item
+            c = self.cob(ig_ins=ig)
+            self.assertEqual(c["redes"]["instagram"]["observados"], 5, item)
+            self.assertNotEqual(c["status"], "complete", item)
+        self.assertEqual(self.cob(ig_followers=None)["redes"]["instagram"]["problemas"], {"sem_registro": ["followers_count"]})
+        for f in (True, -1, "9", 1.0): self.assertEqual(self.cob(ig_followers=f)["redes"]["instagram"]["observados"], 5, f)
+
+    def test_bucket_anterior_nao_conta_como_medicao_atual(self):
+        fb = {m: {"value": 3, "end_time": "2026-12-20T08:00:00+00:00"} for m in g.CONTAS_ESPERADAS["facebook"]}   # um dia antes
+        cov = {k: {"status": "ok"} for k in ("followers_count", *g.CONTAS_ESPERADAS["facebook"])}
+        c = self.cob(fb_ins=fb, fb_cov=cov)
+        self.assertNotEqual(c["status"], "complete")
+        self.assertEqual(c["redes"]["facebook"]["observados"], 1)
+        self.assertEqual(len(c["inconsistencias"]), 6)
+
+    def test_coerencia_com_a_cobertura_e_o_resumo_do_coletor(self):
+        fb_cov = {k: {"status": "ok"} for k in ("followers_count", *g.CONTAS_ESPERADAS["facebook"])}
+        ig_cov = {k: {"status": "ok"} for k in ("followers_count", *g.CONTAS_ESPERADAS["instagram"])}
+        self.assertEqual(self.cob(fb_cov=fb_cov, ig_cov=ig_cov, collection="complete")["status"], "complete")
+        # cobertura diz ok, mas o valor é null: inconsistente, nunca complete
+        ins = {m: {"value": 0, "end_time": self.FIM} for m in g.CONTAS_ESPERADAS["facebook"]}; ins["page_views_total"] = {"value": None, "end_time": self.FIM}
+        c = self.cob(fb_ins=ins, fb_cov=fb_cov, ig_cov=ig_cov, collection="complete")
+        self.assertEqual(c["status"], "partial"); self.assertIn("facebook:page_views_total", c["inconsistencias"])
+        # cobertura registra problema, mas há valor válido gravado: inconsistente
+        cov = {**fb_cov, "page_media_view": {"status": "no_data_available", "reason": "empty_data"}}
+        c = self.cob(fb_cov=cov, ig_cov=ig_cov, collection="partial")
+        self.assertIn("facebook:page_media_view", c["inconsistencias"]); self.assertNotEqual(c["status"], "complete")
+        # resumo gravado diverge do conteúdo
+        c = self.cob(fb_cov=fb_cov, ig_cov=ig_cov, collection="partial")
+        self.assertEqual(c["status"], "partial"); self.assertIn("collection", c["inconsistencias"])
+        c = self.cob(fb_ins={}, fb_followers=None, fb_cov={**{k: {"status": "no_data_available", "reason": "empty_data"} for k in fb_cov}}, ig_cov=ig_cov, collection="complete")
+        self.assertIn("collection", c["inconsistencias"]); self.assertEqual(c["redes"]["facebook"]["problemas"], {"no_data_available": ["followers_count", *g.CONTAS_ESPERADAS["facebook"]]})
+
+    def test_motivos_gravados_sao_preservados_mesmo_sem_nenhum_valor_na_rede(self):
+        # Rede inteira recusada: o registro só tem cobertura; o catálogo mostra o motivo, não "sem_registro".
+        ig_cov = {k: {"status": "insufficient_permission", "reason": "meta_10"} for k in ("followers_count", *g.CONTAS_ESPERADAS["instagram"], "follows_and_unfollows")}
+        ig_cov["network"] = {"status": "insufficient_permission", "reason": "all_items"}
+        c = self.cob(ig_ins={}, ig_followers=None, ig_cov=ig_cov)
+        ig = c["redes"]["instagram"]
+        self.assertEqual(ig["status"], "no_data_available")
+        self.assertEqual(list(ig["problemas"]), ["insufficient_permission"])
+        self.assertEqual(ig["diagnostico"], "insufficient_permission")
+        self.assertEqual(c["status"], "partial")
+        # conta não vinculada e consulta não executada são estados distintos
+        cov = {k: {"status": "not_executed", "reason": "account_id_unavailable"} for k in ("followers_count", *g.CONTAS_ESPERADAS["instagram"])}
+        cov["network"] = {"status": "account_unavailable", "reason": "no_instagram_account"}
+        ig = self.cob(ig_ins={}, ig_followers=None, ig_cov=cov)["redes"]["instagram"]
+        self.assertEqual((list(ig["problemas"]), ig["diagnostico"]), (["not_executed"], "account_unavailable"))
+
+    def test_catalogo_so_leva_codigos_e_nomes_de_metricas(self):
+        cov = {"followers_count": {"status": "ok"}, "reach": {"status": "request_error", "reason": "https://x?token=SEGREDO"}}
+        txt = json.dumps(g.relatorio_coleta("dados/contas.json", self.obs(ig_cov=cov, ig_ins={})), ensure_ascii=False)
+        for proibido in ("SEGREDO", "https", "reason"): self.assertNotIn(proibido, txt)

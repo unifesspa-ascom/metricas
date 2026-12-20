@@ -420,7 +420,7 @@ test('contas: cada tipo de problema tem mensagem própria e a ação segue a pri
   assert.match(r.notas.find(x => x.tipo === 'completude-insufficient_permission').texto, /permissão insuficiente/);
   assert.match(r.notas.find(x => x.tipo === 'completude-no_data_available').texto, /não como zero/);
   assert.match(cls('meta-contas', contasCat(cobertura({ facebook: rede(6, 7, { validation_error: ['page_media_view'] }), instagram: rede(6, 6) }))).notas[0].texto, /descartados de propósito/);
-  assert.match(cls('meta-contas', contasCat(cobertura({ facebook: rede(6, 7, { unsupported_metric: ['page_media_view'] }), instagram: rede(6, 6) }))).notas[0].texto, /não aceitou a métrica/);
+  assert.match(cls('meta-contas', contasCat(cobertura({ facebook: rede(6, 7, { unsupported_metric: ['page_media_view'] }), instagram: rede(6, 6) }))).notas[0].texto, /não é oferecida/);
 });
 test('contas: coleta completa continua “atualizada”; sem campo de cobertura nada muda para as demais fontes', () => {
   assert.equal(cls('meta-contas', contasCat(cobertura({ facebook: rede(7, 7), instagram: rede(6, 6) }, 'complete'))).nivel, 'atualizada');
@@ -438,4 +438,22 @@ test('contas: o texto das mensagens não vaza dados sensíveis e escapa HTML ao 
   assert.ok(html.includes('data-nota="completude-sem_registro"') && html.includes('O que fazer:'));
   assert.ok(/data-fonte="meta-contas"[^>]*>|data-status="amarelo"/.test(html));
   assert.ok(r.notas.length);
+});
+
+test('contas: rede inteira sem autorização, conta indisponível e consulta não executada têm mensagens próprias', () => {
+  const r = cls('meta-contas', contasCat(cobertura({ facebook: rede(7, 7), instagram: { status: 'no_data_available', observados: 0, esperados: 6, problemas: { insufficient_permission: ['reach', 'views'] }, diagnostico: 'insufficient_permission' } })));
+  assert.equal(r.nivel, 'parcial');
+  assert.match(r.explicacao, /Instagram: 0 de 6 itens \(rede sem autorização\)/);
+  assert.ok(!/Apenas o número de seguidores/.test(r.explicacao), 'nenhum seguidor foi coletado nessa rede');
+  const u = cls('meta-contas', contasCat(cobertura({ facebook: rede(7, 7), instagram: { status: 'no_data_available', observados: 0, esperados: 6, problemas: { account_unavailable: ['reach'], not_executed: ['views'] }, diagnostico: 'account_unavailable' } })));
+  assert.match(u.explicacao, /conta indisponível/);
+  assert.ok(u.notas.some(n => n.tipo === 'completude-account_unavailable') && u.notas.some(n => n.tipo === 'completude-not_executed'));
+  assert.match(u.acao, /vínculo da conta do Instagram/);
+});
+test('contas: requisição recusada não é apresentada como métrica não suportada, e registro inconsistente nunca é completo', () => {
+  const r = cls('meta-contas', contasCat(cobertura({ facebook: rede(6, 7, { request_error: ['page_media_view'] }), instagram: rede(6, 6) })));
+  const n = r.notas.find(x => x.tipo === 'completude-request_error');
+  assert.match(n.texto, /a causa exata não foi identificada/); assert.ok(!r.notas.some(x => x.tipo === 'completude-unsupported_metric'));
+  const i = cls('meta-contas', contasCat({ ...cobertura({ facebook: rede(6, 7, { inconsistente: ['page_media_view'] }), instagram: rede(6, 6) }), inconsistencias: ['facebook:page_media_view'] }));
+  assert.equal(i.nivel, 'parcial'); assert.match(i.acao, /Não usar essa observação como completa/);
 });
