@@ -1,6 +1,7 @@
 """PR de reducao de permissoes: estrutura dos workflows, artefatos intermediarios e publicacao isolada."""
 import contextlib, copy, datetime as dt, io, json, os, pathlib, subprocess, sys, tempfile, unittest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "scripts"))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import yaml
 import account_observations as a
 import catalogo_artefato as c
@@ -35,7 +36,7 @@ class AccountWorkflowStructure(unittest.TestCase):
     def test_artifact_is_only_candidate_with_short_retention(self):
         up = [s for s in self.jobs["coletar"]["steps"] if "upload-artifact" in s.get("uses", "")]
         self.assertEqual(len(up), 1)
-        self.assertTrue(up[0]["with"]["path"].endswith("account-data/candidate.json")); self.assertLessEqual(up[0]["with"]["retention-days"], 3)
+        self.assertTrue(up[0]["with"]["path"].endswith("account-data/candidate.json")); self.assertEqual(up[0]["with"]["retention-days"], 1)
     def test_concurrency_frequency_and_triggers_preserved(self):
         self.assertEqual(self.w["concurrency"], {"group": "account-observation", "cancel-in-progress": False})
         on = self.w[True] if True in self.w else self.w["on"]
@@ -67,7 +68,7 @@ class CatalogoWorkflowStructure(unittest.TestCase):
         self.assertEqual(self.w["concurrency"], {"group": "catalogo", "cancel-in-progress": False})
     def test_publisher_scope_guard_and_artifact(self):
         t = steps_text(self.jobs["publicar"])
-        self.assertIn("catalogo_artefato.py validar", t); self.assertIn("historico/data/catalogo.json", t)
+        self.assertIn("catalogo_artefato.py publicar", t); self.assertIn("historico/data/catalogo.json", t)
         up = [s for s in self.jobs["gerar"]["steps"] if "upload-artifact" in s.get("uses", "")][0]
         self.assertTrue(up["with"]["path"].endswith("catalogo/catalogo.json"))
 
@@ -99,19 +100,161 @@ class CandidateInspection(unittest.TestCase):
         r = subprocess.run([sys.executable, "-B", str(ROOT / "scripts/account_observations.py"), "inspect", "--work", str(d), "--repo", str(ROOT)], capture_output=True, text=True)
         self.assertEqual(r.returncode, 1); self.assertNotIn(str(d), r.stdout + r.stderr)
 
+REAL = json.loads((ROOT / "historico/data/catalogo.json").read_text(encoding="utf-8"))
+
+def pasta_cat(doc=None, extra=None, raw=None):
+    d = pathlib.Path(tempfile.mkdtemp())
+    (d / "catalogo.json").write_bytes(raw if raw is not None else json.dumps(REAL if doc is None else doc, ensure_ascii=False, indent=1, sort_keys=True).encode())
+    if extra: (d / extra).write_text("x")
+    return d
+def rejeita(t, doc=None, **kw):
+    with t.assertRaises(ValueError): c.validar(pasta_cat(doc, **kw), kw.get("atual"))
+
 class CatalogoArtefato(unittest.TestCase):
-    def pasta(self, doc=None, extra=None):
-        d = pathlib.Path(tempfile.mkdtemp())
-        (d / "catalogo.json").write_text(json.dumps(doc if doc is not None else json.loads((ROOT / "historico/data/catalogo.json").read_text(encoding="utf-8"))), encoding="utf-8")
-        if extra: (d / extra).write_text("x")
+    def test_accepts_real_catalog(self): self.assertEqual(c.main(["validar", str(pasta_cat())]), 0)
+    def test_regression_minimal_documents_codex(self):
+        for doc in ({"schema_version": 1}, {"schema_version": 1, "arquivos": False}, {}, [], {"schema_version": 1, **{k: None for k in c.CHAVES - {"schema_version"}}}):
+            rejeita(self, doc)
+            with contextlib.redirect_stderr(io.StringIO()): self.assertEqual(c.main(["validar", str(pasta_cat(doc))]), 1)
+    def test_missing_each_required_field(self):
+        for k in c.CHAVES:
+            d = copy.deepcopy(REAL); d.pop(k); rejeita(self, d)
+    def test_extra_key_wrong_version_and_zone(self):
+        for mut in (lambda d: d.update(extra=1), lambda d: d.update(schema_version=2), lambda d: d.update(schema_version=True),
+                    lambda d: d.update(fuso="UTC"), lambda d: d.update(gerado_em="ontem"), lambda d: d.update(fuso="https://x.y/z"),
+                    lambda d: d.update(fuso="access_token=1")):
+            d = copy.deepcopy(REAL); mut(d); rejeita(self, d)
+    def test_incompatible_structures(self):
+        muts = {
+            "arquivos vazio": lambda d: d.update(arquivos=[]),
+            "arquivos nao lista": lambda d: d.update(arquivos={}),
+            "item nao objeto": lambda d: d["arquivos"].append("x"),
+            "bytes negativo": lambda d: d["arquivos"][0].update(bytes=-1),
+            "bytes bool": lambda d: d["arquivos"][0].update(bytes=True),
+            "json_valido texto": lambda d: d["arquivos"][0].update(json_valido="sim"),
+            "nome diferente": lambda d: d["arquivos"][0].update(nome="outro.json"),
+            "caminho duplicado": lambda d: d["arquivos"].append(copy.deepcopy(d["arquivos"][0])),
+            "caminho com ..": lambda d: d["arquivos"][0].update(caminho="../x.json", nome="x.json"),
+            "chave removida": lambda d: d["arquivos"][0].pop("registros"),
+            "precisao invalida": lambda d: d["arquivos"][0].update(precisao="ano"),
+            "ausentes nao lista": lambda d: d.update(ausentes_esperados="x"),
+            "ausentes com numero": lambda d: d.update(ausentes_esperados=[1]),
+            "cobertura vazia": lambda d: d.update(cobertura={}),
+            "cobertura sem linhas": lambda d: d["cobertura"].update(linhas=[]),
+            "celula sem estado": lambda d: next(iter(d["cobertura"]["linhas"][0]["celulas"].values())).pop("estado"),
+            "execucoes nao objeto": lambda d: d.update(execucoes=[]),
+            "execucoes disponivel texto": lambda d: d["execucoes"].update(disponivel="true"),
+            "execucoes disponivel sem workflows": lambda d: d["execucoes"].update(workflows={}),
+            "execucoes disponivel sem obtido_em": lambda d: d["execucoes"].update(obtido_em=None),
+            "execucoes workflow incompleto": lambda d: next(iter(d["execucoes"]["workflows"].values())).pop("cadencia"),
+            "supabase tabela incompleta": lambda d: next(iter(d["supabase"]["tabelas"].values())).pop("linhas"),
+            "supabase linhas texto": lambda d: next(iter(d["supabase"]["tabelas"].values())).update(linhas="1"),
+            "url no conteudo": lambda d: d["arquivos"][0].update(campo_data="https://x.y/z"),
+            "texto longo": lambda d: d["arquivos"][0].update(campo_data="y" * 500),
+        }
+        for nome, mut in muts.items():
+            d = copy.deepcopy(REAL); mut(d)
+            with self.subTest(nome): rejeita(self, d)
+    def test_essential_files_required(self):
+        for essencial in c.ESSENCIAIS:
+            d = copy.deepcopy(REAL); d["arquivos"] = [a for a in d["arquivos"] if a["caminho"] != essencial]
+            with self.subTest(essencial): rejeita(self, d)
+    def test_truncated_catalog_and_json(self):
+        raw = json.dumps(REAL, ensure_ascii=False, indent=1, sort_keys=True).encode()
+        for n in (1, 40, len(raw) // 2, len(raw) - 3): rejeita(self, raw=raw[:n])
+        rejeita(self, raw=b"")
+        d = copy.deepcopy(REAL); d["arquivos"] = d["arquivos"][:len(d["arquivos"]) // 3] + [a for a in d["arquivos"] if a["caminho"] in c.ESSENCIAIS]
+        d["arquivos"] = list({a["caminho"]: a for a in d["arquivos"]}.values())
+        with self.assertRaises(ValueError): c.validar(pasta_cat(d), REAL)   # menos da metade dos arquivos do atual
+    def test_extra_file_and_missing_dir(self):
+        rejeita(self, extra="b.txt")
+        with self.assertRaises(ValueError): c.validar(pathlib.Path(tempfile.mkdtemp()) / "nao")
+    def test_legitimate_unavailable_sources_are_accepted_and_identified(self):
+        for bloco, itens, motivos in (("execucoes", "workflows", ("sem_credencial_de_leitura", "api_indisponivel")),
+                                      ("supabase", "tabelas", ("configuracao_ausente", "supabase_indisponivel"))):
+            for motivo in motivos:
+                d = copy.deepcopy(REAL)   # como o gerador: preserva o conteudo anterior e marca como indisponivel
+                d[bloco].update(disponivel=False, motivo=motivo)
+                with self.subTest(bloco + motivo):
+                    self.assertEqual(c.validar(pasta_cat(d))[bloco]["motivo"], motivo)
+                d2 = copy.deepcopy(d); d2[bloco].update(obtido_em=None, **{itens: {}})   # primeira geracao, sem anterior
+                self.assertFalse(c.validar(pasta_cat(d2))[bloco]["disponivel"])
+        for bloco in ("execucoes", "supabase"):   # indisponivel sem motivo, ou disponivel com motivo, e ambiguo: rejeita
+            d = copy.deepcopy(REAL); d[bloco].update(disponivel=False); d[bloco].pop("motivo", None); rejeita(self, d)
+            d = copy.deepcopy(REAL); d[bloco]["motivo"] = "api_indisponivel"; rejeita(self, d)
+    def test_generator_output_is_accepted(self):
+        import gerar_catalogo as g
+        cfg = json.loads((ROOT / "historico/interface/status-config.json").read_text(encoding="utf-8"))
+        cat = g.montar(cfg, supabase=("u", "k"), buscar_gh=lambda *x: (_ for _ in ()).throw(OSError("rede")), buscar_sb=lambda *x: (_ for _ in ()).throw(OSError("rede")), repo="o/r", token="t")
+        self.assertEqual(cat["execucoes"]["motivo"], "api_indisponivel"); self.assertEqual(cat["supabase"]["motivo"], "supabase_indisponivel")
+        self.assertEqual(c.validar(pasta_cat(cat))["execucoes"]["disponivel"], False)
+
+class CatalogoPublicacao(unittest.TestCase):
+    """Corrida entre a geracao e a publicacao do catalogo, contra um remoto bare local."""
+    def setUp(self):
+        self.tmp = pathlib.Path(tempfile.mkdtemp()); bare = self.tmp / "r.git"; self.repo = self.tmp / "w"
+        git(self.tmp, "init", "--bare", "-b", "main", str(bare)); git(self.tmp, "clone", str(bare), str(self.repo))
+        git(self.repo, "config", "user.name", "t"); git(self.repo, "config", "user.email", "t@t")
+        (self.repo / "historico/data").mkdir(parents=True); (self.repo / "dados").mkdir()
+        self.salvar(self.repo / c.ALVO, self.cat("2026-12-20T10:00:00Z"))
+        (self.repo / "dados/posts.json").write_text("{}"); git(self.repo, "add", "-A"); git(self.repo, "commit", "-m", "base"); git(self.repo, "push", "origin", "HEAD:main")
+        self.bare = bare; self.old = {k: os.environ.pop(k) for k in list(os.environ) if k == "GITHUB_TOKEN" or k.startswith("GIT_CONFIG")}
+        c.ANTES_DO_PUSH = lambda: None
+    def tearDown(self):
+        os.environ.update(self.old); c.ANTES_DO_PUSH = lambda: None
+    def cat(self, gerado, extra=0):
+        d = copy.deepcopy(REAL); d["gerado_em"] = gerado
+        if extra: d["supabase"]["tabelas"] = {k: dict(v, linhas=v["linhas"] + extra) for k, v in d["supabase"]["tabelas"].items()}
         return d
-    def test_accepts_real_catalog(self): self.assertEqual(c.main(["validar", str(self.pasta())]), 0)
-    def test_rejects(self):
-        base = json.loads((ROOT / "historico/data/catalogo.json").read_text(encoding="utf-8"))
-        for mut in (lambda d: d.update(extra=1), lambda d: d.update(schema_version=2), lambda d: d.update(fuso="https://x.y/z"), lambda d: d.update(fuso="access_token=1")):
-            d = copy.deepcopy(base); mut(d)
-            with contextlib.redirect_stderr(io.StringIO()): self.assertEqual(c.main(["validar", str(self.pasta(d))]), 1)
-        with contextlib.redirect_stderr(io.StringIO()): self.assertEqual(c.main(["validar", str(self.pasta(extra="b.txt"))]), 1)
+    @staticmethod
+    def salvar(path, doc): pathlib.Path(path).write_text(json.dumps(doc, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    def artefato(self, doc): return pasta_cat(doc)
+    def remoto(self, nome=c.ALVO): return json.loads(git(self.bare, "show", "HEAD:" + nome))
+    def avancar(self, nome, texto, msg="avanco"):
+        clone = self.tmp / ("c%d" % len(list(self.tmp.iterdir()))); git(self.tmp, "clone", "-q", str(self.bare), str(clone))
+        git(clone, "config", "user.name", "o"); git(clone, "config", "user.email", "o@o")
+        (clone / nome).parent.mkdir(parents=True, exist_ok=True); (clone / nome).write_text(texto); git(clone, "add", "-A"); git(clone, "commit", "-q", "-m", msg); git(clone, "push", "-q", "origin", "HEAD:main")
+    def test_publishes_newer_catalog_touching_only_the_catalog(self):
+        self.assertEqual(c.publicar(self.artefato(self.cat("2026-12-20T13:00:00Z", 1)), self.repo, espera=0), "publicado")
+        self.assertEqual(git(self.bare, "diff", "--name-only", "HEAD~1", "HEAD").splitlines(), [c.ALVO])
+        self.assertEqual(self.remoto()["gerado_em"], "2026-12-20T13:00:00Z")
+    def test_unrelated_main_update_between_generation_and_publish_keeps_both(self):
+        art = self.artefato(self.cat("2026-12-20T13:00:00Z", 1))
+        self.avancar("dados/posts.json", '{"novo": 1}')   # a main avanca depois da geracao
+        self.assertEqual(c.publicar(art, self.repo, espera=0), "publicado")
+        self.assertEqual(git(self.bare, "show", "HEAD:dados/posts.json"), '{"novo": 1}')
+        self.assertEqual(self.remoto()["gerado_em"], "2026-12-20T13:00:00Z")
+    def test_stale_artifact_never_replaces_newer_catalog(self):
+        art = self.artefato(self.cat("2026-12-20T13:00:00Z", 1))
+        novo = self.cat("2026-12-20T16:00:00Z", 2); self.salvar(self.tmp / "n.json", novo)
+        self.avancar(c.ALVO, (self.tmp / "n.json").read_text(encoding="utf-8"), "catalogo mais recente")
+        head = git(self.bare, "rev-parse", "HEAD")
+        with self.assertRaisesRegex(ValueError, "artefato_obsoleto"): c.publicar(art, self.repo, espera=0)
+        self.assertEqual(git(self.bare, "rev-parse", "HEAD"), head); self.assertEqual(self.remoto()["gerado_em"], "2026-12-20T16:00:00Z")
+        self.assertEqual(c.main(["publicar", str(art), "--repo", str(self.repo)]), 0)   # CLI: descarta sem falhar o job
+        self.assertEqual(git(self.bare, "rev-parse", "HEAD"), head)
+    def test_push_race_is_retried_on_fresh_main_and_newer_wins(self):
+        art = self.artefato(self.cat("2026-12-20T13:00:00Z", 1)); estado = {"n": 0}
+        def corrida():
+            estado["n"] += 1
+            if estado["n"] == 1: self.avancar("dados/posts.json", '{"corrida": 1}')   # push 1 e rejeitado (nao fast-forward)
+        c.ANTES_DO_PUSH = corrida
+        self.assertEqual(c.publicar(art, self.repo, espera=0), "publicado"); self.assertEqual(estado["n"], 2)
+        self.assertEqual(git(self.bare, "show", "HEAD:dados/posts.json"), '{"corrida": 1}')
+    def test_push_race_with_newer_catalog_discards_artifact(self):
+        art = self.artefato(self.cat("2026-12-20T13:00:00Z", 1)); self.salvar(self.tmp / "n.json", self.cat("2026-12-20T16:00:00Z", 2))
+        c.ANTES_DO_PUSH = lambda: (self.avancar(c.ALVO, (self.tmp / "n.json").read_text(encoding="utf-8")), setattr(c, "ANTES_DO_PUSH", lambda: None))
+        with self.assertRaisesRegex(ValueError, "artefato_obsoleto"): c.publicar(art, self.repo, espera=0)
+        self.assertEqual(self.remoto()["gerado_em"], "2026-12-20T16:00:00Z")
+    def test_identical_catalog_is_noop_and_truncated_is_refused(self):
+        head = git(self.bare, "rev-parse", "HEAD")
+        self.assertEqual(c.publicar(self.artefato(self.cat("2026-12-20T10:00:00Z")), self.repo, espera=0), "inalterado")
+        trunc = self.cat("2026-12-20T13:00:00Z"); trunc["arquivos"] = [a for a in trunc["arquivos"] if a["caminho"] in c.ESSENCIAIS]
+        with self.assertRaises(ValueError): c.publicar(self.artefato(trunc), self.repo, espera=0)
+        self.assertEqual(git(self.bare, "rev-parse", "HEAD"), head)
+    def test_artifact_is_public_safe(self):
+        raw = (pasta_cat() / "catalogo.json").read_text(encoding="utf-8")
+        for token in ("access_token", "Bearer", "apikey", "EAA", "ghp_", "http://", "https://"): self.assertNotIn(token, raw)
 
 def git(cwd, *args, **kw): return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True, **kw).stdout.strip()
 
@@ -166,5 +309,50 @@ class PublishIsolated(unittest.TestCase):
         old = copy.deepcopy(cand); old["observations"].pop(); (work / "candidate.json").write_bytes(a.canonical(old) + b"\n")
         self.assertEqual(self.run_cli(repo, work).returncode, 0)   # igual ao atual -> sem publicacao
         self.assertEqual(git(bare, "rev-parse", "HEAD"), head)
+
+class LateRecoveryAndGrowth(PublishIsolated):
+    """Recuperacao apos virada do dia e crescimento do historico (herda build() da classe mae; os testes dela rodam de novo, sem prejuizo)."""
+    def publicar_em(self, repo, work, quando):
+        from unittest import mock
+        limpo = {k: v for k, v in os.environ.items() if k != "GITHUB_TOKEN" and not k.startswith("GIT_CONFIG")}
+        with mock.patch.dict(os.environ, limpo, clear=True), mock.patch.object(a, "agora", lambda: quando), contextlib.redirect_stdout(io.StringIO()):
+            a.publish(repo, work)
+    def test_publication_retried_next_day_is_rejected_without_changes(self):
+        tmp, bare, repo, work, cand = self.build(); head = git(bare, "rev-parse", "HEAD")
+        d = dt.date.fromisoformat(cand["observations"][-1]["date"])
+        amanha = dt.datetime.combine(d + dt.timedelta(days=1), dt.time(10, 47), tzinfo=a.BRT)
+        with self.assertRaises(Exception) as e: self.publicar_em(repo, work, amanha)
+        self.assertEqual(type(e.exception).__name__, "GuardError"); self.assertEqual(git(bare, "rev-parse", "HEAD"), head)
+        # ainda no mesmo dia (23:59 BRT) a repeticao funciona
+        self.publicar_em(repo, work, dt.datetime.combine(d, dt.time(23, 59), tzinfo=a.BRT))
+        self.assertEqual(len(json.loads(git(bare, "show", "HEAD:dados/contas.json"))["observations"]), 4)
+    def test_late_observation_cannot_be_inserted_after_a_newer_one(self):
+        tmp, bare, repo, work, cand = self.build()
+        d = dt.date.fromisoformat(cand["observations"][-1]["date"])
+        # a coleta de D+1 ja foi publicada; a de D chega atrasada
+        proximo = copy.deepcopy(cand["observations"][-1]); proximo.update(date=(d + dt.timedelta(days=1)).isoformat(), requested_until=(d + dt.timedelta(days=1)).isoformat(), requested_since=d.isoformat())
+        proximo["captured_at"] = dt.datetime.combine(d + dt.timedelta(days=1), dt.time(10, 47), tzinfo=a.BRT).isoformat()
+        main_doc = dict(cand, observations=cand["observations"][:3] + [proximo]); a.validate(main_doc)
+        (repo / "dados/contas.json").write_bytes(a.canonical(main_doc) + b"\n"); git(repo, "commit", "-qam", "d+1"); git(repo, "push", "origin", "HEAD:main"); head = git(bare, "rev-parse", "HEAD")
+        quando = dt.datetime.combine(d + dt.timedelta(days=1), dt.time(12, 0), tzinfo=a.BRT)
+        with self.assertRaises(Exception): self.publicar_em(repo, work, quando)
+        self.assertEqual(git(bare, "rev-parse", "HEAD"), head)
+        obs = [o["date"] for o in json.loads(git(bare, "show", "HEAD:dados/contas.json"))["observations"]]
+        self.assertEqual(obs, sorted(set(obs)))
+    def test_growth_guard_and_projection(self):
+        tmp, bare, repo, work, cand = self.build()
+        base = (repo / "dados/contas.json").stat().st_size
+        a.inspect(work, "", base)   # crescimento de uma observacao: ok
+        with self.assertRaises(Exception): a.inspect(work, "", base - a.MAX_GROWTH_BYTES)   # salto maior que o permitido
+        bigger = pathlib.Path(tempfile.mkdtemp()); (bigger / "candidate.json").write_bytes(b" " * (a.MAX_CANDIDATE_BYTES + 1))
+        with self.assertRaises(Exception): a.inspect(bigger)
+    def test_complete_observation_size_and_years_to_ceiling(self):
+        import test_account_observations as t
+        obs, _, _ = t.run()   # observacao completa simulada (14 metricas, cobertura, referencia)
+        um = len(a.canonical(t.doc_with(obs))); dois = len(a.canonical(t.doc_with(obs, dict(obs, date="2026-12-21"))))
+        por_obs = dois - um
+        self.assertLess(por_obs, 4096)   # margem de ~2x sobre o simulado (~1,8 KB) para valores reais e motivos de erro
+        self.assertGreater(a.MAX_CANDIDATE_BYTES / (2 * por_obs * 365.25), 1.5)   # teto atual dura > 1,5 ano mesmo com observacoes 2x maiores
+        self.assertLess(por_obs * 3, a.MAX_GROWTH_BYTES)
 
 if __name__ == "__main__": unittest.main()

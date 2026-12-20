@@ -175,7 +175,7 @@ class WorkflowCatalogo(unittest.TestCase):
         self.assertEqual(self.wf["permissions"], {})
         self.assertEqual(self.wf["jobs"]["gerar"]["permissions"], {"contents": "read", "actions": "read"})
         self.assertEqual(self.wf["jobs"]["publicar"]["permissions"], {"contents": "write"})
-        self.assertIn("git add historico/data/catalogo.json", self.texto)
+        self.assertIn("catalogo_artefato.py publicar", self.texto)   # o commit so toca ALVO (git add ALVO + verificacao do indice)
         self.assertNotIn("git add .", self.texto); self.assertNotIn("git add -A", self.texto)
         self.assertNotIn("secrets.", self.texto)          # nenhum segredo (usa só o token da execução)
         self.assertIn("github.ref == 'refs/heads/main'", self.texto)

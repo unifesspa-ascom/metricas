@@ -66,7 +66,7 @@ jobs:
           name: account-candidate
           path: ${{ runner.temp }}/account-data/candidate.json
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 1
   publicar:
     needs: coletar
     if: ${{ github.ref == 'refs/heads/main' && needs.coletar.outputs.candidato == 'sim' }}
