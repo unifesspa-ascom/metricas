@@ -17,12 +17,20 @@ def main(argv=None):
     sub.choices["importar"].add_argument("--insights-dir", help="pasta com os CSV do Meta Insights (privada)")
     sub.choices["importar"].add_argument("--observado-em", default="2026-12-18")
     pl = sub.add_parser("planilha"); pl.add_argument("--dsn", required=True); pl.add_argument("--saida", required=True); pl.add_argument("--variante", default="interna", choices=["interna", "publica"])
+    pe = sub.add_parser("painel-export"); pe.add_argument("--dsn", required=True); pe.add_argument("--saida", required=True)
     sm = sub.add_parser("semear"); sm.add_argument("--dsn", required=True)
     m = sub.add_parser("manifesto"); m.add_argument("--raiz", default="."); m.add_argument("--saida", default=f"{integridade.PRIVATE_DIR}/manifesto.json")
     v = sub.add_parser("verificar"); v.add_argument("--raiz", default="."); v.add_argument("--manifesto", default=f"{integridade.PRIVATE_DIR}/manifesto.json")
     a = ap.parse_args(argv)
-    if a.cmd in ("migrar", "importar", "planilha", "semear"):
+    if a.cmd in ("migrar", "importar", "planilha", "semear", "painel-export"):
         db.guard_production(a.dsn)
+    if a.cmd == "painel-export":
+        from . import painel
+        with db.connect(a.dsn) as conn, conn.cursor() as cur:
+            doc = painel.exportar_publico(cur)
+        pathlib.Path(a.saida).write_text(painel.serializar(doc), encoding="utf-8")
+        print(a.saida, len(doc["indicadores"]), "indicadores")
+        return 0
     if a.cmd == "manifesto":
         mf = integridade.build_manifest(a.raiz, ["historico/data/*.json", "dados/*.json"])
         print(integridade.write_manifest(mf, a.saida), len(mf["files"]), "arquivos")
