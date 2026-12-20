@@ -33,7 +33,7 @@ test('menu: Visão geral é o primeiro destino, no grupo Navegação, nas três 
 
 test('app.js: regra de página inicial (D1) e URLs antigas preservadas no código de roteamento', () => {
   const js = read('historico/interface/app.js');
-  assert.match(js, /query\.get\('vista'\)==='visao-geral'\|\|\(!\[\.\.\.query\.keys\(\)\]\.length&&location\.hash!=='#strategic-analysis'\)/);
+  assert.match(js, /query\.get\('vista'\)==='visao-geral'\|\|\(!\[\.\.\.query\.keys\(\)\]\.length&&location\.hash!=='#strategic-analysis'&&location\.hash!=='#audience'\)/);   // E4: #audience abre a Audiência da rede, não a Visão geral
   assert.match(js, /\?vista=visao-geral/); assert.match(js, /if\(state\.view==='geral'&&!requestedReport\)/);
 });
 

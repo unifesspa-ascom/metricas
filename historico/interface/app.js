@@ -329,7 +329,7 @@ function createSource(){
 }
 function mount(){
  const source=createSource();
- let data=null;let requestedReport=null,reportFromHome=false;const rankings={facebook:'views',instagram:'views'};const state={view:'overview',tab:'resumo',homeCompare:'anterior',year:'2026',quarter:'3',month:null,periodType:'quarter',compare:'nenhuma',formatNote:'',network:'facebook',scope:'all',format:'all',rankFormat:'all',collab:false,compareGroup:'instagram-posts',metric:'views',rankMetric:'views',limit:5,search:''};
+ let data=null;let requestedReport=null,reportFromHome=false;const rankings={facebook:'views',instagram:'views'};const state={view:'overview',tab:'resumo',suspenso:null,homeCompare:'anterior',year:'2026',quarter:'3',month:null,periodType:'quarter',compare:'nenhuma',formatNote:'',network:'facebook',scope:'all',format:'all',rankFormat:'all',collab:false,compareGroup:'instagram-posts',metric:'views',rankMetric:'views',limit:5,search:''};
  const $=id=>document.getElementById(id);
  const combined=()=>state.network==='instagram'&&state.scope==='all'&&state.format==='all'&&!state.collab;
  const group=()=>state.network==='facebook'?'facebook':state.scope==='stories'?'instagram-stories':'instagram-posts';
@@ -360,8 +360,8 @@ function mount(){
   const aba=abaValida(state.tab)?state.tab:'resumo';
   let corpo;
   if(aba==='formatos')corpo=formatosHTML();
-  else if(aba==='destaques')corpo=state.scope==='stories'?'<section class="panel"><p class="method-note">O filtro de formato está em Stories, que não entram no ranking de publicações. Escolha outro formato ou veja a aba Stories.</p></section>':rankingHTML();
-  else if(aba==='stories'){const s=state.network==='instagram'?storyTable():facebookStoryTable();corpo=s||'<section class="panel"><p class="method-note">Sem stories registrados neste recorte. n/d indica informação indisponível, não zero.</p></section>';}
+  else if(aba==='destaques')corpo=avisoSuspensao()+rankingHTML();
+  else if(aba==='stories'){const s=state.network==='instagram'?storyTable():facebookStoryTable();corpo=avisoSuspensao()+(s||'<section class="panel"><p class="method-note">Sem stories registrados neste recorte. n/d indica informação indisponível, não zero.</p></section>');}
   else if(aba==='audiencia')corpo='<div class="section-top"><h2>Audiência</h2></div><p class="method-note">Retrato datado do perfil do público: não acompanha o período selecionado.</p>';
   else corpo='<div class="section-top"><h2>Panorama do per\u00edodo</h2></div>'+cards()+(combined()?'<p class="method-note">'+FEED_SHARES_NOTE+'</p>':'')+chartEvolution()+comparacaoHTML()+comparisonHTML();
   return abasHTML()+'<div id="rede-painel" class="rede-painel" role="tabpanel" aria-labelledby="aba-'+aba+'" tabindex="-1">'+corpo+methodology()+'</div>';
@@ -488,13 +488,13 @@ function mount(){
   const notes='<ul class="cmp-notes"><li>Variação % = (atual − anterior) ÷ anterior × 100, apenas com base positiva e todos os valores informados nos dois períodos. Fora disso, aparece n/d ou somente a diferença absoluta.</li><li>Cobertura dos valores = registros disponíveis com valor informado (N de M). Não comprova que todas as publicações do período foram coletadas: a completude do inventário não é verificada. Tempo transcorrido, cobertura dos valores, completude do inventário e disponibilidade da fonte são informações distintas.</li><li>Escopo: contagens por publicação. Seguidores, alcance único e totais somados entre redes não entram nesta comparação.</li><li>A comparação não classifica aumento ou queda como melhora ou piora.</li>'+(res.ok||res.codigo!=='atual-em-andamento'?'':'<li>Recortes equivalentes de períodos parciais dependem de metodologia ainda não aprovada e, por isso, não são calculados.</li>')+'</ul>';
   return head+periods+blocked+sets+notes+'</section>';
  }
- function currentFilters(){return {ano:Number(state.year),tipo:state.periodType==='year'?'ano':state.periodType==='month'?'mes':'trimestre',tri:state.quarter==='all'?undefined:Number(state.quarter),mes:state.month?Number(state.month):undefined,rede:state.network,formato:state.format,comparar:state.compare};}
+ function currentFilters(){return {ano:Number(state.year),tipo:state.periodType==='year'?'ano':state.periodType==='month'?'mes':'trimestre',tri:state.quarter==='all'?undefined:Number(state.quarter),mes:state.month?Number(state.month):undefined,rede:state.network,formato:state.suspenso?state.suspenso.antes.format:state.format,comparar:state.compare};}
  // E3: a Visão geral usa ?vista=visao-geral e guarda a própria comparação (padrão: período imediatamente anterior); 'nenhuma' é gravada explicitamente.
  function homeQuery(){const base=PERIODOS.serializarURL({...currentFilters(),rede:undefined,formato:undefined,comparar:undefined}).replace(/^\?/,'');return '?vista=visao-geral'+(base?'&'+base:'')+(state.homeCompare!=='anterior'?'&comparar='+state.homeCompare:'');}
  function syncURL(){
   if(requestedReport)return;
   const base=state.view==='geral'?homeQuery():PERIODOS.serializarURL(currentFilters()),query=state.view==='geral'||state.tab==='resumo'?base:base+(base.includes('?')?'&':'?')+'aba='+state.tab;
-  try{if(typeof history!=='undefined'&&/^https?:|^file:/.test(location.protocol))history.replaceState(history.state,'',location.pathname+query+location.hash);}catch(error){}
+  try{if(typeof history!=='undefined'&&/^https?:|^file:/.test(location.protocol))history.replaceState(history.state,'',location.pathname+query+(location.hash==='#audience'?'':location.hash));}catch(error){}
   try{sessionStorage.setItem('metricas:filtros',PERIODOS.serializarURL({...currentFilters(),rede:undefined}));sessionStorage.setItem('metricas:rede',state.network);}catch(error){}
  }
  function initialFilters(){
@@ -552,7 +552,7 @@ function mount(){
  function methodology(){return '<p class="method-note">Alcance, visualizações e impressões são métricas distintas. Alguns indicadores podem não estar disponíveis em todos os períodos. '+REACH_NOTE+'</p>';}
  function summaryRows(){const selected=records(),groups=state.network==='facebook'?['facebook']:combined()?['instagram-posts','instagram-stories']:[group()];return groups.map(k=>{const rows=selected.filter(r=>r.group===k),metrics={},coverage={};for(const metric of ['count','views','likes','reactions']){coverage[metric]=reportMetric(rows,metric);metrics[metric]=coverage[metric].value;}metrics.reach=null;return {period:state.year+' Q'+state.quarter,year:Number(state.year),quarter:Number(state.quarter),group:k,metrics,coverage};});}
  function comparisonHTML(){if(state.periodType==='year'||state.quarter==='all')return '';const years=[...new Set(navigationPeriods(data.manifest).map(p=>Number(p.slice(0,4))))].filter(y=>y<=Math.max(2026,Number(state.year))).sort((a,b)=>a-b).slice(-3),hasPeriod=y=>data.manifest.periods.includes(y+' Q'+state.quarter),sets=combined()&&state.metric!=='count'?[{name:'Feed',scope:'feed'},{name:'Stories',scope:'stories'}]:[{name:scopeName(),scope:state.scope}];return '<section class="panel historical-comparison"><div class="panel-head"><div><h2>Comparativo histórico</h2><p class="sub">'+(state.month?monthName(state.month):state.quarter+'º trimestre')+' · '+esc(label(state.metric))+'</p></div></div>'+sets.map(set=>{const values=years.map(year=>{const list=allRecords({...state,year:String(year),scope:set.scope});return {year,inventoryPartial:!(data.manifest.historicalPeriods??data.manifest.periods).includes(year+' Q'+state.quarter),...(hasPeriod(year)&&list.length?metricSum(list,state.metric):{value:null,total:list.length,partial:true})};}),peak=Math.max(...values.map(v=>v.value??0),1);return '<div class="comparison-set"><h3>'+esc(set.name)+'</h3><div class="comparison">'+values.map(row=>'<article class="year-column '+(String(row.year)===state.year?'focus':'')+'"><h3>'+row.year+'</h3><strong>'+fmt(row.value)+'</strong>'+(row.partial&&row.value!==null?'<p>Parcial · '+row.known+'/'+row.total+' com valor</p>':'')+(row.inventoryPartial&&row.value!==null?'<p>Inventário parcial</p>':'')+(row.value!==null?'<div class="year-bar"><span style="width:'+row.value/peak*100+'%"></span></div>':'<p>Indisponível</p>')+'</article>').join('')+'</div></div>';}).join('')+'<p class="inline-note">Variação percentual n/d: a cobertura entre anos não está comprovada.</p></section>';}
- function render(){if(!data)return;const keys=metricKeys();if(!keys.includes(state.metric))state.metric=combined()?'count':keys[0]||'views';if(!rankKeys().includes(state.rankMetric))state.rankMetric=rankKeys()[0]||'views';updateFilters();syncURL();if(state.view==='geral'&&!requestedReport){$('page-title').textContent='Visão geral';renderHome();return;}$('page-title').textContent=requestedReport?'Relat\u00f3rio':state.network==='facebook'?'Facebook':'Instagram';$('content').innerHTML=requestedReport?FEATURES.reportBundle(data,requestedReport,{reportDocument,metricSum},rankings):redePagina();strategicReportReady=requestedReport&&globalThis.StrategicMetrics?globalThis.StrategicMetrics.appendReport(FEATURES.config(requestedReport),FEATURES.annualQuarters(data.manifest,requestedReport.year),$('content')).catch(error=>{console.warn('Anexo complementar indisponível',error);}):Promise.resolve();for(const [id,field] of [['chart-metric','metric'],['rank-metric','rankMetric'],['rank-search','search'],['rank-format','rankFormat']]){const el=$(id);if(el)el.addEventListener('change',()=>{state[field]=el.value;if(field==='rankMetric')rankings[state.network]=el.value;render();$(id)?.focus();});}document.querySelectorAll('[data-chart-label]').forEach(point=>{const show=()=>{const read=$('chart-readout');if(read)read.textContent=point.dataset.chartLabel;};point.addEventListener('pointerenter',show);point.addEventListener('focus',show);});}
+ function render(){if(!data)return;ajustarFiltrosDaAba();const keys=metricKeys();if(!keys.includes(state.metric))state.metric=combined()?'count':keys[0]||'views';if(!rankKeys().includes(state.rankMetric))state.rankMetric=rankKeys()[0]||'views';updateFilters();syncURL();if(state.view==='geral'&&!requestedReport){$('page-title').textContent='Visão geral';renderHome();return;}$('page-title').textContent=requestedReport?'Relat\u00f3rio':state.network==='facebook'?'Facebook':'Instagram';$('content').innerHTML=requestedReport?FEATURES.reportBundle(data,requestedReport,{reportDocument,metricSum},rankings):redePagina();strategicReportReady=requestedReport&&globalThis.StrategicMetrics?globalThis.StrategicMetrics.appendReport(FEATURES.config(requestedReport),FEATURES.annualQuarters(data.manifest,requestedReport.year),$('content')).catch(error=>{console.warn('Anexo complementar indisponível',error);}):Promise.resolve();for(const [id,field] of [['chart-metric','metric'],['rank-metric','rankMetric'],['rank-search','search'],['rank-format','rankFormat']]){const el=$(id);if(el)el.addEventListener('change',()=>{state[field]=el.value;if(field==='rankMetric')rankings[state.network]=el.value;render();$(id)?.focus();});}document.querySelectorAll('[data-chart-label]').forEach(point=>{const show=()=>{const read=$('chart-readout');if(read)read.textContent=point.dataset.chartLabel;};point.addEventListener('pointerenter',show);point.addEventListener('focus',show);});}
 
  function downloadFile(content,type,name){const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
  function openDialog(prefix,exporting){if(!data)return;const preview=requestedReport,selection0=preview??state,selection=selection0.quarter==='all'?{...selection0,quarter:periodOptions(data.manifest,String(selection0.year))[0]||1}:selection0,defaultNetwork=preview?.network??(state.view==='geral'?'both':state.network),dialog=$(prefix+'-dialog'),today=civilToday(),selectedCurrent=String(selection.year)===today.slice(0,4)&&Number(selection.quarter)===Math.ceil(Number(today.slice(5,7))/3),month=selection.month??(selectedCurrent?Number(today.slice(5,7)):Number(selection.quarter)*3),years=[...new Set([...data.manifest.periods.map(p=>p.slice(0,4)),today.slice(0,4)])].sort().reverse(),months=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'],field=(key,title,options,wide=false)=>'<label'+(wide?' class="wide"':'')+' for="'+prefix+'-'+key+'">'+title+'<select id="'+prefix+'-'+key+'">'+options+'</select></label>',option=(value,text,selected)=>'<option value="'+value+'"'+(selected?' selected':'')+'>'+esc(text)+'</option>';
@@ -652,6 +652,7 @@ function mount(){
   const request=++latestNetworkRequest;
   const activate=()=>{
    if(request!==latestNetworkRequest)return;
+   restaurarFiltros();
    rankings[state.network]=state.rankMetric;
    requestedReport=null;
    const previousFormat=state.format;
@@ -676,6 +677,34 @@ function mount(){
   if(network){event.preventDefault();selectNetwork(network);}
  });
  // E4: abas das redes (clique e teclado). Trocar de aba preserva rede, período, formato e comparação (filtros da E2).
+ // Filtros incompatíveis com a aba (ex.: formato Reel em Stories) são suspensos ao entrar e restaurados ao sair; o usuário é avisado.
+ const filtroAtual=()=>({format:state.format,scope:state.scope,collab:state.collab});
+ const mesmoFiltro=(a,b)=>a.format===b.format&&a.scope===b.scope&&a.collab===b.collab;
+ function incompativel(aba){
+  if(aba==='stories')return (state.format!=='all'&&state.format!=='story')||state.collab;
+  if(aba==='destaques')return state.format==='story'||state.scope==='stories';
+  return false;
+ }
+ function restaurarFiltros(){
+  const s=state.suspenso;state.suspenso=null;
+  if(s&&mesmoFiltro(s.aplicado,filtroAtual()))Object.assign(state,s.antes);   // se o usuário mudou o filtro no meio, a escolha dele vale
+ }
+ function ajustarFiltrosDaAba(){
+  if(state.view==='geral'||requestedReport)return;
+  restaurarFiltros();
+  const aba=abaValida(state.tab)?state.tab:'resumo';
+  if(!incompativel(aba))return;
+  const antes=filtroAtual();setFormat('all');state.collab=false;
+  state.suspenso={antes,aplicado:filtroAtual(),aba};
+ }
+ function avisoSuspensao(){
+  const s=state.suspenso;if(!s)return '';
+  const itens=[];
+  if(s.antes.format!=='all')itens.push('formato '+esc(FORMAT[s.antes.format]||s.antes.format));
+  if(s.antes.collab)itens.push('somente colaborações');
+  const porque=s.aba==='stories'?'Stories não têm esse recorte':'Stories não entram no ranking de publicações';
+  return '<div class="method-note filtro-suspenso" role="status"><strong>Filtro suspenso nesta aba:</strong> '+itens.join(' e ')+'. '+porque+'. O filtro volta ao sair desta aba.</div>';
+ }
  function selectTab(tab,focus){
   if(!abaValida(tab)||state.view==='geral'||requestedReport)return;
   state.tab=tab;render();
@@ -744,7 +773,7 @@ function mount(){
   if(facebookStorySource(state,data.manifest))state.metric='count';
   // E3 (D1): sem parâmetros (ou com ?vista=visao-geral) a página inicial é a Visão geral, mesmo que uma rede tenha sido lembrada na sessão.
   // Os atalhos de análise e relatórios são redirecionados por navegacao.js.
-  const query=new URLSearchParams(location.search),home=query.get('vista')==='visao-geral'||(![...query.keys()].length&&location.hash!=='#strategic-analysis');
+  const query=new URLSearchParams(location.search),home=query.get('vista')==='visao-geral'||(![...query.keys()].length&&location.hash!=='#strategic-analysis'&&location.hash!=='#audience');
   {const aba=query.get('aba')||(location.hash==='#audience'?'audiencia':'');if(abaValida(aba))state.tab=aba;}
   if(home){const c=PERIODOS.lerURL(location.search).comparar;Object.assign(state,{view:'geral',homeCompare:c||'anterior'});}
   if(!home&&wanted.rede!=='instagram'&&wanted.formato)setFormat(wanted.formato);

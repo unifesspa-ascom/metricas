@@ -10,3 +10,4 @@
 body[data-view="overview"]:not([data-aba="resumo"]) #account-metrics{display:none}
 body[data-view="overview"]:not([data-aba="audiencia"]) #audience{display:none}
 @media (max-width:640px){.metrics-shell .rede-aba{padding:9px 11px}}
+.metrics-shell .filtro-suspenso{margin:0 0 14px;padding:10px 12px;border:1px solid #d4dcd6;border-left:4px solid #1d4ed8;border-radius:10px;background:#f6f8ff}
