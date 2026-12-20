@@ -201,7 +201,7 @@ test('navegação: Status das coletas visível nas cinco páginas; páginas carr
     const h = read(f);
     // status.js recebeu novo token ao ganhar a seção de consumo da API (cache); os demais seguem com o token da E6
     for (const n of ['catalogo.js']) assert.match(h, new RegExp('interface/' + n.replace('.', '\\.') + '\\?v='+'e6-status'), f + ' ' + n);
-    assert.match(h, /interface\/status\.js\?v=e6-uso-cobertura/, f + ' status.js');
+    assert.match(h, /interface\/status\.js\?v=e6-completude/, f + ' status.js');
     assert.ok(h.includes('interface/navegacao.js?v=' + require('./tokens_cache.cjs')['navegacao.js']), f + ' navegacao.js (token compartilhado)');
     assert.ok(h.indexOf('navegacao.js') < h.indexOf('status.js'), 'navegacao.js antes de status.js');
     assert.ok(h.indexOf('catalogo.js') < h.indexOf('status.js'));
@@ -390,4 +390,70 @@ test('cadência observada da rotina agendada aparece como evidência, sem altera
   const nota = r.notas.find(n => n.tipo === 'cadencia');
   assert.match(nota.texto, /51 execuções agendadas \(previstas: cerca de 240\)/); assert.match(nota.texto, /28,9 h/);
   assert.equal(r.nivel, 'atualizada'); assert.deepEqual([CFG.limites['3h'].atualizada_horas, CFG.limites['3h'].atencao_horas], [6, 12]);
+});
+
+// ---- Completude das coletas: atualidade do arquivo não prova Insights coletados ----
+const OBS_LEGADA = { nome: 'contas.json', caminho: 'dados/contas.json', json_valido: true, registros: 5, coletado_em: ago(1), precisao: 'hora' };
+const cobertura = (redes, status = 'partial') => ({ status, data: '2026-12-18', origem: 'registrada', redes });
+const rede = (obs, esp, problemas = {}) => ({ status: obs === esp ? 'complete' : obs > 1 ? 'partial' : 'no_data_available', observados: obs, esperados: esp, problemas });
+const contasCat = coleta => cat({ arquivos: [{ ...OBS_LEGADA, ...(coleta ? { coleta } : {}) }], execucoes: exec({ workflows: wf('update-account-observations.yml', null, run('success', ago(1))) }) });
+
+test('contas: arquivo atualizado com só seguidores NÃO é “atualizada” (coleta parcial, com problema, impacto e ação)', () => {
+  const sf = ['page_daily_follows_unique', 'page_media_view'], si = ['reach', 'views'];
+  const r = cls('meta-contas', contasCat(cobertura({ facebook: rede(1, 7, { sem_registro: sf }), instagram: rede(1, 6, { sem_registro: si }) }, 'no_data_available')));
+  assert.equal(r.nivel, 'parcial'); assert.equal(r.cor, 'amarelo');
+  assert.match(r.explicacao, /Apenas o número de seguidores foi coletado/);
+  assert.match(r.explicacao, /Facebook: 1 de 7 itens; Instagram: 1 de 6 itens/);
+  assert.match(r.explicacao, /não significa que todos os Insights foram coletados/);
+  const n = r.notas.find(x => x.tipo === 'completude-sem_registro');
+  assert.match(n.texto, /Problema:.*Facebook: novos seguidores, visualizações\.? ?.*Impacto:.*n\/d/);
+  assert.match(n.texto, /Ação recomendada:/);
+  assert.ok(r.acao);
+});
+test('contas: cada tipo de problema tem mensagem própria e a ação segue a prioridade (permissão primeiro)', () => {
+  const r = cls('meta-contas', contasCat(cobertura({
+    facebook: rede(3, 7, { no_data_available: ['page_media_view'], insufficient_permission: ['page_views_total'], communication_failure: ['reach'] }),
+    instagram: rede(6, 6) })));
+  assert.equal(r.nivel, 'parcial');
+  for (const c of ['no_data_available', 'insufficient_permission', 'communication_failure']) assert.ok(r.notas.some(x => x.tipo === 'completude-' + c), c);
+  assert.match(r.acao, /token e as permissões/);
+  assert.match(r.notas.find(x => x.tipo === 'completude-insufficient_permission').texto, /permissão insuficiente/);
+  assert.match(r.notas.find(x => x.tipo === 'completude-no_data_available').texto, /não como zero/);
+  assert.match(cls('meta-contas', contasCat(cobertura({ facebook: rede(6, 7, { validation_error: ['page_media_view'] }), instagram: rede(6, 6) }))).notas[0].texto, /descartados de propósito/);
+  assert.match(cls('meta-contas', contasCat(cobertura({ facebook: rede(6, 7, { unsupported_metric: ['page_media_view'] }), instagram: rede(6, 6) }))).notas[0].texto, /não é oferecida/);
+});
+test('contas: coleta completa continua “atualizada”; sem campo de cobertura nada muda para as demais fontes', () => {
+  assert.equal(cls('meta-contas', contasCat(cobertura({ facebook: rede(7, 7), instagram: rede(6, 6) }, 'complete'))).nivel, 'atualizada');
+  assert.equal(cls('meta-contas', contasCat(null)).nivel, 'atualizada');
+});
+test('contas: atraso continua sendo exibido como atraso, com o problema de completude em nota', () => {
+  const c = cat({ arquivos: [{ ...OBS_LEGADA, coletado_em: ago(80), coleta: cobertura({ facebook: rede(1, 7, { sem_registro: ['page_media_view'] }), instagram: rede(6, 6) }) }], execucoes: exec({ workflows: wf('update-account-observations.yml', null, run('success', ago(80))) }) });
+  const r = cls('meta-contas', c);
+  assert.equal(r.nivel, 'atraso-critico'); assert.ok(r.notas.some(x => x.tipo === 'completude-sem_registro'));
+});
+test('contas: o texto das mensagens não vaza dados sensíveis e escapa HTML ao renderizar', () => {
+  const r = cls('meta-contas', contasCat(cobertura({ facebook: rede(1, 7, { sem_registro: ['<img src=x onerror=1>'] }), instagram: rede(6, 6) })));
+  const html = ST.paginaHTML(CFG, contasCat(cobertura({ facebook: rede(1, 7, { sem_registro: ['<img src=x onerror=1>'] }), instagram: rede(6, 6) })), AGORA);
+  assert.ok(!html.includes('<img src=x')); assert.ok(html.includes('&lt;img src=x'));
+  assert.ok(html.includes('data-nota="completude-sem_registro"') && html.includes('O que fazer:'));
+  assert.ok(/data-fonte="meta-contas"[^>]*>|data-status="amarelo"/.test(html));
+  assert.ok(r.notas.length);
+});
+
+test('contas: rede inteira sem autorização, conta indisponível e consulta não executada têm mensagens próprias', () => {
+  const r = cls('meta-contas', contasCat(cobertura({ facebook: rede(7, 7), instagram: { status: 'no_data_available', observados: 0, esperados: 6, problemas: { insufficient_permission: ['reach', 'views'] }, diagnostico: 'insufficient_permission' } })));
+  assert.equal(r.nivel, 'parcial');
+  assert.match(r.explicacao, /Instagram: 0 de 6 itens \(rede sem autorização\)/);
+  assert.ok(!/Apenas o número de seguidores/.test(r.explicacao), 'nenhum seguidor foi coletado nessa rede');
+  const u = cls('meta-contas', contasCat(cobertura({ facebook: rede(7, 7), instagram: { status: 'no_data_available', observados: 0, esperados: 6, problemas: { account_unavailable: ['reach'], not_executed: ['views'] }, diagnostico: 'account_unavailable' } })));
+  assert.match(u.explicacao, /conta indisponível/);
+  assert.ok(u.notas.some(n => n.tipo === 'completude-account_unavailable') && u.notas.some(n => n.tipo === 'completude-not_executed'));
+  assert.match(u.acao, /vínculo da conta do Instagram/);
+});
+test('contas: requisição recusada não é apresentada como métrica não suportada, e registro inconsistente nunca é completo', () => {
+  const r = cls('meta-contas', contasCat(cobertura({ facebook: rede(6, 7, { request_error: ['page_media_view'] }), instagram: rede(6, 6) })));
+  const n = r.notas.find(x => x.tipo === 'completude-request_error');
+  assert.match(n.texto, /a causa exata não foi identificada/); assert.ok(!r.notas.some(x => x.tipo === 'completude-unsupported_metric'));
+  const i = cls('meta-contas', contasCat({ ...cobertura({ facebook: rede(6, 7, { inconsistente: ['page_media_view'] }), instagram: rede(6, 6) }), inconsistencias: ['facebook:page_media_view'] }));
+  assert.equal(i.nivel, 'parcial'); assert.match(i.acao, /Não usar essa observação como completa/);
 });
