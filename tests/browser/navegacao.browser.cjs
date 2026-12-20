@@ -33,14 +33,14 @@ async function abrir(url, width = 1366, context) {
   return {context, page, errors};
 }
 const menu = page => page.$$eval('#app-nav-inner a, #app-nav-inner button, #app-nav-inner [role=tab]', e => e.map(x => x.textContent.trim()));
-const SEIS = ['Facebook', 'Instagram', 'Análise estratégica', 'Relatórios', 'Indicador RGI', 'Status das coletas'];
+const SEIS = ['Visão geral', 'Facebook', 'Instagram', 'Análise estratégica', 'Relatórios', 'Indicador RGI', 'Status das coletas'];
 
-test('as três páginas mostram os seis destinos e ocultam a Visão geral', {skip}, async () => {
+test('as três páginas mostram os sete destinos, com a Visão geral em primeiro (E3)', {skip}, async () => {
   for (const u of ['index.html', 'rgi.html', 'status.html']) {
     const {context, page, errors} = await abrir(u);
     const itens = await menu(page);
     for (const d of SEIS) assert.ok(itens.some(t => t.includes(d)), u + ' falta ' + d + ' em ' + itens.join('|'));
-    assert.ok(!itens.some(t => /Visão geral/.test(t)), u);
+    assert.ok(/Visão geral/.test(itens[0]), u + ' Visão geral deve ser o primeiro item: ' + itens.join('|'));
     assert.deepEqual(errors, []); await context.close();
   }
 });
@@ -53,7 +53,12 @@ test('destaque do destino ativo: exatamente um item com aria-current (ou aba sel
     assert.equal(await page.$eval('#app-nav-inner [aria-current=page]', e => getComputedStyle(e).fontWeight >= 600 || getComputedStyle(e).backgroundColor !== 'rgba(0, 0, 0, 0)'), true);
     await context.close();
   }
-  const {context, page} = await abrir('index.html');
+  const home = await abrir('index.html');
+  await home.page.waitForSelector('.vg-card');
+  assert.deepEqual(await home.page.$$eval('#app-nav-inner [aria-current=page]', e => e.map(x => x.textContent.trim())), ['Visão geral'], 'página inicial = Visão geral');
+  assert.equal(await home.page.getAttribute('#tab-facebook', 'aria-selected'), 'false'); assert.equal(await home.page.getAttribute('#tab-instagram', 'aria-selected'), 'false');
+  await home.context.close();
+  const {context, page} = await abrir('index.html?rede=facebook');
   assert.equal(await page.$$eval('#app-nav-inner [aria-current=page]', e => e.length), 0);
   assert.equal(await page.getAttribute('#tab-facebook', 'aria-selected'), 'true'); await context.close();
 });
@@ -142,7 +147,7 @@ test('celular: Status → Relatórios pelo teclado fecha o menu e abre o relató
 test('teclado (desktop): Tab percorre os itens do menu da página Status na ordem visual, com foco visível', {skip}, async () => {
   const {context, page} = await abrir('status.html');
   await page.focus('#app-nav-inner a'); const ordem = [];
-  for (let i = 0; i < 6; i++) { ordem.push((await page.evaluate(() => document.activeElement.textContent.trim()))); await page.keyboard.press('Tab'); }
+  for (let i = 0; i < 7; i++) { ordem.push((await page.evaluate(() => document.activeElement.textContent.trim()))); await page.keyboard.press('Tab'); }
   for (const d of SEIS) assert.ok(ordem.some(t => t.includes(d)), d + ' em ' + ordem.join('|'));
   await page.focus('#app-nav-inner a'); assert.notEqual(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle), 'none');
   await context.close();

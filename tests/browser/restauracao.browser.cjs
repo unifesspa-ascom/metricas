@@ -137,11 +137,11 @@ test('celular: o recolhimento dos filtros é lembrado durante a sessão', {skip}
   assert.equal(await page.locator('#year-select').isVisible(), false);
   await page.click('#app-nav-toggle, #nav-toggle').catch(() => {});
   await page.goto(base + 'rgi.html', {waitUntil: 'networkidle'});
-  await page.goto(base + 'index.html', {waitUntil: 'networkidle'}); await page.waitForSelector('.stat-card');
+  await page.goto(base + 'index.html', {waitUntil: 'networkidle'}); await page.waitForSelector('.stat-card, .vg-card');
   assert.equal(await page.getAttribute('#filters-toggle', 'aria-expanded'), 'false', 'após visitar o RGI');
   await page.click('#filters-toggle');
   assert.equal(await page.getAttribute('#filters-toggle', 'aria-expanded'), 'true');
-  await page.reload({waitUntil: 'networkidle'}); await page.waitForSelector('.stat-card');
+  await page.reload({waitUntil: 'networkidle'}); await page.waitForSelector('.stat-card, .vg-card');
   assert.equal(await page.getAttribute('#filters-toggle', 'aria-expanded'), 'true');
   await context.close();
   const fresh = await open('index.html' + Q, {width: 390});
@@ -149,12 +149,14 @@ test('celular: o recolhimento dos filtros é lembrado durante a sessão', {skip}
   await fresh.context.close();
 });
 
-test('última rede é restaurada ao voltar ao painel, exceto com escolha explícita no link; parâmetros da URL têm prioridade', {skip}, async () => {
+test('E3/D1: index.html sem parâmetros abre a Visão geral mesmo com rede lembrada; rede explícita no link e parâmetros da URL têm prioridade', {skip}, async () => {
   const {context, page} = await open('index.html' + Q + '&rede=instagram');
   await page.goto(base + 'rgi.html', {waitUntil: 'networkidle'});
-  await page.goto(base + 'index.html', {waitUntil: 'networkidle'}); await page.waitForSelector('.stat-card');
-  assert.equal(await page.getAttribute('#tab-instagram', 'aria-selected'), 'true', 'link sem rede: restaura Instagram');
-  assert.equal(await page.inputValue('#compare-select'), 'anterior');
+  await page.goto(base + 'index.html', {waitUntil: 'networkidle'}); await page.waitForSelector('.vg-card');
+  assert.equal(await page.getAttribute('#tab-instagram', 'aria-selected'), 'false', 'link sem parâmetros: Visão geral, não a rede lembrada');
+  assert.equal(await page.textContent('#page-title'), 'Visão geral');
+  assert.equal(await page.inputValue('#year-select'), '2026', 'período lembrado continua restaurado');
+  assert.equal(await page.inputValue('#compare-select'), 'anterior', 'Visão geral: comparação padrão = período imediatamente anterior');
   await page.goto(base + 'index.html?rede=facebook', {waitUntil: 'networkidle'}); await page.waitForSelector('.stat-card');
   assert.equal(await page.getAttribute('#tab-facebook', 'aria-selected'), 'true', 'rede explícita no link vence o armazenamento');
   assert.equal(await page.inputValue('#compare-select'), 'anterior', 'período/comparação continuam restaurados');

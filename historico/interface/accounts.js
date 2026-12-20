@@ -40,6 +40,7 @@ function collabRows(doc,period){
  }
  return rows.sort((a,b)=>b.date.localeCompare(a.date));
 }
+root.AccountMetrics={summarise,range,collabRows};
 if(typeof module!=='undefined'&&module.exports){module.exports={summarise,range,collabRows};return;}
 const fmt=v=>v===null?'n/d':new Intl.NumberFormat('pt-BR').format(v);
 const date=v=>v?v.split('-').reverse().join('/'):'';
