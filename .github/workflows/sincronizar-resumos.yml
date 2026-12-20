@@ -1,0 +1,77 @@
+name: Sincronizar resumos públicos
+# Inativo. A ativação automática exige outro PR para restaurar os gatilhos abaixo.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Comparar ou gravar os resumos
+        type: choice
+        options: [compare, apply]
+        default: compare
+#  schedule:
+#    - cron: '37 13 * * *'
+#  push:
+#    branches: [main]
+#    paths:
+#      - 'historico/data/metricool-publicacoes-*.json'
+#      - 'historico/data/metricool-stories-*.json'
+#      - 'historico/data/metricool-facebook-stories-*.json'
+#      - 'dados/stories.json'
+#      - 'dados/posts.json'
+
+permissions: {}
+concurrency:
+  group: resumos-metricas
+  cancel-in-progress: false
+jobs:
+  sync:
+    if: >-
+      github.repository == 'unifesspa-ascom/metricas' &&
+      github.ref == 'refs/heads/main' &&
+      vars.RESUMOS_HABILITADOS == 'sim'
+    runs-on: ubuntu-latest
+    environment: resumos-producao
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405
+        with:
+          python-version: '3.11'
+      - run: 'python -m pip install --require-hashes --only-binary=:all: -r sincronizacao/requirements.txt'
+      - name: Conferir arquivos antes de acessar o banco
+        run: python -B sincronizacao/resumos.py
+      - name: Sincronizar e comparar com a leitura pública
+        env:
+          SYNC_DSN: ${{ secrets.RESUMOS_DSN }}
+          SYNC_MODE: ${{ inputs.mode || 'compare' }}
+          WRITE_ALLOWED: ${{ vars.RESUMOS_GRAVAR }}
+          PGSSLROOTCERT: /etc/ssl/certs/ca-certificates.crt
+        run: |
+          if [ "$SYNC_MODE" != compare ] && [ "$WRITE_ALLOWED" != sim ]; then
+            echo "::error::Escrita desabilitada"
+            exit 1
+          fi
+          python -B sincronizacao/resumos.py --mode "$SYNC_MODE"
+  alert:
+    needs: sync
+    if: failure() && needs.sync.result == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      issues: write
+    steps:
+      - uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd
+        with:
+          script: |
+            const title = '[Monitoramento] Conferir sincronização dos resumos'
+            const body = 'Conferir as fontes e a leitura pública antes de repetir a gravação. Execução ' +
+              context.serverUrl + '/' + context.repo.owner + '/' + context.repo.repo + '/actions/runs/' + context.runId
+            for await (const {data} of github.paginate.iterator(github.rest.issues.listForRepo, {...context.repo, state:'open', per_page:100})) {
+              if (data.some(i => !i.pull_request && i.title === title && i.user.login === 'github-actions[bot]')) return
+            }
+            await github.rest.issues.create({...context.repo, title, body})
