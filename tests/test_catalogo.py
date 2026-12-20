@@ -171,7 +171,10 @@ class WorkflowCatalogo(unittest.TestCase):
         self.assertIn("schedule", on); self.assertIn("workflow_dispatch", on)
 
     def test_permissoes_minimas_e_escopo_de_commit(self):
-        self.assertEqual(self.wf["permissions"], {"contents": "write", "actions": "read"})
+        # Permissoes por job (PR de reducao de permissoes): so o publicador escreve; ver test_workflow_permissoes.py.
+        self.assertEqual(self.wf["permissions"], {})
+        self.assertEqual(self.wf["jobs"]["gerar"]["permissions"], {"contents": "read", "actions": "read"})
+        self.assertEqual(self.wf["jobs"]["publicar"]["permissions"], {"contents": "write"})
         self.assertIn("git add historico/data/catalogo.json", self.texto)
         self.assertNotIn("git add .", self.texto); self.assertNotIn("git add -A", self.texto)
         self.assertNotIn("secrets.", self.texto)          # nenhum segredo (usa só o token da execução)

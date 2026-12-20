@@ -317,6 +317,34 @@ def already_observed(before,now):
     obs=before["observations"]
     return bool(obs) and obs[-1]["date"]==now.astimezone(BRT).date().isoformat()
 
+MAX_CANDIDATE_BYTES=262144
+SENSITIVE=(re.compile(r"access_token|authorization|bearer\s|secret|password|https?://|\bEAA[A-Za-z0-9]{8,}",re.I),)
+def strings(value):
+    if isinstance(value,str):
+        yield value
+    elif isinstance(value,dict):
+        for k,v in value.items():
+            yield from strings(k)
+            yield from strings(v)
+    elif isinstance(value,list):
+        for v in value:
+            yield from strings(v)
+
+def inspect(work,secret=""):
+    """Valida o artefato intermediario: so candidate.json, tamanho limitado, esquema valido, sem credenciais nem URLs."""
+    require(work.is_dir() and not work.is_symlink(),"inspect_dir")
+    entries=sorted(p.name for p in work.iterdir())
+    require(entries==["candidate.json"],"inspect_files")
+    path=work/"candidate.json"
+    require(path.is_file() and not path.is_symlink(),"inspect_file")
+    raw=path.read_bytes()
+    require(0<len(raw)<=MAX_CANDIDATE_BYTES,"inspect_size")
+    require(not (len(secret)>=8 and secret.encode() in raw),"inspect_secret")
+    doc=validate(decode(raw))
+    for text in strings(doc):
+        require(len(text)<=240 and not any(r.search(text) for r in SENSITIVE),"inspect_content")
+    return doc
+
 def publish(repo,work):
     if not (work/"candidate.json").exists():
         print("account: no candidate (collection skipped); nothing published")
@@ -353,7 +381,7 @@ def publish(repo,work):
 
 def main():
     p=argparse.ArgumentParser()
-    p.add_argument("mode",choices=["collect","publish"])
+    p.add_argument("mode",choices=["collect","inspect","publish"])
     p.add_argument("--work",type=Path,required=True)
     p.add_argument("--repo",type=Path,default=Path.cwd())
     args=p.parse_args()
@@ -375,7 +403,12 @@ def main():
             require(has_value(obs["networks"]),"account_no_observations")
             args.work.mkdir(parents=True,exist_ok=False)
             (args.work/"candidate.json").write_bytes(canonical(merge(before,obs)))
+        elif args.mode=="inspect":
+            doc=inspect(args.work,os.environ.get("FB_PAGE_ACCESS_TOKEN",""))
+            print("account: candidate valid (%d observations)"%len(doc["observations"]))
         else:
+            if (args.work/"candidate.json").exists():
+                inspect(args.work,os.environ.get("FB_PAGE_ACCESS_TOKEN",""))
             publish(args.repo,args.work)
     except Exception as e:
         print("account observations failed: "+type(e).__name__)

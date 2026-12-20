@@ -11,16 +11,23 @@ on:
       - '.github/workflows/update-account-observations.yml'
       - 'tests/test_account_observations.py'
       - 'tests/test_account_schema.py'
-permissions:
-  contents: write
+# Permissoes: nada no nivel do workflow; cada job declara o minimo.
+# - coletar: so leitura do repositorio; unico job com as credenciais da Meta; nao escreve no repositorio.
+# - publicar: unico job com contents: write; nao recebe as credenciais da Meta; so recebe o artefato
+#   candidate.json, que e revalidado (esquema, historico preservado, sem credenciais/URLs) antes de publicar.
+permissions: {}
 concurrency:
   group: account-observation
   cancel-in-progress: false
 jobs:
-  observe:
+  coletar:
     if: ${{ github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
+    permissions:
+      contents: read
+    outputs:
+      candidato: ${{ steps.resultado.outputs.candidato }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -40,6 +47,47 @@ jobs:
           FB_PAGE_ACCESS_TOKEN: ${{ secrets.FB_PAGE_ACCESS_TOKEN }}
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
         run: python -B scripts/account_observations.py collect --work "$RUNNER_TEMP/account-data"
+      - name: Validar o candidato (sem credenciais)
+        id: resultado
+        env:
+          FB_PAGE_ACCESS_TOKEN: ${{ secrets.FB_PAGE_ACCESS_TOKEN }}
+        run: |
+          if [ -f "$RUNNER_TEMP/account-data/candidate.json" ]; then
+            python -B scripts/account_observations.py inspect --work "$RUNNER_TEMP/account-data"
+            echo "candidato=sim" >> "$GITHUB_OUTPUT"
+          else
+            echo "Sem candidato (observacao do dia ja existe); nenhuma publicacao necessaria."
+            echo "candidato=nao" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Guardar somente o candidato
+        if: ${{ steps.resultado.outputs.candidato == 'sim' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: account-candidate
+          path: ${{ runner.temp }}/account-data/candidate.json
+          if-no-files-found: error
+          retention-days: 3
+  publicar:
+    needs: coletar
+    if: ${{ github.ref == 'refs/heads/main' && needs.coletar.outputs.candidato == 'sim' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Receber o candidato
+        uses: actions/download-artifact@v4
+        with:
+          name: account-candidate
+          path: ${{ runner.temp }}/account-data
       - name: Validate and publish only account observations
         env:
           GITHUB_TOKEN: ${{ github.token }}
