@@ -233,10 +233,10 @@
    "registros": 21
   },
   {
-   "bytes": 17737,
+   "bytes": 18709,
    "caminho": "historico/data/metricool-facebook-stories-2026-q4.json",
    "campo_data": "collected_on",
-   "coletado_em": "2026-12-16",
+   "coletado_em": "2026-12-20",
    "estrutura": {
     "problemas": [],
     "valida": true
@@ -249,7 +249,7 @@
     "trimestre": 4
    },
    "precisao": "dia",
-   "registros": 218
+   "registros": 230
   },
   {
    "bytes": 164372,
@@ -698,7 +698,7 @@
      },
      "2026-Q4": {
       "estado": "coberto",
-      "registros": 218
+      "registros": 230
      }
     },
     "id": "metricool-stories-fb",
@@ -939,7 +939,7 @@
  },
  "execucoes": {
   "disponivel": true,
-  "obtido_em": "2026-12-20T17:58:30Z",
+  "obtido_em": "2026-12-20T18:39:30Z",
   "workflows": {
    "audit-social-sources.yml": {
     "cadencia": {
@@ -1254,18 +1254,18 @@
   }
  },
  "fuso": "America/Sao_Paulo",
- "gerado_em": "2026-12-20T17:58:30Z",
+ "gerado_em": "2026-12-20T18:39:30Z",
  "schema_version": 1,
  "supabase": {
   "disponivel": true,
-  "obtido_em": "2026-12-20T17:58:30Z",
+  "obtido_em": "2026-12-20T18:39:30Z",
   "tabelas": {
    "metricas_facebook_stories_resumos": {
     "linhas": 1,
     "periodos": [
      "2026-Q4"
     ],
-    "ultima_sincronizacao": "2026-12-16T19:27:30Z"
+    "ultima_sincronizacao": "2026-12-20T18:39:25Z"
    },
    "metricas_rgi_resumos": {
     "linhas": 3,
@@ -1274,14 +1274,14 @@
      "2025",
      "2026"
     ],
-    "ultima_sincronizacao": "2026-12-17T11:46:02Z"
+    "ultima_sincronizacao": "2026-12-20T18:39:25Z"
    },
    "metricas_stories_resumos": {
     "linhas": 1,
     "periodos": [
      "2026-Q4"
     ],
-    "ultima_sincronizacao": "2026-12-17T11:43:43Z"
+    "ultima_sincronizacao": "2026-12-20T18:39:25Z"
    }
   }
  }
