@@ -97,6 +97,7 @@ test('arquivos de dados e coletores não foram tocados pela E1 (somente front-en
   e6.add('scripts/graph_usage.py'); e6.add('scripts/update_stories.py');
   // Entrega 1 (base institucional): somente acrescenta psycopg2-binary ao job de testes Python do CI (testes de banco); nenhum coletor/dado de producao.
   e6.add('.github/workflows/tests.yml');
+  e6.add('.github/workflows/sincronizar-resumos.yml'); // Frente B: fluxo novo, desligado
   for (const f of changed.split('\n').filter(Boolean).filter(f => !e6.has(f)))
     assert.ok(!/^(dados\/|historico\/data\/|scripts\/|\.github\/workflows\/)/.test(f), 'arquivo proibido na E1: ' + f);
 });
