@@ -358,6 +358,8 @@ O #59 já cobre: análise com abas Desempenho, Destaques, Formatos, Dias e horá
 - Painel de qualidade dos dados por fonte; comparação entre períodos personalizados.
 
 ### Cronograma objetivo e critérios de aceite
+*Proposta, sujeita à revisão após a auditoria de aproveitamento das métricas.*
+
 Datas a partir da autorização de cada item; itens dependentes do usuário marcados (U).
 
 | # | Entrega | Prazo | Critério de aceite |
