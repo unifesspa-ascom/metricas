@@ -69,7 +69,7 @@ test('cada aba mostra só o seu conteúdo e mantém a metodologia', {skip}, asyn
     assert.equal(await page.getAttribute('#rede-painel', 'aria-labelledby'), 'aba-' + id);
     assert.equal(await page.$$eval('.rede-aba[aria-selected=true]', e => e.length), 1);
     if (marcas[id]) assert.ok(await page.$(`#rede-painel ${marcas[id].split(',')[0].trim()}`) || await page.$(`#rede-painel ${marcas[id].split(',').pop().trim()}`), id);
-    assert.match(await page.textContent('#rede-painel'), /Alcance, visualizações e impressões são métricas distintas/);
+    if (id !== 'audiencia') assert.match(await page.textContent('#rede-painel'), /Alcance, visualizações e impressões são métricas distintas/);   // a Audiência é um retrato do público: a nota de métricas de publicações não se aplica
     assert.doesNotMatch(await page.textContent('#rede-painel'), /NaN|undefined|\[object/);
     assert.equal(await page.evaluate(() => document.body.dataset.aba), id);
   }

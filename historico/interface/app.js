@@ -371,7 +371,7 @@ function mount(){
   else if(aba==='stories'){const s=state.network==='instagram'?storyTable():facebookStoryTable();corpo=avisoSuspensao()+(s||'<section class="panel"><p class="method-note">Sem stories registrados neste recorte. n/d indica informação indisponível, não zero.</p></section>');}
   else if(aba==='audiencia')corpo='<div class="section-top"><h2>Audiência</h2></div><p class="method-note">Retrato datado do perfil do público: não acompanha o período selecionado.</p>';
   else corpo='<div class="section-top"><h2>Panorama do per\u00edodo</h2></div>'+cards()+(combined()?'<p class="method-note">'+FEED_SHARES_NOTE+'</p>':'')+chartEvolution()+comparacaoHTML()+comparisonHTML();
-  return abasHTML()+'<div id="rede-painel" class="rede-painel" role="tabpanel" aria-labelledby="aba-'+aba+'" tabindex="-1">'+corpo+methodology()+'</div>';
+  return abasHTML()+'<div id="rede-painel" class="rede-painel" role="tabpanel" aria-labelledby="aba-'+aba+'" tabindex="-1">'+corpo+(aba==='audiencia'?'':methodology())+'</div>';
  }
  const previewAnalyses=new Map();let strategicReportReady=Promise.resolve();
  const reportKey=selection=>JSON.stringify(FEATURES.config(selection));
