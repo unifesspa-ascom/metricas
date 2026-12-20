@@ -1,0 +1,5 @@
+{"records":[
+{"id":"c1","date":"2026-10-10","url":"https://www.instagram.com/p/COL111/","collaborator":"perfil.a","type":"POST_CAROUSEL","metrics":{"likes":5,"comments":0,"shares":null,"saved":null,"views":null}},
+{"id":"c2","date":"2026-10-10","url":"https://www.instagram.com/p/COL222/","collaborator":"perfil.a","type":"POST_CAROUSEL","metrics":{"likes":7,"comments":1,"shares":null,"saved":null,"views":50}},
+{"id":"c3","date":"2026-10-11","url":"https://www.instagram.com/p/AAA111/","collaborator":"perfil.b","type":"POST_IMAGE","metrics":{"likes":99}}
+]}

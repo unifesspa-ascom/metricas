@@ -105,10 +105,10 @@
    "registros": null
   },
   {
-   "bytes": 8100,
+   "bytes": 8221,
    "caminho": "historico/data/metricool-account-2026-q4.json",
    "campo_data": "collected_on",
-   "coletado_em": "2026-12-18",
+   "coletado_em": "2026-12-19",
    "estrutura": {
     "problemas": [],
     "valida": true
@@ -121,13 +121,13 @@
     "trimestre": 4
    },
    "precisao": "dia",
-   "registros": 153
+   "registros": 155
   },
   {
-   "bytes": 6220,
+   "bytes": 6221,
    "caminho": "historico/data/metricool-audience.json",
    "campo_data": "collectedOn",
-   "coletado_em": "2026-12-18",
+   "coletado_em": "2026-12-19",
    "estrutura": {
     "problemas": [],
     "valida": true
@@ -198,7 +198,7 @@
    "bytes": 23184,
    "caminho": "historico/data/metricool-collabs-2026-q4.json",
    "campo_data": "collected_on",
-   "coletado_em": "2026-12-18",
+   "coletado_em": "2026-12-19",
    "estrutura": {
     "problemas": [],
     "valida": true
@@ -217,7 +217,7 @@
    "bytes": 946,
    "caminho": "historico/data/metricool-demographics-2026-12.json",
    "campo_data": "collected_on",
-   "coletado_em": "2026-12-18",
+   "coletado_em": "2026-12-19",
    "estrutura": {
     "problemas": [],
     "valida": true
@@ -252,10 +252,10 @@
    "registros": 218
   },
   {
-   "bytes": 164371,
+   "bytes": 164372,
    "caminho": "historico/data/metricool-publicacoes-2026-q4.json",
    "campo_data": "collected_on",
-   "coletado_em": "2026-12-18",
+   "coletado_em": "2026-12-19",
    "estrutura": {
     "problemas": [],
     "valida": true
@@ -271,10 +271,10 @@
    "registros": 120
   },
   {
-   "bytes": 34022,
+   "bytes": 34195,
    "caminho": "historico/data/metricool-stories-2026-q4.json",
    "campo_data": "collected_on",
-   "coletado_em": "2026-12-18",
+   "coletado_em": "2026-12-19",
    "estrutura": {
     "problemas": [],
     "valida": true
@@ -287,7 +287,7 @@
     "trimestre": 4
    },
    "precisao": "dia",
-   "registros": 215
+   "registros": 216
   },
   {
    "bytes": 12704,
@@ -347,10 +347,10 @@
    "registros": 474
   },
   {
-   "bytes": 46979,
+   "bytes": 47114,
    "caminho": "historico/data/metricool-strategy-2026-q4.json",
    "campo_data": "collected_on",
-   "coletado_em": "2026-12-18",
+   "coletado_em": "2026-12-19",
    "estrutura": {
     "problemas": [],
     "valida": true
@@ -363,7 +363,7 @@
     "trimestre": 4
    },
    "precisao": "dia",
-   "registros": 465
+   "registros": 467
   },
   {
    "bytes": 2,
@@ -396,10 +396,10 @@
    "registros": null
   },
   {
-   "bytes": 877,
+   "bytes": 1148,
    "caminho": "dados/contas.json",
    "campo_data": "observations[-1].captured_at",
-   "coletado_em": "2026-12-18T18:27:03Z",
+   "coletado_em": "2026-12-19T17:56:51Z",
    "estrutura": {
     "problemas": [],
     "valida": true
@@ -407,7 +407,7 @@
    "json_valido": true,
    "nome": "contas.json",
    "precisao": "hora",
-   "registros": 3
+   "registros": 4
   },
   {
    "bytes": 124363,
@@ -420,10 +420,10 @@
    "registros": null
   },
   {
-   "bytes": 45280,
+   "bytes": 45281,
    "caminho": "dados/posts.json",
    "campo_data": "atualizado",
-   "coletado_em": "2026-12-18",
+   "coletado_em": "2026-12-19",
    "estrutura": {
     "problemas": [],
     "valida": true
@@ -434,15 +434,15 @@
    "registros": null
   },
   {
-   "bytes": 448074,
+   "bytes": 460402,
    "caminho": "dados/stories.json",
    "campo_data": "runs[-1].finished_at",
    "coleta": {
-    "insights_status": "complete",
+    "insights_status": "not_needed",
     "listing_status": "complete",
     "status": "complete"
    },
-   "coletado_em": "2026-12-18T17:43:25Z",
+   "coletado_em": "2026-12-20T04:58:19Z",
    "estrutura": {
     "problemas": [],
     "valida": true
@@ -454,19 +454,32 @@
    "uso_api": {
     "categorias": {
      "app": null,
-     "business_use_case": null,
+     "business_use_case": {
+      "instagram": {
+       "call_count_max": 1,
+       "tempo_recuperacao_max_min": 0,
+       "total_cputime_max": 1,
+       "total_time_max": 1
+      },
+      "pages": {
+       "call_count_max": 1,
+       "tempo_recuperacao_max_min": 0,
+       "total_cputime_max": 1,
+       "total_time_max": 1
+      }
+     },
      "page": null
     },
-    "cobertura": "nenhuma",
-    "execucoes_com_medicao": 0,
-    "execucoes_janela": 4,
+    "cobertura": "integral",
+    "execucoes_com_medicao": 6,
+    "execucoes_janela": 6,
     "janela_horas": 24,
-    "maior_percentual": null,
-    "nivel": "nd",
-    "respostas_com_cabecalho": 0,
-    "respostas_total": 0,
-    "ultima_execucao": "2026-12-18T17:43:25.704310+00:00",
-    "ultima_medicao": null
+    "maior_percentual": 1,
+    "nivel": "normal",
+    "respostas_com_cabecalho": 16,
+    "respostas_total": 16,
+    "ultima_execucao": "2026-12-20T04:58:19.414333+00:00",
+    "ultima_medicao": "2026-12-20T04:58:19.414289+00:00"
    }
   }
  ],
@@ -654,7 +667,7 @@
      },
      "2026-Q4": {
       "estado": "coberto",
-      "registros": 215
+      "registros": 216
      }
     },
     "id": "metricool-stories-ig",
@@ -716,7 +729,7 @@
      },
      "2026-Q4": {
       "estado": "coberto",
-      "registros": 153
+      "registros": 155
      }
     },
     "id": "metricool-conta",
@@ -784,7 +797,7 @@
      },
      "2026-Q4": {
       "estado": "coberto",
-      "registros": 465
+      "registros": 467
      }
     },
     "id": "metricool-estrategia",
@@ -926,12 +939,12 @@
  },
  "execucoes": {
   "disponivel": true,
-  "obtido_em": "2026-12-18T19:59:37Z",
+  "obtido_em": "2026-12-20T04:58:37Z",
   "workflows": {
    "audit-social-sources.yml": {
     "cadencia": {
-     "agendadas": 2,
-     "execucoes": 2,
+     "agendadas": 3,
+     "execucoes": 3,
      "intervalo_maximo_horas": 24.1,
      "intervalo_mediano_horas": 24.1,
      "janela_dias": 30
@@ -940,22 +953,22 @@
     "falhas_recentes": 0,
     "ocorrencias": [],
     "ultima": {
-     "concluida_em": "2026-12-18T19:59:06Z",
+     "concluida_em": "2026-12-19T19:15:06Z",
      "conclusao": "success",
      "evento": "schedule",
-     "iniciada_em": "2026-12-18T19:58:52Z"
+     "iniciada_em": "2026-12-19T19:14:50Z"
     },
     "ultima_conclusiva": {
-     "concluida_em": "2026-12-18T19:59:06Z",
+     "concluida_em": "2026-12-19T19:15:06Z",
      "conclusao": "success",
      "evento": "schedule",
-     "iniciada_em": "2026-12-18T19:58:52Z"
+     "iniciada_em": "2026-12-19T19:14:50Z"
     },
     "ultimo_sucesso": {
-     "concluida_em": "2026-12-18T19:59:06Z",
+     "concluida_em": "2026-12-19T19:15:06Z",
      "conclusao": "success",
      "evento": "schedule",
-     "iniciada_em": "2026-12-18T19:58:52Z"
+     "iniciada_em": "2026-12-19T19:14:50Z"
     }
    },
    "backfill-posts.yml": {
@@ -1150,8 +1163,8 @@
    },
    "update-account-observations.yml": {
     "cadencia": {
-     "agendadas": 2,
-     "execucoes": 3,
+     "agendadas": 3,
+     "execucoes": 4,
      "intervalo_maximo_horas": 23.8,
      "intervalo_mediano_horas": 23.8,
      "janela_dias": 30
@@ -1160,28 +1173,28 @@
     "falhas_recentes": 0,
     "ocorrencias": [],
     "ultima": {
-     "concluida_em": "2026-12-18T18:27:11Z",
+     "concluida_em": "2026-12-19T17:57:00Z",
      "conclusao": "success",
      "evento": "schedule",
-     "iniciada_em": "2026-12-18T18:26:48Z"
+     "iniciada_em": "2026-12-19T17:56:30Z"
     },
     "ultima_conclusiva": {
-     "concluida_em": "2026-12-18T18:27:11Z",
+     "concluida_em": "2026-12-19T17:57:00Z",
      "conclusao": "success",
      "evento": "schedule",
-     "iniciada_em": "2026-12-18T18:26:48Z"
+     "iniciada_em": "2026-12-19T17:56:30Z"
     },
     "ultimo_sucesso": {
-     "concluida_em": "2026-12-18T18:27:11Z",
+     "concluida_em": "2026-12-19T17:57:00Z",
      "conclusao": "success",
      "evento": "schedule",
-     "iniciada_em": "2026-12-18T18:26:48Z"
+     "iniciada_em": "2026-12-19T17:56:30Z"
     }
    },
    "update-metrics.yml": {
     "cadencia": {
-     "agendadas": 30,
-     "execucoes": 34,
+     "agendadas": 29,
+     "execucoes": 33,
      "intervalo_maximo_horas": 32.7,
      "intervalo_mediano_horas": 23.9,
      "janela_dias": 30
@@ -1190,62 +1203,62 @@
     "falhas_recentes": 0,
     "ocorrencias": [],
     "ultima": {
-     "concluida_em": "2026-12-18T17:46:16Z",
+     "concluida_em": "2026-12-19T17:10:24Z",
      "conclusao": "success",
      "evento": "schedule",
-     "iniciada_em": "2026-12-18T17:43:40Z"
+     "iniciada_em": "2026-12-19T17:08:14Z"
     },
     "ultima_conclusiva": {
-     "concluida_em": "2026-12-18T17:46:16Z",
+     "concluida_em": "2026-12-19T17:10:24Z",
      "conclusao": "success",
      "evento": "schedule",
-     "iniciada_em": "2026-12-18T17:43:40Z"
+     "iniciada_em": "2026-12-19T17:08:14Z"
     },
     "ultimo_sucesso": {
-     "concluida_em": "2026-12-18T17:46:16Z",
+     "concluida_em": "2026-12-19T17:10:24Z",
      "conclusao": "success",
      "evento": "schedule",
-     "iniciada_em": "2026-12-18T17:43:40Z"
+     "iniciada_em": "2026-12-19T17:08:14Z"
     }
    },
    "update-stories.yml": {
     "cadencia": {
-     "agendadas": 52,
-     "execucoes": 53,
+     "agendadas": 56,
+     "execucoes": 57,
      "intervalo_maximo_horas": 28.9,
-     "intervalo_mediano_horas": 12.9,
+     "intervalo_mediano_horas": 12.6,
      "janela_dias": 30
     },
     "estado": "active",
     "falhas_recentes": 0,
     "ocorrencias": [],
     "ultima": {
-     "concluida_em": "2026-12-18T17:43:30Z",
+     "concluida_em": "2026-12-20T04:58:25Z",
      "conclusao": "success",
      "evento": "schedule",
-     "iniciada_em": "2026-12-18T17:43:02Z"
+     "iniciada_em": "2026-12-20T04:58:07Z"
     },
     "ultima_conclusiva": {
-     "concluida_em": "2026-12-18T17:43:30Z",
+     "concluida_em": "2026-12-20T04:58:25Z",
      "conclusao": "success",
      "evento": "schedule",
-     "iniciada_em": "2026-12-18T17:43:02Z"
+     "iniciada_em": "2026-12-20T04:58:07Z"
     },
     "ultimo_sucesso": {
-     "concluida_em": "2026-12-18T17:43:30Z",
+     "concluida_em": "2026-12-20T04:58:25Z",
      "conclusao": "success",
      "evento": "schedule",
-     "iniciada_em": "2026-12-18T17:43:02Z"
+     "iniciada_em": "2026-12-20T04:58:07Z"
     }
    }
   }
  },
  "fuso": "America/Sao_Paulo",
- "gerado_em": "2026-12-18T19:59:37Z",
+ "gerado_em": "2026-12-20T04:58:37Z",
  "schema_version": 1,
  "supabase": {
   "disponivel": true,
-  "obtido_em": "2026-12-18T19:59:37Z",
+  "obtido_em": "2026-12-20T04:58:37Z",
   "tabelas": {
    "metricas_facebook_stories_resumos": {
     "linhas": 1,
