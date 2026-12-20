@@ -1,6 +1,7 @@
 import pathlib,sys,datetime as dt,unittest
 sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/'scripts'))
 import account_observations as a
+import account_schema as S
 
 def entry(name,**kw): return {"data":[{"name":name,"period":"day",**kw}]}
 def flow(labels): return entry("follows_and_unfollows",total_value={"breakdowns":[{"dimension_keys":["follow_type"],"results":[{"dimension_values":[k],"value":v} for k,v in labels.items()]}]})
@@ -145,12 +146,22 @@ class WindowAndSeriesTests(unittest.TestCase):
         self.assertEqual(a.total_outcome({"data":[{"name":"reach","period":"week","total_value":{"value":1}}]},"reach")["reason"],"period_mismatch")
         self.assertEqual(a.total_outcome([],"reach")["reason"],"malformed_document")
     def test_error_classification(self):
-        err=lambda c:{"error":{"code":c,"message":"SECRET TEXT"}}
-        for http,code,status in [(403,10,a.PERMISSION),(400,190,a.PERMISSION),(400,200,a.PERMISSION),(400,100,a.UNSUPPORTED),
-                                 (400,None,a.UNSUPPORTED),(429,4,a.COMMUNICATION),(400,613,a.COMMUNICATION),(500,None,a.COMMUNICATION),(404,None,a.VALIDATION)]:
-            o=a.classify_error(http,err(code) if code else {})
+        err=lambda c,**kw:{"error":{"code":c,"message":"SECRET TEXT",**kw}} if c else {}
+        for http,code,status in [(403,10,a.PERMISSION),(400,190,a.PERMISSION),(400,102,a.PERMISSION),(400,200,a.PERMISSION),(401,None,a.PERMISSION),
+                                 (400,100,a.REQUEST_ERROR),(400,None,a.REQUEST_ERROR),(404,None,a.REQUEST_ERROR),
+                                 (429,4,a.COMMUNICATION),(400,613,a.COMMUNICATION),(400,17,a.COMMUNICATION),(500,None,a.COMMUNICATION)]:
+            o=a.classify_error(http,err(code))
             self.assertEqual(o["status"],status,(http,code))
-            self.assertRegex(o["reason"],a.REASON); self.assertNotIn("SECRET",o["reason"])
+            self.assertRegex(o["reason"],S.REASON); self.assertNotIn("SECRET",o["reason"])
+    def test_code_100_is_not_attributed_without_evidence(self):
+        # 100 / HTTP 400 can be an invalid parameter: it is a rejected request, not an "unsupported metric".
+        self.assertEqual(a.classify_error(400,{"error":{"code":100,"message":"Invalid parameter"}})["status"],a.REQUEST_ERROR)
+        self.assertEqual(a.classify_error(400,{"error":{"code":100,"message":"(#100) The value must be a valid insights metric"}}),
+                         {"value":None,"status":a.UNSUPPORTED,"reason":"invalid_metric_meta_100"})
+        o=a.classify_error(400,{"error":{"code":100,"error_subcode":2108006,"message":"x"}})
+        self.assertEqual((o["status"],o["reason"]),(a.REQUEST_ERROR,"meta_100_sub_2108006"))
+        for bad in ("x",-1,True,10**12):
+            self.assertEqual(a.classify_error(400,{"error":{"code":100,"error_subcode":bad}})["reason"],"meta_100")   # sub-codes must be sane integers
 
 class CollectionTests(unittest.TestCase):
     def test_complete_collection_and_budget(self):
@@ -174,7 +185,7 @@ class CollectionTests(unittest.TestCase):
         self.assertEqual(obs["networks"]["facebook"]["coverage"]["page_media_view"],{"status":a.NO_DATA,"reason":"empty_data"})
         a.validate(doc_with(obs))
     def test_partial_collection_records_each_problem(self):
-        plan={"page_media_view":({"error":{"code":10}},403),"page_views_total":({"error":{"code":100}},400),
+        plan={"page_media_view":({"error":{"code":10}},403),"page_views_total":({"error":{"code":100,"message":"Invalid parameter"}},400),
               "reach":{"data":[{"name":"reach","period":"day","total_value":{"value":"x"}}]},
               "views":RuntimeError("boom"),"accounts_engaged":({"error":{"code":4}},429)}
         plan["views"]=ValueError("not json")
@@ -182,7 +193,7 @@ class CollectionTests(unittest.TestCase):
         self.assertEqual(obs["collection"]["status"],"partial")
         fb,ig=obs["networks"]["facebook"]["coverage"],obs["networks"]["instagram"]["coverage"]
         self.assertEqual(fb["page_media_view"]["status"],a.PERMISSION)
-        self.assertEqual(fb["page_views_total"]["status"],a.UNSUPPORTED)
+        self.assertEqual(fb["page_views_total"],{"status":a.REQUEST_ERROR,"reason":"meta_100"})
         self.assertEqual(ig["reach"]["status"],a.VALIDATION)
         self.assertEqual(ig["views"],{"status":a.COMMUNICATION,"reason":"transport_or_json"})
         self.assertEqual(ig["accounts_engaged"]["status"],a.COMMUNICATION)
@@ -194,10 +205,60 @@ class CollectionTests(unittest.TestCase):
         self.assertEqual(obs["collection"]["status"],"complete")
         self.assertEqual(obs["networks"]["instagram"]["coverage"]["follows_and_unfollows"],{"status":a.UNSUPPORTED,"reason":"labels_not_events"})
         self.assertNotIn("flows",obs["networks"]["instagram"])
-    def test_account_failure_yields_no_observation(self):
+    def test_account_failure_keeps_every_diagnosis_and_stores_no_value(self):
         obs,s,out=run({"account":({"error":{"code":190}},401)},default="empty")
-        self.assertEqual(obs["networks"],{})
+        self.assertFalse(a.has_value(obs["networks"]))     # nothing to publish ...
+        fb,ig=obs["networks"]["facebook"],obs["networks"]["instagram"]
+        self.assertEqual(fb["coverage"]["followers_count"],{"status":a.PERMISSION,"reason":"meta_190"})   # ... but the reasons are kept
+        self.assertEqual(ig["coverage"]["reach"],{"status":a.NOT_EXECUTED,"reason":"account_lookup_failed"})
+        self.assertEqual(ig["coverage"]["network"],{"status":a.PERMISSION,"reason":"account_lookup_failed"})
+        self.assertEqual(s.calls,7)                       # Instagram calls are not spent without an account id
         self.assertEqual(obs["collection"]["status"],"no_data_available")
+    def test_instagram_account_not_linked_is_distinct_from_a_failed_lookup(self):
+        obs,s,out=run({"account":{"followers_count":10}})
+        ig=obs["networks"]["instagram"]
+        self.assertEqual(ig["coverage"]["network"],{"status":a.ACCOUNT_UNAVAILABLE,"reason":"no_instagram_account"})
+        self.assertTrue(all(c["status"]==a.NOT_EXECUTED and c["reason"]=="account_id_unavailable" for k,c in ig["coverage"].items() if k!="network"))
+        self.assertEqual(obs["collection"]["status"],"partial")           # Facebook is still observed
+        a.validate(doc_with(obs))
+    def test_whole_instagram_network_refused_keeps_network_and_metric_reasons(self):
+        refused=({"error":{"code":10,"message":"SECRET"}},403)
+        plan={"profile":refused,**{m:refused for m in a.IG_METRICS},"follows_and_unfollows":refused}
+        obs,s,out=run(plan)
+        ig=obs["networks"]["instagram"]
+        self.assertEqual(ig["insights"],{}); self.assertNotIn("followers_count",ig)
+        self.assertEqual(ig["coverage"]["network"],{"status":a.PERMISSION,"reason":"all_items"})
+        self.assertTrue(all(c["status"]==a.PERMISSION for k,c in ig["coverage"].items()))
+        self.assertEqual(obs["collection"]["networks"]["instagram"]["status"],"no_data_available")
+        self.assertEqual(obs["collection"]["status"],"partial")
+        a.validate(doc_with(obs)); self.assertNotIn("SECRET",out+json.dumps(obs))
+    def test_mixed_failures_are_summarised_by_priority(self):
+        plan={"profile":({"error":{"code":4}},429),"reach":{"data":[]},"views":({"error":{"code":100}},400),"accounts_engaged":{"data":[{"name":"x"}]},
+              "profile_links_taps":({"error":{"code":10}},403),"total_interactions":{"data":[]},"follows_and_unfollows":{"data":[]}}
+        obs,s,out=run(plan)
+        self.assertEqual(obs["networks"]["instagram"]["coverage"]["network"],{"status":a.PERMISSION,"reason":"mixed_items"})
+    def test_latest_bucket_null_does_not_fall_back_to_an_older_value(self):
+        doc=series("page_media_view",bucket(DONE19,5),bucket(DONE20,None))
+        o=a.fb_outcome(doc,"page_media_view",SINCE,UNTIL,NOW)
+        self.assertEqual((o["status"],o["reason"],o["value"]),(a.NO_DATA,"latest_bucket_null",None))
+        self.assertEqual(o["last_valid"],{"value":5,"end_time":"2026-12-19T08:00:00+00:00","lag_days":1})
+        obs,s,out=run({"page_media_view":doc})
+        fb=obs["networks"]["facebook"]
+        self.assertNotIn("page_media_view",fb["insights"])                      # never stored as the current value
+        self.assertEqual(fb["coverage"]["page_media_view"]["last_valid"]["value"],5)
+        self.assertEqual(obs["collection"]["status"],"partial")
+        a.validate(doc_with(obs))
+    def test_requested_period_missing_is_lagged_not_current(self):
+        o=a.fb_outcome(series("m",bucket(DONE19,5)),"m",SINCE,UNTIL,NOW)
+        self.assertEqual((o["status"],o["reason"]),(a.NO_DATA,"requested_period_missing"))
+        self.assertEqual(o["last_valid"]["lag_days"],1)
+        o=a.fb_outcome(series("m",bucket(DONE19,None)),"m",SINCE,UNTIL,NOW)
+        self.assertNotIn("last_valid",o)                                        # nothing valid to keep
+    def test_instagram_window_is_one_closed_civil_day_in_brt(self):
+        start,end=a.ig_window(NOW)
+        self.assertEqual((start.isoformat(),end.isoformat()),("2026-12-19T00:00:00-03:00","2026-12-19T23:59:59-03:00"))
+        self.assertEqual(int(end.timestamp())-int(start.timestamp()),86399)
+        y,_=a.ig_window(dt.datetime(2027,1,1,10,47,tzinfo=a.BRT)); self.assertEqual(y.date().isoformat(),"2026-12-31")
     def test_logs_and_storage_never_contain_secrets_or_payloads(self):
         plan={"account":{"followers_count":10,"instagram_business_account":{"id":"456"},"note":"PAYLOAD-MARK"},
               "reach":({"error":{"code":100,"message":"PAYLOAD-MARK https://graph.facebook.com/?access_token=SECRET"}},400),
@@ -206,11 +267,16 @@ class CollectionTests(unittest.TestCase):
         text=out+json.dumps(obs)
         for forbidden in ("SECRET","PAYLOAD-MARK","fake-token","access_token","Bearer","https://"): self.assertNotIn(forbidden,text)
         for p in s.params: self.assertNotIn("access_token",p)
-    def test_requested_window_unchanged_and_one_day_for_instagram(self):
+    def test_requested_windows(self):
         obs,s,out=run()
         self.assertEqual((obs["requested_since"],obs["requested_until"]),(SINCE,UNTIL))
+        start,end=a.ig_window(NOW)
         ig=[p for p in s.params if p.get("metric_type")=="total_value"]
-        self.assertTrue(all((p["since"],p["until"])==(SINCE,UNTIL) for p in ig))
+        self.assertEqual(len(ig),6)
+        self.assertTrue(all((p["since"],p["until"])==(int(start.timestamp()),int(end.timestamp())) for p in ig))
+        fb=[p for p in s.params if p.get("metric") in a.FB_METRICS]
+        self.assertTrue(all((p["since"],p["until"])==(SINCE,UNTIL) for p in fb))
+        self.assertEqual(obs["reference"]["instagram"],"requested_window_unconfirmed")   # the response does not state its window
 
 class HistoryAndSchemaTests(unittest.TestCase):
     LEGACY={"api_version":"v26.0","captured_at":"2026-12-19T14:56:51-03:00","date":"2026-12-19","networks":{"facebook":{"followers_count":1,"insights":{}},"instagram":{"followers_count":2,"insights":{}}},"requested_since":"2026-12-18","requested_until":"2026-12-19"}
@@ -238,5 +304,5 @@ class HistoryAndSchemaTests(unittest.TestCase):
         with self.assertRaises(Exception): a.validate(bad)               # no bucket open at capture time
     def test_followers_only_observation_summarised_as_no_data(self):
         obs,_,_=run({m:{"data":[]} for m in a.FB_METRICS+a.IG_METRICS})
-        self.assertEqual(a.summarize("facebook",obs["networks"]["facebook"]),{"status":"no_data_available","expected":7,"observed":1})
+        self.assertEqual(S.summarize("facebook",obs["networks"]["facebook"]),{"status":"no_data_available","expected":7,"observed":1})
 if __name__=="__main__": unittest.main()
