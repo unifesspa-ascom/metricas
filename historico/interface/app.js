@@ -9,6 +9,14 @@ const PERIODOS=typeof require==='function'?require('./periodos.js'):globalThis.P
 const VG=typeof require==='function'?require('./visao-geral.js'):globalThis.VISAO_GERAL;
 const GROUPS={facebook:{name:'Facebook',short:'Facebook',color:'#4975bd',network:'facebook'},'instagram-posts':{name:'Instagram · posts e reels',short:'Posts do Instagram',color:'#126c4b',network:'instagram'},'instagram-stories':{name:'Instagram · stories',short:'Stories do Instagram',color:'#a17abb',network:'instagram'}};
 const FORMAT={image:'Imagem',reel:'Reel',carousel:'Carrossel',video:'Vídeo',album:'Álbum',link:'Link',text:'Texto',story:'Story',unknown:'Não informado'};
+// Cálculos por formato compartilhados (painel de cada rede e Análise estratégica): mesmo rótulo, mesma contagem e mesma ordem.
+// Não somam formatos entre si; ausência é n/d, nunca zero.
+function formatLabel(code){return FORMAT[code]||'Sem classificação';}
+function contarRotulos(rotulos){const g=new Map();for(const r of rotulos)g.set(r,(g.get(r)||0)+1);return [...g].sort((a,b)=>b[1]-a[1]||String(a[0]).localeCompare(String(b[0]),'pt-BR'));}
+function resumoPorFormato(rows){
+ const por=new Map();for(const r of rows){const k=r.format||'unknown';if(!por.has(k))por.set(k,[]);por.get(k).push(r);}
+ return [...por].map(([format,list])=>({format,label:formatLabel(format),count:list.length,views:metricSum(list,'views'),interactions:metricSum(list,'interactions')})).sort((a,b)=>b.count-a.count||a.label.localeCompare(b.label,'pt-BR'));
+}
 const COLORS=['#176d4b','#80ad8a','#d0e3d2','#9c81b3','#6786b4'];
 const MONTHS=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 const TITLES={overview:['A comunicação, em perspectiva.','Uma leitura da presença digital da Unifesspa e das histórias que compartilhamos.'],instagram:['Instagram, em detalhe.','Conteúdos, formatos e resultados registrados na base histórica.'],facebook:['Facebook, em detalhe.','A trajetória da comunicação institucional na rede.'],comparison:['Uma história em evolução.','Compare a mesma métrica, na mesma rede e em períodos equivalentes.'],reports:['Dados que contam a nossa história.','Relatórios do recorte selecionado, com fonte, cobertura e critérios de leitura.']};
@@ -347,13 +355,12 @@ function mount(){
  const ABAS=[['resumo','Resumo'],['formatos','Formatos'],['destaques','Publicações em destaque'],['stories','Stories'],['audiencia','Audiência']];
  const abaValida=a=>ABAS.some(([k])=>k===a);
  function abasHTML(){
-  return '<div class="rede-abas" role="tablist" aria-label="Seções de '+(state.network==='facebook'?'Facebook':'Instagram')+'">'+ABAS.map(([k,nome])=>'<button type="button" role="tab" class="rede-aba'+(state.tab===k?' on':'')+'" id="aba-'+k+'" data-aba="'+k+'" aria-selected="'+(state.tab===k)+'" aria-controls="rede-painel" tabindex="'+(state.tab===k?'0':'-1')+'">'+nome+'</button>').join('')+'</div>';
+  return '<div class="rede-abas ui-abas" role="tablist" aria-label="Seções de '+(state.network==='facebook'?'Facebook':'Instagram')+'">'+ABAS.map(([k,nome])=>'<button type="button" role="tab" class="rede-aba ui-aba'+(state.tab===k?' on':'')+'" id="aba-'+k+'" data-aba="'+k+'" aria-selected="'+(state.tab===k)+'" aria-controls="rede-painel" tabindex="'+(state.tab===k?'0':'-1')+'">'+nome+'</button>').join('')+'</div>';
  }
  function formatosHTML(){
-  const rows=records(),fmts=[...new Set(rows.map(r=>r.format))].filter(Boolean);
-  const lista=fmts.map(f=>{const list=rows.filter(r=>r.format===f);return {f,n:list.length,views:metricSum(list,'views'),inter:metricSum(list,'interactions')};}).sort((a,b)=>b.n-a.n);
+  const lista=resumoPorFormato(records());
   const cel=r=>fmt(r.value)+(r.partial&&r.value!==null?' <small>(parcial '+r.known+'/'+r.total+')</small>':'');
-  const tabela=lista.length?'<section class="panel"><div class="panel-head"><div><h2>Desempenho por formato</h2><p class="sub">'+esc(scopeName())+' · cada linha considera só o seu formato; os formatos não são somados entre si</p></div></div><div class="table-scroll" role="region" aria-label="Desempenho por formato" tabindex="0"><table><thead><tr><th>Formato</th><th class="num">Publicações</th><th class="num">Visualizações</th><th class="num">Interações</th></tr></thead><tbody>'+lista.map(l=>'<tr><td>'+esc(FORMAT[l.f]||l.f)+'</td><td class="num">'+fmt(l.n)+'</td><td class="num">'+cel(l.views)+'</td><td class="num">'+cel(l.inter)+'</td></tr>').join('')+'</tbody></table></div></section>':'<section class="panel"><p class="method-note">Sem publicações neste recorte. n/d indica informação indisponível, não zero.</p></section>';
+  const tabela=lista.length?'<section class="panel"><div class="panel-head"><div><h2>Desempenho por formato</h2><p class="sub">'+esc(scopeName())+' · cada linha considera só o seu formato; os formatos não são somados entre si</p></div></div><div class="table-scroll" role="region" aria-label="Desempenho por formato" tabindex="0"><table><thead><tr><th>Formato</th><th class="num">Publicações</th><th class="num">Visualizações</th><th class="num">Interações</th></tr></thead><tbody>'+lista.map(l=>'<tr><td>'+esc(l.label)+'</td><td class="num">'+fmt(l.count)+'</td><td class="num">'+cel(l.views)+'</td><td class="num">'+cel(l.interactions)+'</td></tr>').join('')+'</tbody></table></div></section>':'<section class="panel"><p class="method-note">Sem publicações neste recorte. n/d indica informação indisponível, não zero.</p></section>';
   return '<div class="section-top"><h2>Formatos</h2></div>'+chartFormats()+tabela;
  }
  function redePagina(){
@@ -781,6 +788,6 @@ function mount(){
   if(!home&&wanted.rede==='instagram')selectNetwork('instagram',()=>{if(wanted.formato)setFormat(wanted.formato);});
  }).catch(error=>{$('content').innerHTML='<div class="panel empty"><strong>Não foi possível carregar a base histórica</strong>'+esc(error.message)+'. Sirva esta pasta por HTTP, conforme o README.</div>';});
 }
-return {createSource,FORMAT,GROUPS,addMetricoolQuarter,addMetaFeedFallback,addFacebookMetaViews,addFacebookViewsSupplement,addStoryObservations,addFacebookStoryObservations,coverageNote,valid,fmt,esc,safeURL,selectRecords,metricSum,ranking,monthly,distribution,commonQuarters,comparison,summaryCSV,validationNotes,validationBadge,validateBundle,civilToday,navigationPeriods,periodState,yearSelection,networkTabsHTML,periodStatusHTML,initialPeriod,periodOptions,uniqueRecords,isCollab,filterContent,metricValue,quarterMonthly,niceAxis,percentChange,individualMetricsHTML,reportMetric,reportModel,reportLabel,reportBars,reportMonthly,reportHighlights,reportDocument,historicalAsset,reportPoints,reportAxisLabel,mount};
+return {createSource,FORMAT,formatLabel,contarRotulos,resumoPorFormato,GROUPS,addMetricoolQuarter,addMetaFeedFallback,addFacebookMetaViews,addFacebookViewsSupplement,addStoryObservations,addFacebookStoryObservations,coverageNote,valid,fmt,esc,safeURL,selectRecords,metricSum,ranking,monthly,distribution,commonQuarters,comparison,summaryCSV,validationNotes,validationBadge,validateBundle,civilToday,navigationPeriods,periodState,yearSelection,networkTabsHTML,periodStatusHTML,initialPeriod,periodOptions,uniqueRecords,isCollab,filterContent,metricValue,quarterMonthly,niceAxis,percentChange,individualMetricsHTML,reportMetric,reportModel,reportLabel,reportBars,reportMonthly,reportHighlights,reportDocument,historicalAsset,reportPoints,reportAxisLabel,mount};
 });
 

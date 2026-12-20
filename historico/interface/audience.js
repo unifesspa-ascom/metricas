@@ -88,13 +88,13 @@
     let pendingAnchor=location.hash==='#audience';
     function render() {
       const { network, view } = document.body.dataset;
-      const data = snapshot.networks[network];
+      const data = AUDIENCIA.rede(snapshot, network);
       section.hidden = view !== 'overview' || !data;
       if (section.hidden || renderedNetwork === network) return;
       renderedNetwork = network;
       const title = element('h2', 'Público e horários');
       title.id = 'audience-title';
-      const date = snapshot.collectedOn.split('-').reverse().join('/');
+      const date = AUDIENCIA.dataBR(snapshot);
       const sourceNote = element('p', 'Metricool · Consulta de ' + date + ' · Retrato do público e dos horários, independente do período selecionado.', 'sub');
       const panels = element('div', null, 'audience-panels');
       panels.append(heatmap(data.hours), locations(data));
@@ -110,8 +110,8 @@
     render();
   }
 
-  fetch(source).then(response => {
-    if (!response.ok) throw new Error('Dados do Metricool indisponíveis');
-    return response.json();
-  }).then(mount).catch(error => console.warn(error));
+  AUDIENCIA.carregar(source).then(snapshot => {
+    if (!snapshot) throw new Error('Dados do Metricool indisponíveis');
+    mount(snapshot);
+  }).catch(error => console.warn(error));
 })();
