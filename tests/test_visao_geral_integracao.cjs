@@ -11,11 +11,12 @@ test('index.html carrega visao-geral.js antes do app.js e todos os arquivos alte
   assert.ok(h.indexOf('interface/visao-geral.js') > 0 && h.indexOf('interface/visao-geral.js') < h.indexOf('interface/app.js'), 'visao-geral.js antes do app.js');
   assert.ok(h.indexOf('interface/periodos.js') < h.indexOf('interface/visao-geral.js'), 'periodos.js antes de visao-geral.js');
   // E3 r2: arquivos alterados na segunda rodada usam o token e3-r2; navegacao.js e accounts.js seguem com o da primeira rodada.
-  for (const f of ['visao-geral.js', 'visao-geral.css', 'app.js', 'filtros.css', 'periodos.js'])
+  for (const f of ['visao-geral.js', 'visao-geral.css', 'filtros.css', 'periodos.js'])
     assert.match(h, new RegExp('interface/' + f.replace('.', '\\.') + '\\?v=e3-r2'), f);
-  for (const f of ['navegacao.js', 'accounts.js'])
+  for (const f of ['accounts.js'])
     assert.match(h, new RegExp('interface/' + f.replace('.', '\\.') + '\\?v=' + TOKEN), f);
-  for (const p of ['rgi.html', 'status.html']) assert.match(read(p), new RegExp('interface/navegacao\\.js\\?v=' + TOKEN), p);
+  for (const p of ['index.html','rgi.html','status.html','analise.html','relatorios.html']) assert.match(read(p), /interface\/navegacao\.js\?v=areas-1/,p);
+  for (const p of ['index.html','analise.html','relatorios.html']) assert.match(read(p), /interface\/app\.js\?v=areas-1/,p);
   assert.ok(fs.existsSync(path.join(__dirname, '..', 'historico/interface/visao-geral.css')));
 });
 
@@ -24,7 +25,7 @@ test('menu: Visão geral é o primeiro destino, no grupo Navegação, nas três 
   for (const p of ['index', 'rgi', 'status']) {
     const html = NAV.html(p);
     assert.match(html, /nav-grupo-navegacao">Navegação<\/p><div class="app-nav-lista"><a class="nav-item" href="index\.html" data-destino="visao-geral">/, p);
-    for (const href of ['status.html', 'rgi.html', 'index.html#strategic-analysis'].filter(h => p === 'index' ? h !== 'index.html#strategic-analysis' : true)) assert.ok(html.includes('href="' + href + '"'), p + ' ' + href);
+    for (const href of ['status.html', 'rgi.html', 'analise.html','relatorios.html']) assert.ok(html.includes('href="' + href + '"'), p + ' ' + href);
   }
   assert.ok(NAV.html('rgi').includes('href="index.html?rede=facebook"') && NAV.html('status').includes('href="index.html?rede=instagram"'));
 });

@@ -82,14 +82,12 @@ function drawDaily(s,n,period){
  const days=new Map(r.map(x=>[x.date,x.metrics[k]]));for(let t=Date.parse(period.start+'T00:00:00Z');t<=Date.parse(period.end+'T00:00:00Z');t+=86400000){const day=new Date(t).toISOString().slice(0,10),value=days.get(day);const bar=el('span',value===undefined?'strategy-day missing':'strategy-day');bar.style.height=(value===undefined?0:Math.max(1,value/max*100))+'%';bar.title=date(day)+' · '+f(value)+' visualizações';grid.append(bar);}
  container.append(el('h3','','Visualizações diárias da conta'),el('p','method-note','Escala a partir de zero · Máximo '+f(max)+' · Dias sem dados ficam vazios.'),grid,el('p','method-note',date(period.start)+' – '+date(period.end)),detail('Consultar série diária',table(n==='instagram'?['Data','Visualizações','Alcance diário']:['Data','Visualizações de conteúdo','Visualizações da página'],s.daily.map(row=>[date(row.date),f(row.metrics[k]),f(row.metrics[n==='instagram'?'IGEV06':'FBEV03'])]))));return container;
 }
-function mount(){
- const section=document.getElementById('strategic-analysis'),content=document.getElementById('content');if(!section||!content)return;
- let run=0;async function render(){const token=++run,n=document.body.dataset.network,y=Number(document.getElementById('year-select')?.value),q=Number(document.getElementById('period-select')?.value),m=Number(document.getElementById('month-select')?.value)||null;
-  if(document.body.dataset.view!=='overview'||!['instagram','facebook'].includes(n)||!y||y<2025||q<1||q>4){section.hidden=true;return;}
+// O destino independente cria uma seção nova por rede e seleção.
+async function renderDetails(section,n,y,q,m){
   const p=range(y,q,m),months=m?[m]:[q*3,q*3-1,q*3-2],demographics=n==='instagram'?Promise.all(months.map(x=>demoFile(y,x))):Promise.resolve([]);
-  const [doc,demos,collabs]=await Promise.all([quarterFile(y,q),demographics,n==='instagram'?collabFile(y,q):null]);if(token!==run)return;
+  const [doc,demos,collabs]=await Promise.all([quarterFile(y,q),demographics,n==='instagram'?collabFile(y,q):null]);if(!section.isConnected)return;
   const s=summary([doc],n,p),cards=el('div','account-grid');for(const [label,value,note] of metricRows(s,n,collabCount([collabs],p))){const card=el('article','stat-card');card.append(el('div','stat-title',label),el('div','stat-value',value),el('div','stat-caption',note));cards.append(card);}
-  section.replaceChildren(el('h2','','Análise estratégica'),el('p','method-note',doc?'Metricool · consulta '+date(doc.collected_on)+' · Dados observados, sujeitos a lacunas. Métricas de conta não são somadas às de postagens.':'Sem carga complementar disponível para este período; n/d não é zero.'),cards);
+  section.replaceChildren(el('h2','',n==='facebook'?'Detalhes do Facebook':'Detalhes do Instagram'),el('p','method-note',doc?'Metricool · consulta '+date(doc.collected_on)+' · Dados observados, sujeitos a lacunas. Métricas de conta não são somadas às de postagens.':'Sem carga complementar disponível para este período; n/d não é zero.'),cards);
   const daily=drawDaily(s,n,p);if(daily)section.append(daily);
   if(n==='instagram'){
    const rank=s.posts.filter(x=>integer(x.metrics.IGPO29)).sort((a,b)=>b.metrics.IGPO29-a.metrics.IGPO29);
@@ -99,8 +97,7 @@ function mount(){
    const demographicView=demographicPanel(demos.find(d=>demographic(d)));if(demographicView)section.append(demographicView);
   }else if(s.posts.length){section.append(detail('Reações por tipo · publicações observadas',table(['Reação','Total','Cobertura'],['Curtir','Amei','Uau','Haha','Triste','Grr'].map((label,i)=>[label,f(s.reactions[i].value),s.reactions[i].known+'/'+s.reactions[i].total]))));}
   section.hidden=false;
- }
- new MutationObserver(render).observe(content,{childList:true});render();
+
 }
 async function appendReport(config,allowedQuarters,container){
  const bundle=container.querySelector('.pdf-bundle');if(!bundle)return;
@@ -115,6 +112,5 @@ async function appendReport(config,allowedQuarters,container){
  }
  bundle.append(annex);
 }
-root.StrategicMetrics={appendReport};
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount);else mount();
+root.StrategicMetrics={appendReport,renderDetails};
 })(typeof globalThis!=='undefined'?globalThis:this);

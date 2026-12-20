@@ -35,8 +35,8 @@ async function abrir(url, width = 1366, context) {
 const menu = page => page.$$eval('#app-nav-inner a, #app-nav-inner button, #app-nav-inner [role=tab]', e => e.map(x => x.textContent.trim()));
 const SEIS = ['Visão geral', 'Facebook', 'Instagram', 'Análise estratégica', 'Relatórios', 'Indicador RGI', 'Status das coletas'];
 
-test('as três páginas mostram os sete destinos, com a Visão geral em primeiro (E3)', {skip}, async () => {
-  for (const u of ['index.html', 'rgi.html', 'status.html']) {
+test('as cinco páginas mostram os sete destinos, com a Visão geral em primeiro (E3)', {skip}, async () => {
+  for (const u of ['index.html', 'rgi.html', 'status.html','analise.html','relatorios.html']) {
     const {context, page, errors} = await abrir(u);
     const itens = await menu(page);
     for (const d of SEIS) assert.ok(itens.some(t => t.includes(d)), u + ' falta ' + d + ' em ' + itens.join('|'));
@@ -46,7 +46,7 @@ test('as três páginas mostram os sete destinos, com a Visão geral em primeiro
 });
 
 test('destaque do destino ativo: exatamente um item com aria-current (ou aba selecionada) por página', {skip}, async () => {
-  for (const [u, esperado] of [['rgi.html', 'Indicador RGI'], ['status.html', 'Status das coletas']]) {
+  for (const [u, esperado] of [['analise.html','Análise estratégica'],['relatorios.html','Relatórios'],['rgi.html', 'Indicador RGI'], ['status.html', 'Status das coletas']]) {
     const {context, page} = await abrir(u);
     const atuais = await page.$$eval('#app-nav-inner [aria-current=page]', e => e.map(x => x.textContent.trim()));
     assert.equal(atuais.length, 1, u); assert.ok(atuais[0].startsWith(esperado), u + ' ' + atuais[0]);
@@ -90,18 +90,18 @@ test('Relatórios a partir de Status e de RGI abre o relatório no painel', {ski
   for (const u of ['status.html', 'rgi.html']) {
     const {context, page, errors} = await abrir(u);
     await page.click('#app-nav-inner a:has-text("Relatórios")');
-    await page.waitForSelector('#report-dialog[open]');
-    assert.match(page.url(), /index\.html/); assert.deepEqual(errors, []);
+    await page.waitForSelector('.stage canvas'); assert.equal(await page.locator('dialog[open]').count(),0);
+    assert.match(page.url(), /relatorios\.html/); assert.deepEqual(errors, []);
     await page.keyboard.press('Escape'); await context.close();
   }
 });
 
-test('Análise estratégica a partir de Status e de RGI leva ao painel com a âncora', {skip}, async () => {
+test('Análise estratégica a partir de Status e de RGI abre a página própria', {skip}, async () => {
   for (const u of ['status.html', 'rgi.html']) {
     const {context, page, errors} = await abrir(u);
     await page.click('#app-nav-inner a:has-text("Análise estratégica")');
-    await page.waitForSelector('.stat-card');
-    assert.match(page.url(), /index\.html.*#strategic-analysis$/); assert.deepEqual(errors, []);
+    await page.waitForSelector('.analysis-tabs');
+    assert.match(page.url(), /analise\.html/); assert.deepEqual(errors, []);
     await context.close();
   }
 });
@@ -141,7 +141,7 @@ test('celular: Status → Relatórios pelo teclado fecha o menu e abre o relató
   const {context, page} = await abrir('status.html', 390);
   await page.focus('#nav-toggle'); await page.keyboard.press('Enter');
   await page.focus('#app-nav-inner a:has-text("Relatórios")'); await page.keyboard.press('Enter');
-  await page.waitForSelector('#report-dialog[open]'); await context.close();
+  await page.waitForSelector('.stage canvas'); assert.equal(await page.locator('dialog[open]').count(),0); await context.close();
 });
 
 test('teclado (desktop): Tab percorre os itens do menu da página Status na ordem visual, com foco visível', {skip}, async () => {
@@ -153,11 +153,72 @@ test('teclado (desktop): Tab percorre os itens do menu da página Status na orde
   await context.close();
 });
 
-test('axe WCAG 2.2 AA nas três páginas com menu aberto no celular', {skip: skip || (axeSource ? false : 'axe-core não instalado')}, async () => {
-  for (const u of ['index.html', 'rgi.html', 'status.html']) {
+test('axe WCAG 2.2 AA nas cinco páginas com menu aberto no celular', {skip: skip || (axeSource ? false : 'axe-core não instalado')}, async () => {
+  for (const u of ['index.html', 'rgi.html', 'status.html', 'analise.html','relatorios.html']) {
     const {context, page} = await abrir(u, 390);
     await page.click('#nav-toggle'); await page.addScriptTag({content: axeSource});
     const v = await page.evaluate(async () => (await axe.run(document, {runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']})).violations.map(x => x.id + ' ' + x.nodes[0].target.join(' ')));
     assert.deepEqual(v, [], u); await context.close();
+  }
+});
+
+test('Análise separada, seis abas e montagem sem impressão automática', {skip}, async () => {
+  const {context,page,errors}=await abrir('index.html?rede=instagram&ano=2025&tipo=ano');
+  try{
+    assert.equal(await page.locator('#strategic-analysis').count(),0);
+    await page.addInitScript(()=>{window.impressoes=0;window.print=()=>window.impressoes++});
+    await page.click('a[href="analise.html"]');
+    await page.waitForSelector('.kpis');
+    assert.equal(await page.locator('.analysis-tabs button').count(),6);
+    assert.equal(await page.getByLabel('Ano',{exact:true}).inputValue(),'2025');
+    const counts=await page.locator('.net .kpis div:first-child b').allTextContents();
+    assert.deepEqual(counts,['527','815']);
+    for (let i=1;i<6;i++){
+      await page.locator('.analysis-tabs button').nth(i).click();
+      assert.equal(await page.locator('.net').count(),2);
+      assert.equal(await page.locator('.analysis-tabs button').nth(i).getAttribute('aria-pressed'),'true');
+    }
+    await page.getByRole('button',{name:'Instagram',exact:true}).click();
+    await page.getByRole('button',{name:'Montar relatório'}).click();
+    await page.waitForSelector('.stage canvas');
+    assert.equal(await page.getByLabel('Ano',{exact:true}).inputValue(),'2025');
+    assert.equal(await page.getByRole('button',{name:'Instagram',exact:true}).getAttribute('aria-pressed'),'true');
+    await page.getByLabel('Modelo',{exact:true}).selectOption('2');
+    await page.locator('summary').first().click();
+    await page.locator('textarea').fill('Observação de teste');
+    await page.getByRole('button',{name:'Visualizar relatório'}).click();
+    await page.waitForSelector('dialog[open] canvas');
+    for(const [label,ext] of [['Baixar PDF','.pdf'],['Excel','.xlsx']]){
+      const [file]=await Promise.all([page.waitForEvent('download'),page.locator('dialog').getByText(label,{exact:true}).click()]);
+      assert.ok(file.suggestedFilename().endsWith(ext));
+      assert.equal(await file.failure(),null);
+    }
+    assert.equal(await page.evaluate(()=>window.impressoes),0);
+    await page.locator('dialog').getByText('Imprimir').click();
+    assert.equal(await page.evaluate(()=>window.impressoes),1);
+    assert.deepEqual(errors,[]);
+  }finally{await context.close()}
+});
+test('atalhos antigos abrem o destino certo com o período da URL', {skip},async()=>{
+  for (const [url,area] of [['index.html?ano=2025&tipo=ano#strategic-analysis','analise'],['index.html?acao=relatorios&ano=2025&tipo=ano','relatorios']]){
+    const {context,page}=await abrir(url);
+    try{
+      assert.equal(new URL(page.url()).pathname,'/'+area+'.html');
+      assert.equal(await page.getByLabel('Ano',{exact:true}).inputValue(),'2025');
+      assert.equal(await page.locator('dialog[open]').count(),0);
+    }finally{await context.close()}
+  }
+});
+test('áreas independentes em celular e desktop respeitam largura e contraste', {skip:skip||(!axeSource&&'axe-core ausente')},async()=>{
+  for(const url of ['analise.html','relatorios.html']){
+    const {context,page}=await abrir(url);
+    try {
+      await page.addScriptTag({content:axeSource});
+      for(const width of [320,390,768,1024,1366,1920]){
+        await page.setViewportSize({width,height:900});
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width,url);
+        if(width===390||width===1366)assert.deepEqual(await page.evaluate(async()=>(await axe.run()).violations.map(x=>[x.id,x.nodes[0].target])),[]);
+      }
+    }finally{await context.close()}
   }
 });

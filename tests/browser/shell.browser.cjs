@@ -113,7 +113,9 @@ test('celular: menu recolhido por padrão, botão com aria-expanded, Enter/Espa�
   await page.focus('#tab-facebook'); await page.keyboard.press('ArrowDown'); // setas continuam alternando as abas de rede
   await page.waitForFunction(() => document.body.dataset.network === 'instagram');
   await page.click('#tab-instagram'); assert.equal((await st()).hidden, true, 'escolher destino recolhe o menu');
-  await page.click('#nav-toggle'); await page.click('[href="#strategic-analysis"]'); assert.equal((await st()).hidden, true);
+  await page.click('#nav-toggle'); await page.click('[href="analise.html"]');
+  await page.waitForSelector('.analysis-tabs');
+  assert.deepEqual(await st(), {exp:'false', hidden:true, vis:false});
   // ao alargar a janela, o menu volta fixo e sem botão
   await page.setViewportSize({width: 1200, height: 800});
   await page.waitForFunction(() => !document.getElementById('app-nav').hidden); // o evento matchMedia é assíncrono
@@ -161,11 +163,11 @@ test('celular: alvos do menu com pelo menos 44px de altura e botão de menu com 
   await context.close();
 });
 
-test('links atuais preservados: ?rede=instagram, rgi.html, #strategic-analysis e retorno do RGI ao painel', {skip}, async () => {
+test('links atuais preservados: ?rede=instagram, rgi.html, analise.html e retorno do RGI ao painel', {skip}, async () => {
   let {context, page} = await open(1366, 'index.html?rede=instagram');
   assert.equal(await page.getAttribute('#tab-instagram', 'aria-selected'), 'true');
   assert.equal(await page.getAttribute('#app-nav [href="rgi.html"]', 'href'), 'rgi.html');
-  assert.equal(await page.getAttribute('#app-nav [href="#strategic-analysis"]', 'href'), '#strategic-analysis');
+  assert.equal(await page.getAttribute('#app-nav [href="analise.html"]', 'href'), 'analise.html');
   await context.close();
   ({context, page} = await open(1366, 'rgi.html'));
   assert.equal(await page.getAttribute('#app-nav [aria-current=page]', 'href'), 'rgi.html');
@@ -175,9 +177,9 @@ test('links atuais preservados: ?rede=instagram, rgi.html, #strategic-analysis e
   await context.close();
 });
 
-test('botão Relatórios do menu continua abrindo o diálogo de relatório', {skip}, async () => {
+test('botão Relatórios do menu abre a configuração antes da impressão', {skip}, async () => {
   const {context, page} = await open(1366, 'index.html?rede=facebook');
-  await page.click('#btnReportNav'); await page.waitForSelector('#report-dialog[open]');
+  await page.click('[href="relatorios.html"]'); await page.waitForSelector('.config'); assert.equal(await page.locator('dialog[open]').count(),0);
   await page.keyboard.press('Escape'); await context.close();
 });
 

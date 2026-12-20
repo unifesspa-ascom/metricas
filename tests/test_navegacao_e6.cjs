@@ -19,22 +19,22 @@ test('Visão geral (E3) é o primeiro item do menu em todas as páginas e leva a
 });
 test('status: links para Facebook, Instagram, RGI, análise e relatórios; só o próprio destino é a página atual', () => {
   const h = NAV.html('status');
-  for (const href of ['index.html?rede=facebook', 'index.html?rede=instagram', 'rgi.html', 'index.html#strategic-analysis', 'index.html?acao=relatorios'])
+  for (const href of ['index.html?rede=facebook', 'index.html?rede=instagram', 'rgi.html', 'analise.html', 'relatorios.html'])
     assert.ok(h.includes('href="' + href + '"'), href);
   assert.match(h, /href="status\.html" aria-current="page"/);
   assert.equal((h.match(/aria-current="page"/g) || []).length, 1);
 });
 test('rgi: link para status e para os demais destinos; apenas o RGI é a página atual', () => {
   const h = NAV.html('rgi');
-  for (const href of ['status.html', 'index.html?rede=facebook', 'index.html?rede=instagram', 'index.html#strategic-analysis', 'index.html?acao=relatorios'])
+  for (const href of ['status.html', 'index.html?rede=facebook', 'index.html?rede=instagram', 'analise.html', 'relatorios.html'])
     assert.ok(h.includes('href="' + href + '"'), href);
   assert.match(h, /href="rgi\.html" aria-current="page"/);
   assert.equal((h.match(/aria-current="page"/g) || []).length, 1);
 });
-test('index: abas de rede, âncora interna e botão de ação (sem recarregar a página)', () => {
+test('index: abas de rede, páginas independentes de análise e relatórios', () => {
   const h = NAV.html('index');
-  assert.match(h, /id="tabs"/); assert.match(h, /href="#strategic-analysis"/); assert.match(h, /id="btnReportNav"/);
-  assert.ok(!/aria-current="page"/.test(h.replace(/<a class="nav-item" href="[^"]*">/g, '')) || true);
+  assert.match(h, /id="tabs"/); assert.match(h, /href="analise.html"/); assert.match(h, /href="relatorios.html"/);
+  assert.doesNotMatch(h,/aria-current="page"/);
 });
 test('links internos nunca perdem os filtros da E2: não carregam parâmetros de período (vêm da sessão)', () => {
   for (const p of ['rgi', 'status']) for (const m of NAV.html(p).matchAll(/href="([^"]+)"/g)) assert.ok(!/ano=|tri=|tipo=|mes=|comparar=/.test(m[1]), m[1]);

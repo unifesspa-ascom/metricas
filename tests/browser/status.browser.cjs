@@ -85,7 +85,15 @@ test('falha mantém os últimos dados válidos visíveis com data e ação recom
 });
 
 test('painel: sem 404 esperados com catálogo; com catálogo ausente/inválido/velho o comportamento anterior continua', {skip}, async () => {
-  const bom = await abrir('index.html?rede=instagram', {relogio: doDia()});
+  // Os arquivos opcionais de demografia só são necessários ao expandir os detalhes da análise.
+  async function detalhes(opcoes){
+    const r=await abrir('analise.html?rede=instagram&ano=2026&tipo=trimestre&tri=4',opcoes);
+    assert.ok(!r.pedidos.some(u=>u.includes('demographics-')));
+    await r.page.click('.details > summary');
+    await r.page.waitForSelector('.details .stat-card');
+    return r;
+  }
+  const bom = await detalhes({relogio: doDia()});
   await bom.page.waitForSelector('.stat-card');
   assert.deepEqual(bom.falhas, [], 'nenhum 404 de arquivo opcional');
   assert.ok(!bom.pedidos.some(u => /demographics-2026-1[01]\.json/.test(u)), 'não pede demografia de out/nov');
@@ -93,7 +101,7 @@ test('painel: sem 404 esperados com catálogo; com catálogo ausente/inválido/v
   assert.ok(bom.pedidos.some(u => /catalogo\.json/.test(u)));
   await bom.context.close();
   for (const [rotulo, catalogo] of [['404', null], ['inválido', '{nao json'], ['esquema desconhecido', {schema_version: 99}]]) {
-    const r = await abrir('index.html?rede=instagram', {catalogo, relogio: doDia()});
+    const r = await detalhes({catalogo, relogio: doDia()});
     await r.page.waitForSelector('.stat-card');
     assert.ok(r.pedidos.some(u => /demographics-2026-1[01]\.json/.test(u)), rotulo + ': volta a pedir como antes');
     assert.deepEqual(r.errors, [], rotulo);

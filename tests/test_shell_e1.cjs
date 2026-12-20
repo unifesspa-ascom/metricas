@@ -25,11 +25,11 @@ test('Todos os destinos do menu estão implementados (Visão geral liberada na E
   assert.deepEqual(NAV.DESTINOS.filter(d => !d.pronto).map(d => d.etapa).sort(), [], 'nenhum destino pendente');
 });
 
-test('index: preserva abas role=tab (#tabs), âncora #strategic-analysis, botão #btnReportNav e link rgi.html', () => {
+test('index: preserva abas role=tab (#tabs), links de análise e relatórios e link rgi.html', () => {
   const html = NAV.html('index');
   assert.match(html, /id="tabs"[^>]*role="tablist"|role="tablist"[^>]*id="tabs"/);
-  assert.match(html, /href="#strategic-analysis"/);
-  assert.match(html, /<button class="nav-item" id="btnReportNav" type="button">/);
+  assert.match(html, /href="analise.html"/);
+  assert.match(html, /href="relatorios.html"/);
   assert.match(html, /href="rgi\.html"/);
 });
 
@@ -38,9 +38,8 @@ test('rgi: links para o painel e página atual marcada com aria-current', () => 
   assert.match(html, /href="index\.html\?rede=facebook"/);
   assert.match(html, /href="index\.html\?rede=instagram"/);
   assert.match(html, /href="rgi\.html" aria-current="page"/);
-  // Ajuste da E6: destinos que dependem do painel viram links para ele (e ativam a função lá)
-  assert.match(html, /href="index\.html#strategic-analysis"/);
-  assert.match(html, /href="index\.html\?acao=relatorios"/);
+  assert.match(html, /href="analise\.html"/);
+  assert.match(html, /href="relatorios\.html"/);
   assert.ok(!/btnReportNav/.test(html), 'o botão de ação existe só no painel');
 });
 
@@ -54,11 +53,11 @@ test('páginas: botão de menu acessível, aside .app-nav, scripts e CSS com o t
     for (const name of ['shell.css', 'painel.css', 'navegacao.js']) {
       const u = [...h.matchAll(/(?:src|href)="([^"]*)"/g)].map(m => m[1]).filter(x => x.split('?')[0].endsWith(name));
       assert.equal(u.length, 1, f + ' ' + name);
-      assert.ok(u[0].endsWith('?v=' + (name === 'navegacao.js' ? 'e3-visao-geral' : TOKEN)), f + ' ' + u[0]);
+      assert.ok(u[0].endsWith('?v=' + (name === 'navegacao.js' ? 'areas-1' : TOKEN)), f + ' ' + u[0]);
     }
   }
   const idx = read('index.html');
-  assert.ok(/interface\/app\.js\?v=e3-r2/.test(idx));
+  assert.ok(/interface\/app\.js\?v=areas-1/.test(idx));
   assert.ok(idx.indexOf('navegacao.js') < idx.indexOf('interface/app.js'), 'navegacao.js precisa carregar antes de app.js (cria #tabs)');
   assert.ok(/strategy\.css\?v=e1-shell/.test(idx) && /rgi\.css\?v=rgi-contraste/.test(read('rgi.html')));
 });

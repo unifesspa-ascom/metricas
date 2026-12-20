@@ -17,12 +17,12 @@ test('scripts and styles changed by the temporal cut are loaded with the new cac
     for (const name of names) {
       const found = refs(file, name);
       assert.ok(found.length >= 1, file + ' ' + name);
-      for (const url of found) assert.ok(url.endsWith('?v=' + TOKEN), file + ' ' + url);
+      for (const url of found) assert.ok(url.endsWith('?v=' + (name==='exports.js'?'areas-1':TOKEN)), file + ' ' + url);
     }
 });
 
 test('every local script/stylesheet referenced by the pages exists', () => {
-  for (const file of ['index.html', 'rgi.html', 'historico/index.html'])
+  for (const file of ['index.html', 'rgi.html', 'historico/index.html','analise.html','relatorios.html'])
     for (const m of html(file).matchAll(/(?:src|href)="([^":]+\.(?:js|css))(?:\?[^"]*)?"/g))
       assert.ok(fs.existsSync(path.join(root, path.dirname(file), m[1])), file + ' ' + m[1]);
 });
