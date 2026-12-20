@@ -219,9 +219,6 @@ test('matriz de cobertura histórica e ocorrências são exibidas com texto aces
   await context.close();
 });
 
-// O contador do menu só existe quando há alertas: a ausência do elemento equivale a zero (nunca esperar por ele).
-const alertasNo = async page => { const el = await page.$('.nav-badge'); return el ? Number(await el.textContent()) : 0; };
-
 test('catálogo corrompido ou com JSON inválido de fonte não quebra a página e vira falha apenas da fonte afetada', {skip}, async () => {
   const quebrar = c => { c.arquivos.find(a => a.caminho === 'dados/posts.json').json_valido = false; return c; };
   // Referência estável: mesmo catálogo e relógio, sem a corrupção. A quantidade de alertas reais varia com os dados
