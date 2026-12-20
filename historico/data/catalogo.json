@@ -399,6 +399,42 @@
    "bytes": 1419,
    "caminho": "dados/contas.json",
    "campo_data": "observations[-1].captured_at",
+   "coleta": {
+    "data": "2026-12-20",
+    "origem": "derivada",
+    "redes": {
+     "facebook": {
+      "esperados": 7,
+      "observados": 1,
+      "problemas": {
+       "sem_registro": [
+        "page_daily_follows_unique",
+        "page_daily_unfollows_unique",
+        "page_media_view",
+        "page_total_media_view_unique",
+        "page_post_engagements",
+        "page_views_total"
+       ]
+      },
+      "status": "no_data_available"
+     },
+     "instagram": {
+      "esperados": 6,
+      "observados": 1,
+      "problemas": {
+       "sem_registro": [
+        "reach",
+        "views",
+        "accounts_engaged",
+        "profile_links_taps",
+        "total_interactions"
+       ]
+      },
+      "status": "no_data_available"
+     }
+    },
+    "status": "no_data_available"
+   },
    "coletado_em": "2026-12-20T17:58:02Z",
    "estrutura": {
     "problemas": [],
@@ -939,7 +975,7 @@
  },
  "execucoes": {
   "disponivel": true,
-  "obtido_em": "2026-12-20T19:39:56Z",
+  "obtido_em": "2026-12-20T19:49:17Z",
   "workflows": {
    "audit-social-sources.yml": {
     "cadencia": {
@@ -1254,11 +1290,11 @@
   }
  },
  "fuso": "America/Sao_Paulo",
- "gerado_em": "2026-12-20T19:39:56Z",
+ "gerado_em": "2026-12-20T19:49:17Z",
  "schema_version": 1,
  "supabase": {
   "disponivel": true,
-  "obtido_em": "2026-12-20T19:39:56Z",
+  "obtido_em": "2026-12-20T19:49:17Z",
   "tabelas": {
    "metricas_facebook_stories_resumos": {
     "linhas": 1,
