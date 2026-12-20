@@ -309,3 +309,30 @@ E0 (concluída) → **E1 Shell** → **E2 Filtros** → **E6 Status das coletas 
 
 ### 22.3 Escopo e entrega da E1 (implementada)
 Shell com identidade do Clipping, cabeçalho e conteúdo em largura total, menu lateral rente à borda, menu recolhível no celular (botão hambúrguer, teclado), registro de navegação com os sete destinos aprovados (Visão geral e Status das coletas ficam **ocultos** até as etapas E3/E6 — sem páginas vazias), sem alterar dados, fórmulas, RGI, Supabase, coletores ou rotinas. Detalhes em `docs/modernizacao/E1-SHELL.md`.
+
+---
+
+## Atualização do programa — 20/12/2026 (pós-integração de #46, #59 e #60)
+
+**Publicado em produção (GitHub Pages, `main` em `3f2abd2`):**
+
+| Etapa | Situação |
+|---|---|
+| E1 Shell e navegação lateral | Concluída |
+| E2 Filtros e períodos | Concluída |
+| E3 Visão geral como página inicial | Concluída (PR #46) |
+| Análise estratégica e Relatórios como páginas independentes, com configuração, seleção de conteúdo e pré-visualização A4 antes de imprimir | Concluída (PR #59) |
+| E4 Facebook e Instagram em cinco abas (Resumo, Formatos, Publicações em destaque, Stories, Audiência), componentes compartilhados, exportação com escopo explícito, fontes independentes | Concluída (PR #60) |
+| E6 Status das coletas e RGI | Concluídas (PRs anteriores) |
+
+Validação em produção em 20/12/2026 (desktop 1366 px e celular 390 px, dados reais): axe 0 violações nas páginas e abas verificadas; CSV e XLSX de Stories com escopo e formato corretos; PDF do relatório gerado; nenhuma impressão automática.
+
+**Mantido como estava:** integração institucional desativada (branch `claude/entrega2-integracao-institucional`, sem PR); backup desligado (PR #55 aberto, repositório privado `metricas-backup` com workflows desabilitados); coleta de stories a cada 3 h; PR #44 sem merge; sem importação histórica; Supabase sem alterações.
+
+**Falta para o encerramento definitivo:**
+1. Backup: gerar a chave `age` (offline), confirmar limite de cobrança US$ 0, criar login de backup, registrar segredos, executar manualmente a primeira rotina e o teste de recuperação; só então mesclar #55 e habilitar agendamentos.
+2. Integração institucional: atualizar a branch da Entrega 2 com a `main`, decidir pela ativação (`habilitado`), e só depois autorizar a importação histórica.
+3. Decisão sobre o PR #44.
+4. E5 e E7 (não iniciadas, por decisão do programa).
+5. Pendências operacionais observadas: Status mostra 5 de 15 fontes em atenção (por exemplo, atraso nos Stories do Instagram, a investigar nas Actions); monitoramento do consumo da Graph API (lembretes em 21 e 25/12).
+6. Encerramento: limpeza das branches integradas (mantidas até a conclusão, conforme instrução) e revisão final da documentação.
