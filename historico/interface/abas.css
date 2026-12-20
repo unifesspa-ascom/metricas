@@ -1,0 +1,7 @@
+/* Abas compartilhadas (E4 + Análise estratégica): um só visual para o painel das redes e as páginas de análise. */
+.metrics-shell .ui-abas{display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}
+.metrics-shell .ui-aba{flex:none;font:700 13px var(--font,inherit);color:var(--ink,#17251d);background:var(--surface,#fff);border:1px solid #d4dcd6;border-radius:10px;padding:10px 13px;min-height:42px;cursor:pointer;white-space:nowrap}
+.metrics-shell .ui-aba:hover{background:#f3f6fe;border-color:#648afa}
+.metrics-shell .ui-aba.on,.metrics-shell .ui-aba[aria-selected=true],.metrics-shell .ui-aba[aria-pressed=true]{background:#eaf0ff;color:#143eb2;border-color:#2155fc}
+.metrics-shell .ui-aba:focus-visible{outline:3px solid #1d4ed8;outline-offset:2px}
+@media (max-width:640px){.metrics-shell .ui-aba{padding:9px 11px}}

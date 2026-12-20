@@ -80,7 +80,8 @@ function iniciar(win,doc){
   const legacy=params.get('acao')==='relatorios'?'relatorios':win.location.hash==='#strategic-analysis'?'analise':null;
   if(legacy){
    params.delete('acao');
-   win.location.replace(legacy+'.html'+(params.size?'?'+params:''));
+   const resto=params.toString();   // compatível com navegadores sem URLSearchParams.size
+   win.location.replace(legacy+'.html'+(resto?'?'+resto:''));
    return;
   }
  }

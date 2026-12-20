@@ -13,10 +13,11 @@ test('index.html carrega visao-geral.js antes do app.js e todos os arquivos alte
   // E3 r2: arquivos alterados na segunda rodada usam o token e3-r2; navegacao.js e accounts.js seguem com o da primeira rodada.
   for (const f of ['visao-geral.js', 'visao-geral.css', 'filtros.css', 'periodos.js'])
     assert.match(h, new RegExp('interface/' + f.replace('.', '\\.') + '\\?v=e3-r2'), f);
+  // E4: accounts.js ganhou região rolável focável (acessibilidade) e passou ao token e4-1.
   for (const f of ['accounts.js'])
-    assert.match(h, new RegExp('interface/' + f.replace('.', '\\.') + '\\?v=' + TOKEN), f);
-  for (const p of ['index.html','rgi.html','status.html','analise.html','relatorios.html']) assert.match(read(p), /interface\/navegacao\.js\?v=areas-1/,p);
-  for (const p of ['index.html','analise.html','relatorios.html']) assert.match(read(p), /interface\/app\.js\?v=areas-1/,p);
+    assert.match(h, new RegExp('interface/' + f.replace('.', '\\.') + '\\?v=e4-1'), f);
+  for (const p of ['index.html','rgi.html','status.html','analise.html','relatorios.html']) assert.ok(read(p).includes('interface/navegacao.js?v=' + require('./tokens_cache.cjs')['navegacao.js']),p);
+  for (const p of ['index.html','analise.html','relatorios.html']) assert.ok(read(p).includes('interface/app.js?v=' + require('./tokens_cache.cjs')['app.js']),p);
   assert.ok(fs.existsSync(path.join(__dirname, '..', 'historico/interface/visao-geral.css')));
 });
 
@@ -32,7 +33,7 @@ test('menu: Visão geral é o primeiro destino, no grupo Navegação, nas três 
 
 test('app.js: regra de página inicial (D1) e URLs antigas preservadas no código de roteamento', () => {
   const js = read('historico/interface/app.js');
-  assert.match(js, /query\.get\('vista'\)==='visao-geral'\|\|\(!\[\.\.\.query\.keys\(\)\]\.length&&location\.hash!=='#strategic-analysis'\)/);
+  assert.match(js, /query\.get\('vista'\)==='visao-geral'\|\|\(!\[\.\.\.query\.keys\(\)\]\.length&&location\.hash!=='#strategic-analysis'&&location\.hash!=='#audience'\)/);   // E4: #audience abre a Audiência da rede, não a Visão geral
   assert.match(js, /\?vista=visao-geral/); assert.match(js, /if\(state\.view==='geral'&&!requestedReport\)/);
 });
 

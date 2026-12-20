@@ -72,7 +72,7 @@ function mount(){
    const table=el('table','account-table'),thead=el('thead'),tr=el('tr');
    for(const name of ['Publicado em','ID Meta','Taxa de abandono','Tempo médio assistido'])tr.append(el('th','',name));thead.append(tr);table.append(thead);
    const tb=el('tbody');for(const r of s.reels){const row=el('tr');for(const v of [date(r.date),r.id,r.skip_rate==null?'n/d':fmt(r.skip_rate)+'%',r.average_watch_time_reported||'n/d'])row.append(el('td','',v));tb.append(row);}table.append(tb);
-   const scroll=el('div','account-scroll');scroll.append(table);details.append(el('p','method-note','Supermetrics · somente reels com métrica recuperada; tempo no formato retornado pela fonte. Não representa todos os reels.'),scroll);target.append(details);
+   const scroll=el('div','account-scroll');scroll.tabIndex=0;scroll.setAttribute('role','region');scroll.setAttribute('aria-label','Reels com métrica recuperada');scroll.append(table);details.append(el('p','method-note','Supermetrics · somente reels com métrica recuperada; tempo no formato retornado pela fonte. Não representa todos os reels.'),scroll);target.append(details);
   }
   if(net==='instagram'){
    const rows=collabRows(collabs,range(year,q,month));
@@ -90,7 +90,7 @@ function mount(){
      for(const value of values)row.append(el('td','',value));
      const td=el('td'),link=el('a','','Abrir');link.href=r.url;link.target='_blank';link.rel='noopener noreferrer';td.append(link);row.append(td);body.append(row);
     }
-    table.append(body);const scroll=el('div','account-scroll');scroll.append(table);details.append(scroll);section.append(details);
+    table.append(body);const scroll=el('div','account-scroll');scroll.tabIndex=0;scroll.setAttribute('role','region');scroll.setAttribute('aria-label','Colaborações do período');scroll.append(table);details.append(scroll);section.append(details);
    }
    target.append(section);
   }

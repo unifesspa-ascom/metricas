@@ -1,0 +1,9 @@
+/* E4 — páginas das redes em abas. Mesmo padrão visual das abas da Análise estratégica (botões brancos, borda #d4dcd6, ativa em azul). */
+/* Visual das abas: abas.css (compartilhado com a Análise estratégica). */
+.metrics-shell .rede-abas{margin:4px 0 16px;padding-bottom:2px}
+.metrics-shell .rede-painel:focus{outline:none}
+.metrics-shell .rede-painel>.panel+.panel,.metrics-shell .rede-painel>.panel+.method-note{margin-top:16px}
+/* Evolução da conta só no Resumo; Perfil do público só na Audiência (as seções continuam sendo montadas por accounts.js e audience.js). */
+body[data-view="overview"]:not([data-aba="resumo"]) #account-metrics{display:none}
+body[data-view="overview"]:not([data-aba="audiencia"]) #audience{display:none}
+.metrics-shell .filtro-suspenso{margin:0 0 14px;padding:10px 12px;border:1px solid #d4dcd6;border-left:4px solid #1d4ed8;border-radius:10px;background:#f6f8ff}

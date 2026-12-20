@@ -74,6 +74,7 @@ let data = [],
   stories = {},
   aud = [],
   audDate = "",
+  audState = "carregando",
   years = [],
   sourceWarning = "";
 const $ = (s) => document.querySelector(s),
@@ -371,7 +372,9 @@ function panel(n, t) {
         ),
       );
   if (t === 2)
-    html = "<p>Publicações por formato</p>" + bars(group(r, (x) => x[5]));
+    html =
+      "<p>Publicações por formato</p>" +
+      bars(dashboard.contarRotulos(r.map((x) => x[5])));
   if (t === 3) {
     let f = r.filter((x) => x[8] != null);
     html =
@@ -404,8 +407,11 @@ function panel(n, t) {
       "<small>Os horários mostram quando a Ascom publicou. Horários sem fuso confirmado ficam de fora. A frequência sozinha não indica o melhor horário.</small>";
   }
   if (t === 4)
-    html = !aud[n]?.length
-      ? "<p>Audiência indisponível.</p>"
+    html =
+      audState === "carregando"
+        ? "<p>Carregando audiência…</p>"
+        : !aud[n]?.length
+      ? "<p>Audiência indisponível no momento. As demais abas não são afetadas e nenhum valor é substituído por zero.</p>"
       : "<p>Principais cidades do público · " +
         date(audDate) +
         "</p>" +
@@ -554,6 +560,10 @@ function render() {
   main
     .querySelectorAll(".analysis-tabs button,.flex button:not(#pager button)")
     .forEach((b) => b.setAttribute("aria-pressed", b.classList.contains("on")));
+  main.querySelectorAll(".analysis-tabs").forEach((c) => {
+    c.classList.add("ui-abas");
+    c.querySelectorAll("button").forEach((b) => b.classList.add("ui-aba"));
+  });
   if (!rep && span !== 12 && tab === 0) {
     const details = document.createElement("details");
     details.className = "details";
@@ -1020,9 +1030,7 @@ function preferences() {
 }
 async function init() {
   const source = dashboard.createSource();
-  const audience = fetch("historico/data/metricool-audience.json")
-    .then((r) => (r.ok ? r.json() : null))
-    .catch(() => null);
+  const audience = AUDIENCIA.carregar(new URL("historico/data/metricool-audience.json", location.href));
   const base = await source.base;
   let bundle;
   try {
@@ -1030,15 +1038,6 @@ async function init() {
   } catch {
     bundle = base;
     sourceWarning = "Publicações do Instagram indisponíveis.";
-  }
-  const snapshot = await audience;
-  if (/^\d{4}-\d\d-\d\d$/.test(snapshot?.collectedOn)) {
-    audDate = snapshot.collectedOn;
-    aud = names.map((n) =>
-      (snapshot.networks?.[n.toLowerCase()]?.cities || [])
-        .filter((v) => typeof v?.[0] === "string" && Number.isFinite(v[1]))
-        .slice(0, 5),
-    );
   }
   manifest = bundle.manifest;
   years = [
@@ -1072,7 +1071,7 @@ async function init() {
         dashboard.metricValue(row, "views"),
         dashboard.metricValue(row, "shares"),
         null,
-        dashboard.FORMAT[row.format] || "Sem classificação",
+        dashboard.formatLabel(row.format),
         String(row.title || "")
           .replace(/\s+/g, " ")
           .slice(0, 100),
@@ -1098,6 +1097,15 @@ async function init() {
     ]);
   }
   render();
+  // A audiência carrega à parte: a demora ou a falha dela nunca atrasa a Análise, os Relatórios ou as demais abas.
+  audience.then((snapshot) => {
+    if (snapshot) {
+      audDate = snapshot.collectedOn;
+      aud = names.map((n) => AUDIENCIA.cidades(snapshot, n, 5));
+    }
+    audState = snapshot ? "ok" : "indisponivel";
+    if (!report && tab === 4) render();
+  });
 }
 init().catch((error) => {
   console.error(error);
