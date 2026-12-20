@@ -27,7 +27,18 @@ Filtros da E2 (ano, tipo, trimestre, mês, formato, comparação) e sessão de f
 ## Compatibilidade com a Entrega 2 institucional
 Mesclagem de teste da branch `claude/entrega2-integracao-institucional` sobre a E4: sem conflitos, 334 testes Node e testes Python do exportador verdes. O módulo institucional segue **desligado** (`habilitado = false`, não carregado em `index.html`). Pontos de encaixe futuros: selo "institucional" por indicador nos cartões do Resumo e conciliação por `INSTITUCIONAL.conciliar`; incluir `institucional-publico.json` no catálogo antes de ligar (sem 404).
 
+## Correções da revisão do Codex (commit `b47d847`)
+- **`#audience`:** é consumido na leitura, removido da URL (vira `aba=audiencia`) e não persiste ao voltar ao Resumo e recarregar. `index.html#audience` abre a Audiência (não a Visão geral) na rede lembrada na sessão, ou Facebook.
+- **Stories e filtros incompatíveis:** Instagram T2/2025 + Reel + Stories mostra os 752 registros. Ao entrar em Stories (formato diferente de Story/todos, ou só colaborações) ou em Publicações em destaque (formato Story), o filtro é **suspenso**, um aviso explica e o filtro **volta** ao sair da aba. A URL e a sessão guardam a escolha do usuário; escolha nova feita dentro da aba prevalece; trocar de rede restaura antes de decidir. Testado nas duas redes, em 3 períodos e em todos os formatos.
+
+## Componentes compartilhados com a Análise (commit `f6c0e78`, para revisão conjunta)
+- `audiencia.js`: carga única, validação e normalização do retrato de audiência, usada por `audience.js` (análise individual por rede) e `areas.js` (comparação entre redes).
+- `abas.css`: visual único das abas (`ui-abas`/`ui-aba`) nas redes e na Análise.
+- `app.js`: `formatLabel`, `contarRotulos`, `resumoPorFormato` (sem soma entre formatos; n/d ≠ zero) usados pela aba Formatos e por `areas.js`.
+A apresentação continua distinta: redes = leitura de uma rede; Análise = comparação entre redes.
+
 ## Conflitos de integração e propostas para o PR #59 (Codex)
+(Itens 4 a 6 abaixo foram atendidos no commit de componentes compartilhados.)
 1. **Token de cache do `app.js`.** `areas-1` está fixado em três testes e em `analise.html`/`relatorios.html`. A E4 usa `e4-1` nos mesmos arquivos; quem integrar depois precisa reconciliar. *Proposta:* um único token compartilhado (constante lida pelos testes) em vez de valores repetidos.
 2. **`app.js` é tocado pelos dois PRs** (`createSource`, `render`, `syncURL`). A E4 foi feita sobre o head do #59, sem conflito hoje; se o #59 mudar `app.js` de novo, avisar para rebasear a E4.
 3. **`URLSearchParams.size` em `navegacao.js` (redirecionamento dos atalhos antigos).** Não existe em navegadores mais antigos (Safari < 17, Chrome < 113): `params.size?` seria `undefined` e o filtro iria perdido. *Proposta:* `String(params)` ou `[...params].length`.
