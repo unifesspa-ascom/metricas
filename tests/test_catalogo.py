@@ -310,3 +310,43 @@ class PublicacaoNoAmbientePublicado(unittest.TestCase):
         self.assertIn("continue-on-error: true", txt)
         self.assertIn("refs/heads/main", txt)
         self.assertIn("!historico/data/catalogo.json", txt)   # evita ciclo de commits
+
+
+class CoberturaContas(unittest.TestCase):
+    """Completude da última observação de conta: a atualidade do arquivo não prova Insights coletados."""
+    OBS = {"date": "2026-12-20", "networks": {"facebook": {"followers_count": 1, "insights": {}}, "instagram": {"followers_count": 2, "insights": {}}}}
+
+    def test_itens_esperados_espelham_o_coletor(self):
+        import account_observations as ao
+        self.assertEqual(g.CONTAS_ESPERADAS["facebook"], ao.FB_METRICS)
+        self.assertEqual(g.CONTAS_ESPERADAS["instagram"], ao.IG_METRICS)
+
+    def test_observacao_anterior_so_com_seguidores_nao_e_completa(self):
+        c = g.relatorio_coleta("dados/contas.json", {"observations": [self.OBS]})
+        self.assertEqual(c["status"], "no_data_available")
+        self.assertEqual(c["origem"], "derivada")
+        self.assertEqual((c["redes"]["facebook"]["observados"], c["redes"]["facebook"]["esperados"]), (1, 7))
+        self.assertEqual(list(c["redes"]["instagram"]["problemas"]), ["sem_registro"])
+
+    def test_cobertura_registrada_e_motivos_por_metrica(self):
+        obs = {"date": "2026-12-21", "collection": {"status": "partial"}, "networks": {
+            "facebook": {"followers_count": 1, "insights": {"page_media_view": {"value": 0, "end_time": "2026-12-21T08:00:00+00:00"}},
+                         "coverage": {"page_views_total": {"status": "insufficient_permission", "reason": "meta_10"},
+                                      "page_post_engagements": {"status": "no_data_available", "reason": "empty_data"}}},
+            "instagram": {"followers_count": 2, "insights": {m: {"value": 0} for m in g.CONTAS_ESPERADAS["instagram"]}}}}
+        c = g.relatorio_coleta("dados/contas.json", {"observations": [self.OBS, obs]})
+        self.assertEqual((c["status"], c["origem"], c["data"]), ("partial", "registrada", "2026-12-21"))
+        fb = c["redes"]["facebook"]
+        self.assertEqual(fb["status"], "partial")
+        self.assertEqual(fb["problemas"]["insufficient_permission"], ["page_views_total"])
+        self.assertEqual(fb["problemas"]["no_data_available"], ["page_post_engagements"])
+        self.assertEqual(fb["problemas"]["sem_registro"][0], "page_daily_follows_unique")   # sem motivo gravado
+        self.assertEqual(c["redes"]["instagram"]["status"], "complete")      # zeros legítimos contam como coletados
+        self.assertNotIn("reason", json.dumps(c))                            # motivos livres não vão para o catálogo
+
+    def test_coleta_completa_e_ausencia_de_observacoes(self):
+        ins = {"facebook": {"followers_count": 1, "insights": {m: {"value": 1, "end_time": "x"} for m in g.CONTAS_ESPERADAS["facebook"]}},
+               "instagram": {"followers_count": 1, "insights": {m: {"value": 1} for m in g.CONTAS_ESPERADAS["instagram"]}}}
+        self.assertEqual(g.relatorio_coleta("dados/contas.json", {"observations": [{"date": "d", "networks": ins}]})["status"], "complete")
+        self.assertIsNone(g.relatorio_coleta("dados/contas.json", {"observations": []}))
+        self.assertIsNone(g.relatorio_coleta("dados/outro.json", {"observations": [self.OBS]}))

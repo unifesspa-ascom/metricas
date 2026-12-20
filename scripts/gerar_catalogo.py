@@ -109,8 +109,63 @@ def contar_registros(dados):
     return None
 
 
+# Itens esperados por observação de conta (seguidores + Insights). Espelha scripts/account_observations.py;
+# tests/test_catalogo.py confere que as listas não divergem.
+CONTAS_ESPERADAS = {
+    "facebook": ("page_daily_follows_unique", "page_daily_unfollows_unique", "page_media_view",
+                 "page_total_media_view_unique", "page_post_engagements", "page_views_total"),
+    "instagram": ("reach", "views", "accounts_engaged", "profile_links_taps", "total_interactions"),
+}
+CONTAS_PROBLEMAS = ("no_data_available", "unsupported_metric", "insufficient_permission", "validation_error", "communication_failure")
+
+
+def cobertura_contas(dados):
+    """Completude da última observação de conta, só com contagens, códigos fixos e nomes de métricas.
+
+    Observações novas trazem a cobertura gravada pelo coletor; as anteriores (só seguidores) não registram
+    o motivo, então a completude é derivada dos Insights ausentes e o motivo fica como "sem_registro".
+    Ausência nunca é tratada como valor: apenas contada como item não coletado."""
+    obs = dados.get("observations") if isinstance(dados, dict) else None
+    if not isinstance(obs, list) or not obs or not isinstance(obs[-1], dict):
+        return None
+    ultima = obs[-1]
+    redes_obs = ultima.get("networks") if isinstance(ultima.get("networks"), dict) else {}
+    redes, algum_completo = {}, False
+    for rede, metricas in CONTAS_ESPERADAS.items():
+        r = redes_obs.get(rede) if isinstance(redes_obs.get(rede), dict) else {}
+        insights = r.get("insights") if isinstance(r.get("insights"), dict) else {}
+        cobertura = r.get("coverage") if isinstance(r.get("coverage"), dict) else None
+        problemas = {}
+        for chave in ("followers_count", *metricas):
+            presente = ("followers_count" in r) if chave == "followers_count" else chave in insights
+            if presente:
+                continue
+            estado = cobertura.get(chave, {}) if cobertura else {}
+            codigo = estado.get("status") if estado.get("status") in CONTAS_PROBLEMAS else "sem_registro"
+            problemas.setdefault(codigo, []).append(chave)
+        esperados = 1 + len(metricas)
+        observados = esperados - sum(len(v) for v in problemas.values())
+        if observados == esperados:
+            estado_rede = "complete"
+        elif insights:
+            estado_rede = "partial"
+        else:
+            estado_rede = "no_data_available"
+        algum_completo = algum_completo or estado_rede in ("complete", "partial")
+        redes[rede] = {"status": estado_rede, "observados": observados, "esperados": esperados, "problemas": problemas}
+    if all(v["status"] == "complete" for v in redes.values()):
+        status = "complete"
+    elif algum_completo:
+        status = "partial"
+    else:
+        status = "no_data_available"
+    return {"status": status, "data": ultima.get("date"), "origem": "registrada" if isinstance(ultima.get("collection"), dict) else "derivada", "redes": redes}
+
+
 def relatorio_coleta(nome, dados):
-    """Resultado da última execução registrada no próprio arquivo (apenas stories)."""
+    """Resultado da última execução registrada no próprio arquivo (stories) ou cobertura das contas."""
+    if nome == "dados/contas.json":
+        return cobertura_contas(dados)
     if nome == "dados/stories.json" and isinstance(dados, dict):
         runs = dados.get("runs")
         if isinstance(runs, list) and runs and isinstance(runs[-1], dict):
