@@ -162,18 +162,18 @@ test('axe WCAG 2.2 AA nas cinco páginas com menu aberto no celular', {skip: ski
   }
 });
 
-test('Análise separada, seis abas e montagem sem impressão automática', {skip}, async () => {
+test('Análise separada, sete abas e montagem sem impressão automática', {skip}, async () => {
   const {context,page,errors}=await abrir('index.html?rede=instagram&ano=2025&tipo=ano');
   try{
     assert.equal(await page.locator('#strategic-analysis').count(),0);
     await page.addInitScript(()=>{window.impressoes=0;window.print=()=>window.impressoes++});
     await page.click('a[href="analise.html"]');
     await page.waitForSelector('.kpis');
-    assert.equal(await page.locator('.analysis-tabs button').count(),6);
+    assert.equal(await page.locator('.analysis-tabs button').count(),7);
     assert.equal(await page.getByLabel('Ano',{exact:true}).inputValue(),'2025');
     const counts=await page.locator('.net .kpis div:first-child b').allTextContents();
     assert.deepEqual(counts,['527','815']);
-    for (let i=1;i<6;i++){
+    for (let i=1;i<7;i++){
       await page.locator('.analysis-tabs button').nth(i).click();
       assert.equal(await page.locator('.net').count(),2);
       assert.equal(await page.locator('.analysis-tabs button').nth(i).getAttribute('aria-pressed'),'true');
@@ -221,4 +221,20 @@ test('áreas independentes em celular e desktop respeitam largura e contraste', 
       }
     }finally{await context.close()}
   }
+});
+
+test('Stories do Instagram mantêm contagem, respostas e cobertura ao montar relatório', {skip}, async () => {
+  const {context,page,errors} = await abrir('analise.html?ano=2026&tipo=trimestre&tri=3&rede=instagram&aba=stories',390);
+  try {
+    assert.equal(await page.locator('.story-lead .big').innerText(), '425');
+    assert.equal(await page.locator('[data-metric="replies"] b').innerText(), '5');
+    assert.equal(await page.locator('[data-metric="replies"] .ratio').innerText(), '425/425');
+    await page.getByRole('button',{name:'Montar relatório'}).click();
+    await page.waitForSelector('.report-page');
+    assert.match(await page.locator('#transcript').textContent(), /Respostas\s*[^\d]*5\D*425\/425/);
+    await page.reload();
+    await page.waitForSelector('.report-page');
+    assert.match(await page.locator('#transcript').textContent(), /Stories observados\D*425/);
+    assert.deepEqual(errors,[]);
+  } finally { await context.close(); }
 });

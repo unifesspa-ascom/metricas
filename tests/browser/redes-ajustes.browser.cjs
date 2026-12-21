@@ -263,3 +263,25 @@ test('axe WCAG 2.2 AA com Montserrat: abas Stories e Audiência (desktop e celul
     assert.deepEqual(errors, []); await context.close();
   }
 });
+
+test('Análise e planilha do relatório mantêm o recorte de Reels, sem filtrar Stories', {skip}, async () => {
+  const {context,page,errors} = await abrir('analise.html?ano=2026&tipo=trimestre&tri=3&rede=instagram&formato=reel',{montserrat:true});
+  try {
+    const feed = num(await page.locator('.kpis div:first-child b').innerText());
+    const saves = num(await page.locator('[data-metric="saved"] b').innerText());
+    assert.ok(feed > 0);
+    await page.getByRole('button',{name:'Montar relatório'}).click();
+    await page.waitForSelector('.report-page');
+    await page.getByLabel('Modelo',{exact:true}).selectOption('2');
+    const [file] = await Promise.all([page.waitForEvent('download'),page.getByText('Excel',{exact:true}).click()]);
+    const wb = xlsxPlanilhas(fs.readFileSync(await file.path()));
+    assert.deepEqual(Object.keys(wb),['Instagram']);
+    const campo = key => wb.Instagram.find(r=>r[0]===key)?.[1];
+    assert.match(campo('Formato do feed'),/reel/i);
+    assert.equal(num(campo('Publicações')),feed);
+    assert.equal(num(campo('Salvamentos')),saves);
+    assert.equal(num(campo('Stories observados')),425);
+    assert.equal(num(campo('Respostas')),5);
+    assert.deepEqual(errors,[]);
+  } finally { await context.close(); }
+});
