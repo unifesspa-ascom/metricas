@@ -318,6 +318,20 @@ class CatalogoPublicacao(unittest.TestCase):
         d = self.gerar(); art = self.artefato(d)
         self.avancar("historico/data/metricool-d.json", '{"novo": 1}')
         r, out = self.cli(art); self.assertEqual((r.returncode, out), (0, {"resultado": "publicado"})); self.assertIn("novos_apos_geracao: historico/data/metricool-d.json", r.stdout)
+    def test_same_size_content_change_after_generation_is_not_published_as_current(self):
+        d = self.gerar(); art = self.artefato(d); head = git(self.bare, "rev-parse", "HEAD")
+        antes = self.ARQ["dados/metricas.json"]; novo = json.dumps({"a": 2})
+        self.assertEqual(len(json.dumps(antes)), len(novo))   # mesmo tamanho em bytes, conteudo diferente
+        self.avancar("dados/metricas.json", novo, "mudanca de mesmo tamanho")
+        r, out = self.cli(art)
+        self.assertEqual((r.returncode, out), (0, {"resultado": "obsoleto"})); self.assertIn("evidencia_desatualizada", r.stdout)
+        self.assertEqual(self.remoto()["gerado_em"], "2026-12-20T10:00:00Z")
+        # a geracao seguinte (sobre a main atual) publica normalmente
+        git(self.repo, "pull", "-q", "origin", "main")
+        r, out = self.cli(self.artefato(self.gerar("2026-12-20T18:00:00Z", 2))); self.assertEqual((r.returncode, out), (0, {"resultado": "publicado"}))
+    def test_content_change_with_different_size_is_also_discarded(self):
+        art = self.artefato(self.gerar()); self.avancar("dados/posts.json", '{"atualizado": "2026-12-21", "facebook": [1], "instagram": []}')
+        r, out = self.cli(art); self.assertEqual((r.returncode, out), (0, {"resultado": "obsoleto"}))
     def test_file_removed_after_generation_is_tolerated_and_not_permanent(self):
         d = self.gerar(); art = self.artefato(d)
         self.avancar("historico/data/metricool-c.json", remover=True, msg="remocao legitima")

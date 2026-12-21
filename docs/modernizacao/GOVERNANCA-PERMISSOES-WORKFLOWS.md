@@ -75,6 +75,13 @@ catálogo com os `*.json` de `historico/data/` e `dados/` (mesma regra do gerado
 
 `gerar` aplica a mesma verificação antes de enviar o artefato (contra o próprio checkout), então a omissão é detectada nos dois jobs.
 
+**Evidência desatualizada (mesmo tamanho em bytes).** Verificado: na versão `8672d82` uma alteração de conteúdo de mesmo tamanho
+em arquivo listado, feita na main entre a geração e a publicação, passava (a checagem só comparava com o commit de geração) e o
+catálogo publicava metadados antigos como atuais. Corrigido: o publicador compara o **sha do blob** de cada arquivo listado entre
+`base` e a main atual; qualquer diferença (mesmo tamanho ou não) descarta o artefato como `evidencia_desatualizada`
+(`resultado=obsoleto`, job com sucesso, motivo no log), e a geração seguinte — disparada pela própria mudança via `workflow_run`/push
+ou pelo cron de 3 h — publica o catálogo correto. Teste de regressão cobre mudança de mesmo tamanho e de tamanho diferente.
+
 **Procedimento de recuperação.** O bloqueio por inventário nunca é permanente, pois compara com a main *no momento*: (1) abrir o
 log do job `publicar` e ler o código e os caminhos; (2) reexecutar o workflow (`workflow_dispatch`) — o `gerar` regenera o catálogo
 a partir da main atual, que já reflete remoções e adições; (3) se `inventario_omitido` persistir após regenerar, é defeito do

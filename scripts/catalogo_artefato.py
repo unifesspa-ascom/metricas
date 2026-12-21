@@ -188,6 +188,17 @@ def inventario_git(repo, rev):
     return saida
 
 
+def ids(repo, rev, caminhos):
+    """Identificador de conteudo (sha do blob) de cada caminho em rev; ausentes ficam de fora."""
+    if not caminhos:
+        return {}
+    saida = {}
+    for linha in git(repo, "ls-tree", "-r", rev, "--", *sorted(caminhos)).splitlines():
+        meta, _, rel = linha.partition("\t")
+        saida[rel] = meta.split()[2]
+    return saida
+
+
 def blob(repo, rev, rel):
     r = subprocess.run(["git", "cat-file", "blob", rev + ":" + rel], cwd=repo, capture_output=True)
     exige(r.returncode == 0, "inventario_blob")
@@ -213,6 +224,14 @@ def verificar_inventario(doc, repo, base, relatorio=None):
             valido = False
         exige(item["bytes"] == len(bruto) and item["json_valido"] is valido, "inventario_divergente")   # existente, mas invalido/incompleto
         exige(valido or (item.get("registros") is None and item.get("coletado_em") is None), "inventario_divergente")
+    # Evidencia desatualizada: o catalogo descreve o conteudo em `base`. Se algum arquivo listado mudou na main depois da
+    # geracao (comparado pelo sha do blob, nao pelo tamanho: mudancas de mesmo tamanho tambem contam), o catalogo estaria
+    # publicando metadados antigos como atuais. Descarta (a mudanca em si dispara nova geracao; o cron de 3 h tambem).
+    antes, depois = ids(repo, base, listados), ids(repo, "HEAD", listados)
+    alterados = sorted(rel for rel in listados if rel in depois and depois[rel] != antes.get(rel))
+    if relatorio is not None:
+        relatorio["alterados_apos_geracao"] = alterados
+    exige(not alterados, "evidencia_desatualizada")
     if relatorio is not None:
         relatorio.update(novos_apos_geracao=sorted(agora - na_base), removidos_apos_geracao=sorted(set(listados) - agora),
                          omitidos_removidos=sorted(omitidos - agora))
@@ -296,8 +315,8 @@ def main(argv=None):
             try:
                 resultado = publicar(a[1], opcao(a, "--repo", "."), opcao(a, "--base"))
             except ValueError as e:
-                if str(e) == "artefato_obsoleto":
-                    print("catalogo: artefato descartado (artefato_obsoleto): a main ja tem catalogo mais recente; nada foi publicado")
+                if str(e) in ("artefato_obsoleto", "evidencia_desatualizada"):
+                    print("catalogo: artefato descartado (%s): a main tem catalogo mais recente ou arquivos alterados depois da geracao; nada foi publicado" % e)
                     saida(resultado="obsoleto")
                     return 0
                 raise
