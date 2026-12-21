@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gerar chave de recuperação do backup (offline)</title>
+<style>
+ body{font-family:system-ui,sans-serif;max-width:46rem;margin:2rem auto;padding:0 1rem;line-height:1.5;color:#1b1b1b}
+ button{font-size:1rem;padding:.7rem 1.1rem;border-radius:.5rem;border:1px solid #1d4ed8;background:#1d4ed8;color:#fff;cursor:pointer}
+ button.sec{background:#fff;color:#1d4ed8}
+ code,textarea{font-family:ui-monospace,monospace;word-break:break-all}
+ textarea{width:100%;min-height:4rem}
+ .aviso{border-left:4px solid #b45309;background:#fff7ed;padding:.7rem 1rem;margin:1rem 0}
+ .ok{border-left:4px solid #15803d;background:#f0fdf4;padding:.7rem 1rem;margin:1rem 0}
+ [hidden]{display:none}
+</style>
+</head>
+<body>
+<h1>Chave de recuperação do backup</h1>
+<p>Esta página funciona <strong>sem internet</strong> e não envia nada a lugar nenhum: a chave é criada dentro do seu navegador, neste computador.</p>
+<div class="aviso"><strong>Antes de começar:</strong> use um computador de confiança. Se quiser, desconecte da internet antes de clicar em “Gerar”. A <strong>chave secreta</strong> nunca deve ser enviada por e-mail, chat, GitHub ou Drive comum.</div>
+<p><button id="gerar">Gerar chave</button></p>
+<div id="saida" hidden>
+  <h2>1. Chave pública (pode ser compartilhada)</h2>
+  <p>Esta é a única parte que vai para o GitHub (campo “BACKUP_AGE_PUBLIC_KEY”).</p>
+  <textarea id="publica" readonly></textarea>
+  <p><button class="sec" id="copiar">Copiar chave pública</button></p>
+  <h2>2. Chave secreta (guardar com muito cuidado)</h2>
+  <div class="ok">Clique em “Baixar arquivo da chave secreta”. Guarde o arquivo <code>chave-secreta-backup.txt</code> como combinado no roteiro: <strong>duas cópias</strong>, em lugares diferentes, com duas pessoas responsáveis. Sem ela, os backups não podem ser abertos.</div>
+  <p><button id="baixar">Baixar arquivo da chave secreta</button></p>
+  <p><small>Conferência: o código curto abaixo identifica a chave; anote-o junto da guarda para saber que o arquivo certo foi guardado.</small></p>
+  <p>Código de conferência: <code id="codigo"></code></p>
+  <p><small>Depois de baixar e guardar, <strong>feche esta aba</strong>. A chave secreta não fica salva em lugar algum desta página.</small></p>
+</div>
+<script>
+const CH = "qpzry9x8gf2tvdw0s3jn54khce6mua7l";
+function polymod(v){const G=[0x3b6a57b2,0x26508e6d,0x1ea119fa,0x3d4233dd,0x2a1462b3];let c=1;for(const x of v){const b=c>>>25;c=((c&0x1ffffff)<<5)^x;for(let i=0;i<5;i++)if((b>>>i)&1)c^=G[i];}return c>>>0;}
+function hrpExpand(h){const r=[];for(const ch of h)r.push(ch.charCodeAt(0)>>5);r.push(0);for(const ch of h)r.push(ch.charCodeAt(0)&31);return r;}
+function conv(data,from,to){let acc=0,bits=0;const out=[],max=(1<<to)-1;for(const v of data){acc=(acc<<from)|v;bits+=from;while(bits>=to){bits-=to;out.push((acc>>bits)&max);}}if(bits>0)out.push((acc<<(to-bits))&max);return out;}
+function bech32(hrp,bytes){const d=conv(bytes,8,5);const m=polymod([...hrpExpand(hrp),...d,0,0,0,0,0,0])^1;const chk=[];for(let i=0;i<6;i++)chk.push((m>>>(5*(5-i)))&31);return hrp+"1"+[...d,...chk].map(x=>CH[x]).join("");}
+async function sha256hex(b){const h=new Uint8Array(await crypto.subtle.digest("SHA-256",b));return [...h].slice(0,6).map(x=>x.toString(16).padStart(2,"0")).join("");}
+async function criar(){
+  const par=await crypto.subtle.generateKey({name:"X25519"},true,["deriveBits"]);
+  const pub=new Uint8Array(await crypto.subtle.exportKey("raw",par.publicKey));
+  const pk8=new Uint8Array(await crypto.subtle.exportKey("pkcs8",par.privateKey));
+  const priv=pk8.slice(pk8.length-32);
+  return {publica:bech32("age",pub),secreta:bech32("age-secret-key-",priv).toUpperCase(),pub};
+}
+if(typeof window==="undefined"){module.exports={criar,bech32};}else{
+let secreta="";
+document.getElementById("gerar").onclick=async()=>{
+  try{const k=await criar();secreta=k.secreta;
+  document.getElementById("publica").value=k.publica;
+  document.getElementById("codigo").textContent=await sha256hex(k.pub);
+  document.getElementById("saida").hidden=false;document.getElementById("gerar").disabled=true;}
+  catch(e){alert("Este navegador não consegue gerar a chave. Use a versão atual do Chrome, Edge, Firefox ou Safari.");}
+};
+document.getElementById("copiar").onclick=()=>{const t=document.getElementById("publica");t.select();document.execCommand("copy");};
+document.getElementById("baixar").onclick=()=>{
+  const txt="# Chave SECRETA de recuperação do backup institucional (Ascom/Unifesspa)\n# NÃO COMPARTILHE. Guarde duas cópias em lugares diferentes.\n"+secreta+"\n";
+  const a=document.createElement("a");a.href="data:text/plain;charset=utf-8,"+encodeURIComponent(txt);a.download="chave-secreta-backup.txt";document.body.appendChild(a);a.click();a.remove();
+};
+}
+</script>
+</body>
+</html>
