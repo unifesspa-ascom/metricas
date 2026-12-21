@@ -309,7 +309,7 @@ class PublicacaoNoAmbientePublicado(unittest.TestCase):
         self.assertNotIn("secrets.", txt)                    # sem tokens pessoais nem credenciais administrativas
         self.assertNotRegex(txt, r"\bPAT\b")
         self.assertIn("scripts/verificar_publicacao.py", txt)
-        self.assertIn("publicado == 'sim'", txt)
+        self.assertIn("resultado == 'publicado'", txt)
         self.assertIn("continue-on-error: true", txt)
         self.assertIn("refs/heads/main", txt)
         self.assertIn("!historico/data/catalogo.json", txt)   # evita ciclo de commits

@@ -8,7 +8,11 @@ Se um catalogo atual e informado, o artefato nao pode ser mais antigo nem muito 
 publicar: a cada tentativa busca a main, valida o artefato contra o catalogo dela, descarta artefato obsoleto, commita somente
 historico/data/catalogo.json sobre a main atual e faz push fast-forward (sem rebase, sem sobrescrever informacao mais nova).
 Nao faz nenhuma requisicao a Meta.
-Uso: catalogo_artefato.py validar DIR [--atual ARQUIVO] | publicar DIR [--repo REPO]
+Inventario: o artefato e confrontado com os arquivos *.json que existiam na main no commit em que foi gerado (--base) e com a
+main atual. Omitir arquivo que existe na main, listar arquivo que nao existia ou divergir do conteudo real (bytes/json_valido)
+bloqueia a publicacao; arquivos novos depois da geracao e remocoes legitimas depois da geracao sao tolerados e registrados.
+Saida: se GITHUB_OUTPUT existir, grava resultado=publicado|inalterado|obsoleto (o job so tem sucesso nesses tres casos).
+Uso: catalogo_artefato.py validar DIR [--atual ARQUIVO] [--repo REPO --base SHA] | publicar DIR --base SHA [--repo REPO]
 """
 import datetime as dt
 import json
@@ -161,6 +165,60 @@ def carregar_atual(arquivo):
         return None   # catalogo atual ausente/invalido: nada mais novo a proteger
 
 
+# ---------- inventario contra a main ----------
+
+HEX40 = re.compile(r"[0-9a-f]{40}\Z")
+
+
+def diretorios():
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from gerar_catalogo import DIRETORIOS
+    return DIRETORIOS
+
+
+def inventario_git(repo, rev):
+    """Caminhos *.json diretamente nas pastas inventariadas (mesma regra de gerar_catalogo.inventariar_arquivos)."""
+    pastas = diretorios()
+    saida = set()
+    texto = git(repo, "ls-tree", "-r", "--name-only", rev, "--", *pastas)
+    for rel in texto.splitlines():
+        pasta, _, nome = rel.rpartition("/")
+        if pasta in pastas and nome.endswith(".json") and rel != ALVO:
+            saida.add(rel)
+    return saida
+
+
+def blob(repo, rev, rel):
+    r = subprocess.run(["git", "cat-file", "blob", rev + ":" + rel], cwd=repo, capture_output=True)
+    exige(r.returncode == 0, "inventario_blob")
+    return r.stdout
+
+
+def verificar_inventario(doc, repo, base, relatorio=None):
+    """Confronta o catalogo candidato com a main: omissao de arquivo existente, arquivo inexistente listado e entrada
+    divergente do conteudo real bloqueiam; novos/removidos depois da geracao sao tolerados e registrados em `relatorio`."""
+    exige(isinstance(base, str) and HEX40.match(base), "base_invalida")
+    r = subprocess.run(["git", "cat-file", "-e", base + "^{commit}"], cwd=repo, capture_output=True)
+    exige(r.returncode == 0, "base_ausente")
+    na_base, agora = inventario_git(repo, base), inventario_git(repo, "HEAD")
+    listados = {a["caminho"]: a for a in doc["arquivos"]}
+    exige(not (set(listados) - na_base), "inventario_fantasma")                      # lista arquivo que nao existia na main
+    omitidos = na_base - set(listados)
+    exige(not (omitidos & agora), "inventario_omitido")                               # omite arquivo que existe na main
+    for rel, item in listados.items():
+        bruto = blob(repo, base, rel)
+        try:
+            json.loads(bruto.decode("utf-8")); valido = True
+        except (ValueError, UnicodeDecodeError):
+            valido = False
+        exige(item["bytes"] == len(bruto) and item["json_valido"] is valido, "inventario_divergente")   # existente, mas invalido/incompleto
+        exige(valido or (item.get("registros") is None and item.get("coletado_em") is None), "inventario_divergente")
+    if relatorio is not None:
+        relatorio.update(novos_apos_geracao=sorted(agora - na_base), removidos_apos_geracao=sorted(set(listados) - agora),
+                         omitidos_removidos=sorted(omitidos - agora))
+    return doc
+
+
 # ---------- publicacao ----------
 
 def git(repo, *args, env=None, entrada=None):
@@ -176,7 +234,7 @@ def auth_env():
     return auth_environment(os.environ)
 
 
-def publicar(pasta, repo, tentativas=4, espera=5):
+def publicar(pasta, repo, base, tentativas=4, espera=5):
     repo = Path(repo)
     env = auth_env()
     git(repo, "config", "user.name", "github-actions[bot]")
@@ -191,6 +249,11 @@ def publicar(pasta, repo, tentativas=4, espera=5):
             if atual is not None and (repo / ALVO).read_text(encoding="utf-8") == novo:
                 print("catalogo: identico ao da main; nada a publicar")
                 return "inalterado"
+            rel = {}
+            verificar_inventario(doc, repo, base, rel)   # nao publica catalogo que omita/invente arquivos da main
+            for k, v in rel.items():
+                if v:
+                    print("catalogo: %s: %s" % (k, ", ".join(v)))
             (repo / ALVO).write_text(novo, encoding="utf-8")
             git(repo, "add", ALVO)
             exige(git(repo, "diff", "--cached", "--name-only").splitlines() == [ALVO], "escopo_do_commit")
@@ -200,34 +263,47 @@ def publicar(pasta, repo, tentativas=4, espera=5):
             print("catalogo: publicado")
             return "publicado"
         except ValueError as e:
-            if str(e) in ("artefato_obsoleto", "artefato_truncado") or not str(e).startswith("git_"):
+            if not str(e).startswith("git_"):
                 raise
             print("catalogo: tentativa %d falhou (%s)" % (n, e), file=sys.stderr)
             time.sleep(espera * n)
     erro("sem_publicacao")
 
 
+def saida(**pares):
+    destino = os.environ.get("GITHUB_OUTPUT")
+    if destino:
+        with open(destino, "a", encoding="utf-8") as f:
+            for k, v in pares.items():
+                f.write("%s=%s\n" % (k, v))
+
+
+def opcao(a, nome, padrao=None):
+    return a[a.index(nome) + 1] if nome in a else padrao
+
+
 def main(argv=None):
     a = sys.argv[1:] if argv is None else list(argv)
     try:
         if len(a) >= 2 and a[0] == "validar":
-            atual = None
-            if "--atual" in a:
-                atual = carregar_atual(a[a.index("--atual") + 1])
-            validar(a[1], atual)
+            atual = carregar_atual(opcao(a, "--atual")) if "--atual" in a else None
+            doc = validar(a[1], atual)
+            if "--base" in a:
+                verificar_inventario(doc, opcao(a, "--repo", "."), opcao(a, "--base"))
             print("catalogo: artefato valido")
             return 0
         if len(a) >= 2 and a[0] == "publicar":
-            repo = a[a.index("--repo") + 1] if "--repo" in a else "."
             try:
-                publicar(a[1], repo)
+                resultado = publicar(a[1], opcao(a, "--repo", "."), opcao(a, "--base"))
             except ValueError as e:
-                if str(e) in ("artefato_obsoleto", "artefato_truncado"):
-                    print("catalogo: artefato descartado (%s); a main ja tem informacao mais atual ou integra" % e)
-                    return 0 if str(e) == "artefato_obsoleto" else 1
+                if str(e) == "artefato_obsoleto":
+                    print("catalogo: artefato descartado (artefato_obsoleto): a main ja tem catalogo mais recente; nada foi publicado")
+                    saida(resultado="obsoleto")
+                    return 0
                 raise
+            saida(resultado=resultado)
             return 0
-        print("uso: catalogo_artefato.py validar DIR [--atual ARQ] | publicar DIR [--repo REPO]", file=sys.stderr)
+        print("uso: catalogo_artefato.py validar DIR [--atual ARQ] [--repo R --base SHA] | publicar DIR --base SHA [--repo REPO]", file=sys.stderr)
         return 2
     except Exception as e:
         print("catalogo: artefato rejeitado (" + type(e).__name__ + ": " + str(e) + ")", file=sys.stderr)

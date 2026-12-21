@@ -58,7 +58,9 @@ jobs:
         run: python -B -X utf8 scripts/gerar_catalogo.py
       - name: Separar somente o catalogo gerado
         id: separar
+        shell: bash
         run: |
+          set -euo pipefail
           if git diff --quiet -- historico/data/catalogo.json; then
             echo "Catalogo sem mudancas relevantes; nada a publicar."
             echo "mudou=nao" >> "$GITHUB_OUTPUT"
@@ -67,7 +69,10 @@ jobs:
           test -z "$(git status --porcelain | grep -v ' historico/data/catalogo.json$' || true)"
           mkdir -p "$RUNNER_TEMP/catalogo"
           cp historico/data/catalogo.json "$RUNNER_TEMP/catalogo/catalogo.json"
-          python -B scripts/catalogo_artefato.py validar "$RUNNER_TEMP/catalogo"
+          base="$(git rev-parse HEAD)"
+          # o catalogo deve listar exatamente os *.json que existem neste commit (nada omitido, nada inventado)
+          python -B scripts/catalogo_artefato.py validar "$RUNNER_TEMP/catalogo" --repo "$GITHUB_WORKSPACE" --base "$base"
+          echo "base=$base" >> "$GITHUB_OUTPUT"
           echo "mudou=sim" >> "$GITHUB_OUTPUT"
       - name: Guardar somente o catalogo
         if: ${{ steps.separar.outputs.mudou == 'sim' }}
@@ -79,6 +84,7 @@ jobs:
           retention-days: 1
     outputs:
       mudou: ${{ steps.separar.outputs.mudou }}
+      base: ${{ steps.separar.outputs.base }}
   publicar:
     needs: gerar
     if: ${{ needs.gerar.outputs.mudou == 'sim' }}
@@ -102,17 +108,20 @@ jobs:
           path: ${{ runner.temp }}/catalogo
       - name: Publicar somente o catalogo
         id: publicar
+        shell: bash
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          BASE: ${{ needs.gerar.outputs.base }}
+        # Sem pipe/tee: o codigo de saida do Python e o do passo. Falha de validacao, de inventario, artefato truncado ou
+        # push definitivo falham o job; so artefato comprovadamente obsoleto, ou catalogo identico, terminam com sucesso
+        # sem publicar (resultado=obsoleto|inalterado em GITHUB_OUTPUT, motivo no log).
         run: |
-          # Busca a main a cada tentativa, descarta artefato mais antigo/truncado que o catalogo ja publicado e
-          # faz push fast-forward somente de historico/data/catalogo.json (sem rebase).
-          python -B scripts/catalogo_artefato.py publicar "$RUNNER_TEMP/catalogo" --repo "$GITHUB_WORKSPACE" | tee "$RUNNER_TEMP/publicar.log"
-          if grep -q '^catalogo: publicado$' "$RUNNER_TEMP/publicar.log"; then echo "publicado=sim" >> "$GITHUB_OUTPUT"; else echo "publicado=nao" >> "$GITHUB_OUTPUT"; fi
+          set -euo pipefail
+          python -B scripts/catalogo_artefato.py publicar "$RUNNER_TEMP/catalogo" --repo "$GITHUB_WORKSPACE" --base "$BASE"
       # Commits feitos com GITHUB_TOKEN nao disparam outros workflows, mas disparam a publicacao do GitHub Pages
       # (confirmado nos commits automaticos do repositorio). Este passo apenas CONFERE o site publicado; nao commita.
       - name: Conferir o catalogo no GitHub Pages
-        if: steps.publicar.outputs.publicado == 'sim'
+        if: steps.publicar.outputs.resultado == 'publicado'
         continue-on-error: true
         env:
           GITHUB_REPOSITORY: ${{ github.repository }}

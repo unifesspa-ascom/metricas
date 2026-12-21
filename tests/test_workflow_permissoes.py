@@ -68,7 +68,7 @@ class CatalogoWorkflowStructure(unittest.TestCase):
         self.assertEqual(self.w["concurrency"], {"group": "catalogo", "cancel-in-progress": False})
     def test_publisher_scope_guard_and_artifact(self):
         t = steps_text(self.jobs["publicar"])
-        self.assertIn("catalogo_artefato.py publicar", t); self.assertIn("historico/data/catalogo.json", t)
+        self.assertIn("catalogo_artefato.py publicar", t); self.assertIn("--base", t)
         up = [s for s in self.jobs["gerar"]["steps"] if "upload-artifact" in s.get("uses", "")][0]
         self.assertTrue(up["with"]["path"].endswith("catalogo/catalogo.json"))
 
@@ -189,69 +189,168 @@ class CatalogoArtefato(unittest.TestCase):
         self.assertEqual(cat["execucoes"]["motivo"], "api_indisponivel"); self.assertEqual(cat["supabase"]["motivo"], "supabase_indisponivel")
         self.assertEqual(c.validar(pasta_cat(cat))["execucoes"]["disponivel"], False)
 
+import gerar_catalogo as gc
+
 class CatalogoPublicacao(unittest.TestCase):
-    """Corrida entre a geracao e a publicacao do catalogo, contra um remoto bare local."""
+    """Corrida e inventario na publicacao do catalogo, contra um remoto bare local (sem rede)."""
+    ARQ = {"dados/posts.json": {"atualizado": "2026-12-20", "facebook": [], "instagram": []},
+           "dados/contas.json": {"schema_version": 1}, "dados/metricas.json": {"a": 1}, "dados/stories.json": {"runs": []},
+           "historico/data/metricool-a.json": {"x": 1}, "historico/data/metricool-b.json": {"y": 2}, "historico/data/metricool-c.json": {"z": 3}}
     def setUp(self):
         self.tmp = pathlib.Path(tempfile.mkdtemp()); bare = self.tmp / "r.git"; self.repo = self.tmp / "w"
-        git(self.tmp, "init", "--bare", "-b", "main", str(bare)); git(self.tmp, "clone", str(bare), str(self.repo))
+        git(self.tmp, "init", "--bare", "-b", "main", str(bare)); git(self.tmp, "clone", "-q", str(bare), str(self.repo))
         git(self.repo, "config", "user.name", "t"); git(self.repo, "config", "user.email", "t@t")
-        (self.repo / "historico/data").mkdir(parents=True); (self.repo / "dados").mkdir()
-        self.salvar(self.repo / c.ALVO, self.cat("2026-12-20T10:00:00Z"))
-        (self.repo / "dados/posts.json").write_text("{}"); git(self.repo, "add", "-A"); git(self.repo, "commit", "-m", "base"); git(self.repo, "push", "origin", "HEAD:main")
-        self.bare = bare; self.old = {k: os.environ.pop(k) for k in list(os.environ) if k == "GITHUB_TOKEN" or k.startswith("GIT_CONFIG")}
+        for rel, v in self.ARQ.items(): self.escrever(self.repo, rel, json.dumps(v))
+        self.escrever(self.repo, c.ALVO, "{}"); self.commit(self.repo, "base"); self.bare = bare
+        self.base = git(self.repo, "rev-parse", "HEAD")
+        self.salvar(self.repo / c.ALVO, self.cat("2026-12-20T10:00:00Z")); self.commit(self.repo, "catalogo base")
+        self.old = {k: os.environ.pop(k) for k in list(os.environ) if k == "GITHUB_TOKEN" or k.startswith("GIT_CONFIG")}
         c.ANTES_DO_PUSH = lambda: None
     def tearDown(self):
         os.environ.update(self.old); c.ANTES_DO_PUSH = lambda: None
-    def cat(self, gerado, extra=0):
+    @staticmethod
+    def escrever(repo, rel, texto):
+        f = pathlib.Path(repo) / rel; f.parent.mkdir(parents=True, exist_ok=True); f.write_text(texto, encoding="utf-8")
+    def commit(self, repo, msg):
+        git(repo, "add", "-A"); git(repo, "commit", "-q", "-m", msg); git(repo, "push", "-q", "origin", "HEAD:main")
+    def cat(self, gerado, extra=0, raiz=None):
         d = copy.deepcopy(REAL); d["gerado_em"] = gerado
+        d["arquivos"] = gc.inventariar_arquivos(raiz or self.repo)   # inventario autentico do estado atual do clone
+        d["ausentes_esperados"] = []
         if extra: d["supabase"]["tabelas"] = {k: dict(v, linhas=v["linhas"] + extra) for k, v in d["supabase"]["tabelas"].items()}
         return d
     @staticmethod
     def salvar(path, doc): pathlib.Path(path).write_text(json.dumps(doc, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     def artefato(self, doc): return pasta_cat(doc)
+    def gerar(self, gerado="2026-12-20T13:00:00Z", extra=1):
+        """Catalogo candidato gerado sobre o estado ATUAL da main local (self.base passa a ser esse commit)."""
+        self.base = git(self.repo, "rev-parse", "HEAD"); return self.cat(gerado, extra)
     def remoto(self, nome=c.ALVO): return json.loads(git(self.bare, "show", "HEAD:" + nome))
-    def avancar(self, nome, texto, msg="avanco"):
+    def avancar(self, nome, texto=None, msg="avanco", remover=False):
         clone = self.tmp / ("c%d" % len(list(self.tmp.iterdir()))); git(self.tmp, "clone", "-q", str(self.bare), str(clone))
         git(clone, "config", "user.name", "o"); git(clone, "config", "user.email", "o@o")
-        (clone / nome).parent.mkdir(parents=True, exist_ok=True); (clone / nome).write_text(texto); git(clone, "add", "-A"); git(clone, "commit", "-q", "-m", msg); git(clone, "push", "-q", "origin", "HEAD:main")
+        if remover: (clone / nome).unlink()
+        else: self.escrever(clone, nome, texto)
+        self.commit(clone, msg)
+    def cli(self, art, **env):
+        saida = self.tmp / "gh_output"; saida.write_text("")
+        e = {**os.environ, "GITHUB_OUTPUT": str(saida)}; e.update(env)
+        r = subprocess.run([sys.executable, "-B", str(ROOT / "scripts/catalogo_artefato.py"), "publicar", str(art), "--repo", str(self.repo), "--base", self.base],
+                           capture_output=True, text=True, env=e)
+        resultado = dict(l.split("=", 1) for l in saida.read_text().splitlines())
+        return r, resultado
+
+    # --- corrida e frescor ---
     def test_publishes_newer_catalog_touching_only_the_catalog(self):
-        self.assertEqual(c.publicar(self.artefato(self.cat("2026-12-20T13:00:00Z", 1)), self.repo, espera=0), "publicado")
+        art = self.artefato(self.gerar())
+        self.assertEqual(c.publicar(art, self.repo, self.base, espera=0), "publicado")
         self.assertEqual(git(self.bare, "diff", "--name-only", "HEAD~1", "HEAD").splitlines(), [c.ALVO])
         self.assertEqual(self.remoto()["gerado_em"], "2026-12-20T13:00:00Z")
-    def test_unrelated_main_update_between_generation_and_publish_keeps_both(self):
-        art = self.artefato(self.cat("2026-12-20T13:00:00Z", 1))
-        self.avancar("dados/posts.json", '{"novo": 1}')   # a main avanca depois da geracao
-        self.assertEqual(c.publicar(art, self.repo, espera=0), "publicado")
-        self.assertEqual(git(self.bare, "show", "HEAD:dados/posts.json"), '{"novo": 1}')
-        self.assertEqual(self.remoto()["gerado_em"], "2026-12-20T13:00:00Z")
-    def test_stale_artifact_never_replaces_newer_catalog(self):
-        art = self.artefato(self.cat("2026-12-20T13:00:00Z", 1))
+    def test_stale_artifact_is_discarded_without_error_and_with_reason(self):
+        art = self.artefato(self.gerar())
         novo = self.cat("2026-12-20T16:00:00Z", 2); self.salvar(self.tmp / "n.json", novo)
         self.avancar(c.ALVO, (self.tmp / "n.json").read_text(encoding="utf-8"), "catalogo mais recente")
         head = git(self.bare, "rev-parse", "HEAD")
-        with self.assertRaisesRegex(ValueError, "artefato_obsoleto"): c.publicar(art, self.repo, espera=0)
+        r, out = self.cli(art)
+        self.assertEqual(r.returncode, 0, r.stderr); self.assertEqual(out, {"resultado": "obsoleto"}); self.assertIn("artefato_obsoleto", r.stdout)
         self.assertEqual(git(self.bare, "rev-parse", "HEAD"), head); self.assertEqual(self.remoto()["gerado_em"], "2026-12-20T16:00:00Z")
-        self.assertEqual(c.main(["publicar", str(art), "--repo", str(self.repo)]), 0)   # CLI: descarta sem falhar o job
-        self.assertEqual(git(self.bare, "rev-parse", "HEAD"), head)
-    def test_push_race_is_retried_on_fresh_main_and_newer_wins(self):
-        art = self.artefato(self.cat("2026-12-20T13:00:00Z", 1)); estado = {"n": 0}
+    def test_identical_catalog_is_a_valid_run(self):
+        head = git(self.bare, "rev-parse", "HEAD"); self.base = head
+        art = self.artefato(json.loads((self.repo / c.ALVO).read_text(encoding="utf-8")))
+        r, out = self.cli(art)
+        self.assertEqual((r.returncode, out), (0, {"resultado": "inalterado"})); self.assertEqual(git(self.bare, "rev-parse", "HEAD"), head)
+    def test_publication_reports_published_only_when_really_published(self):
+        r, out = self.cli(self.artefato(self.gerar()))
+        self.assertEqual((r.returncode, out), (0, {"resultado": "publicado"}))
+    def test_push_race_is_retried_on_fresh_main(self):
+        art = self.artefato(self.gerar()); estado = {"n": 0}
         def corrida():
             estado["n"] += 1
-            if estado["n"] == 1: self.avancar("dados/posts.json", '{"corrida": 1}')   # push 1 e rejeitado (nao fast-forward)
+            if estado["n"] == 1: self.avancar("dados/outro.json", '{"corrida": 1}')
         c.ANTES_DO_PUSH = corrida
-        self.assertEqual(c.publicar(art, self.repo, espera=0), "publicado"); self.assertEqual(estado["n"], 2)
-        self.assertEqual(git(self.bare, "show", "HEAD:dados/posts.json"), '{"corrida": 1}')
+        self.assertEqual(c.publicar(art, self.repo, self.base, espera=0), "publicado"); self.assertEqual(estado["n"], 2)
+        self.assertEqual(git(self.bare, "show", "HEAD:dados/outro.json"), '{"corrida": 1}')
     def test_push_race_with_newer_catalog_discards_artifact(self):
-        art = self.artefato(self.cat("2026-12-20T13:00:00Z", 1)); self.salvar(self.tmp / "n.json", self.cat("2026-12-20T16:00:00Z", 2))
+        art = self.artefato(self.gerar()); self.salvar(self.tmp / "n.json", self.cat("2026-12-20T16:00:00Z", 2))
         c.ANTES_DO_PUSH = lambda: (self.avancar(c.ALVO, (self.tmp / "n.json").read_text(encoding="utf-8")), setattr(c, "ANTES_DO_PUSH", lambda: None))
-        with self.assertRaisesRegex(ValueError, "artefato_obsoleto"): c.publicar(art, self.repo, espera=0)
+        with self.assertRaisesRegex(ValueError, "artefato_obsoleto"): c.publicar(art, self.repo, self.base, espera=0)
         self.assertEqual(self.remoto()["gerado_em"], "2026-12-20T16:00:00Z")
-    def test_identical_catalog_is_noop_and_truncated_is_refused(self):
-        head = git(self.bare, "rev-parse", "HEAD")
-        self.assertEqual(c.publicar(self.artefato(self.cat("2026-12-20T10:00:00Z")), self.repo, espera=0), "inalterado")
-        trunc = self.cat("2026-12-20T13:00:00Z"); trunc["arquivos"] = [a for a in trunc["arquivos"] if a["caminho"] in c.ESSENCIAIS]
-        with self.assertRaises(ValueError): c.publicar(self.artefato(trunc), self.repo, espera=0)
-        self.assertEqual(git(self.bare, "rev-parse", "HEAD"), head)
+
+    # --- falhas precisam falhar o job ---
+    def test_definitive_push_failure_fails_the_job(self):
+        from unittest import mock
+        art = self.artefato(self.gerar()); n = {"i": 0}
+        def sempre(): n["i"] += 1; self.avancar("dados/rodada%d.json" % n["i"], "{}")
+        c.ANTES_DO_PUSH = sempre; head = git(self.bare, "rev-parse", "HEAD")
+        with mock.patch.object(c.time, "sleep", lambda *_: None), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(c.main(["publicar", str(art), "--repo", str(self.repo), "--base", self.base]), 1)
+        self.assertEqual(n["i"], 4); self.assertNotEqual(self.remoto()["gerado_em"], "2026-12-20T13:00:00Z")
+    def test_validation_failure_fails_the_job(self):
+        r, out = self.cli(pasta_cat({"schema_version": 1, "arquivos": False}))
+        self.assertEqual(r.returncode, 1); self.assertEqual(out, {}); self.assertIn("rejeitado", r.stderr)
+    def test_truncated_artifact_fails_the_job(self):
+        d = self.gerar(); d["arquivos"] = [a for a in d["arquivos"] if a["caminho"] in c.ESSENCIAIS]   # 4 de 7 arquivos (>50%): so o inventario pega
+        r, out = self.cli(self.artefato(d)); self.assertEqual((r.returncode, out), (1, {})); self.assertIn("inventario_omitido", r.stderr)
+        d["arquivos"] = d["arquivos"][:1] + [a for a in d["arquivos"] if a["caminho"] in c.ESSENCIAIS[:0]]
+        r, out = self.cli(self.artefato(d)); self.assertEqual(r.returncode, 1)
+        self.assertEqual(self.remoto()["gerado_em"], "2026-12-20T10:00:00Z")
+    def test_workflow_step_propagates_python_failure(self):
+        passo = [s for s in wf("catalogo.yml")["jobs"]["publicar"]["steps"] if s.get("id") == "publicar"][0]
+        self.assertEqual(passo["shell"], "bash"); texto = passo["run"]
+        self.assertNotIn("tee", texto); self.assertNotRegex(texto.replace("||", ""), r"\|"); self.assertIn("set -euo pipefail", texto)
+        runner = self.tmp / "runner"; (runner / "catalogo").mkdir(parents=True); (runner / "catalogo/catalogo.json").write_text('{"schema_version": 1}')
+        r = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", texto], cwd=ROOT, capture_output=True, text=True,
+                           env={**os.environ, "RUNNER_TEMP": str(runner), "GITHUB_WORKSPACE": str(self.repo), "BASE": self.base})
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+    def test_pages_check_runs_only_after_effective_publication(self):
+        passos = wf("catalogo.yml")["jobs"]["publicar"]["steps"]
+        pages = [s for s in passos if "verificar_publicacao" in s.get("run", "")][0]
+        self.assertEqual(pages["if"], "steps.publicar.outputs.resultado == 'publicado'")
+        self.assertTrue(pages["continue-on-error"])
+
+    # --- inventario contra a main ---
+    def test_omitting_an_existing_file_blocks_even_when_only_one_of_many(self):
+        d = self.gerar(); d["arquivos"] = [a for a in d["arquivos"] if a["caminho"] != "historico/data/metricool-b.json"]
+        self.assertGreater(len(d["arquivos"]), 0.5 * len(self.cat("x")["arquivos"]))   # o limite de 50% nao pegaria
+        r, out = self.cli(self.artefato(d)); self.assertEqual((r.returncode, out), (1, {})); self.assertIn("inventario_omitido", r.stderr)
+        self.assertEqual(self.remoto()["gerado_em"], "2026-12-20T10:00:00Z")
+    def test_new_file_after_generation_is_tolerated_and_reported(self):
+        d = self.gerar(); art = self.artefato(d)
+        self.avancar("historico/data/metricool-d.json", '{"novo": 1}')
+        r, out = self.cli(art); self.assertEqual((r.returncode, out), (0, {"resultado": "publicado"})); self.assertIn("novos_apos_geracao: historico/data/metricool-d.json", r.stdout)
+    def test_file_removed_after_generation_is_tolerated_and_not_permanent(self):
+        d = self.gerar(); art = self.artefato(d)
+        self.avancar("historico/data/metricool-c.json", remover=True, msg="remocao legitima")
+        r, out = self.cli(art); self.assertEqual((r.returncode, out), (0, {"resultado": "publicado"})); self.assertIn("removidos_apos_geracao: historico/data/metricool-c.json", r.stdout)
+        # a proxima geracao ja nao lista o arquivo e nao fica bloqueada
+        self.base = git(self.bare, "rev-parse", "HEAD"); git(self.repo, "pull", "-q", "origin", "main")
+        prox = self.cat("2026-12-20T18:00:00Z", 3); self.assertNotIn("historico/data/metricool-c.json", [a["caminho"] for a in prox["arquivos"]])
+        r, out = self.cli(self.artefato(prox)); self.assertEqual((r.returncode, out), (0, {"resultado": "publicado"}))
+    def test_file_removed_before_generation_never_blocks(self):
+        git(self.repo, "rm", "-q", "historico/data/metricool-c.json"); self.commit(self.repo, "remove antes")
+        r, out = self.cli(self.artefato(self.gerar())); self.assertEqual((r.returncode, out), (0, {"resultado": "publicado"}))
+    def test_listing_a_file_that_never_existed_blocks(self):
+        d = self.gerar(); d["arquivos"].append(dict(d["arquivos"][0], caminho="dados/fantasma.json", nome="fantasma.json"))
+        r, out = self.cli(self.artefato(d)); self.assertEqual((r.returncode, out), (1, {})); self.assertIn("inventario_fantasma", r.stderr)
+    def test_entry_diverging_from_the_real_file_blocks(self):
+        for campo, valor in (("bytes", 1), ("json_valido", False)):
+            d = self.gerar(); [a for a in d["arquivos"] if a["caminho"] == "dados/posts.json"][0][campo] = valor
+            r, out = self.cli(self.artefato(d)); self.assertEqual(r.returncode, 1, campo); self.assertIn("inventario_divergente", r.stderr)
+    def test_existing_but_invalid_file_is_reported_as_invalid_and_accepted(self):
+        self.escrever(self.repo, "historico/data/metricool-c.json", '{"truncado": '); self.commit(self.repo, "arquivo invalido")
+        d = self.gerar(); item = [a for a in d["arquivos"] if a["caminho"] == "historico/data/metricool-c.json"][0]
+        self.assertFalse(item["json_valido"])
+        r, out = self.cli(self.artefato(d)); self.assertEqual((r.returncode, out), (0, {"resultado": "publicado"}))
+        item["json_valido"] = True   # esconder o problema: bloqueia
+        r, out = self.cli(self.artefato(d)); self.assertEqual(r.returncode, 1); self.assertIn("inventario_divergente", r.stderr)
+    def test_external_unavailability_is_accepted_independently_of_inventory(self):
+        d = self.gerar(); d["execucoes"].update(disponivel=False, motivo="api_indisponivel"); d["supabase"].update(disponivel=False, motivo="supabase_indisponivel")
+        r, out = self.cli(self.artefato(d)); self.assertEqual((r.returncode, out), (0, {"resultado": "publicado"}))
+        self.assertEqual(self.remoto()["execucoes"]["motivo"], "api_indisponivel")
+    def test_base_must_be_a_real_commit(self):
+        art = self.artefato(self.gerar())
+        for base in ("main", "0" * 40, ""):
+            with self.assertRaises(ValueError): c.publicar(art, self.repo, base, espera=0)
     def test_artifact_is_public_safe(self):
         raw = (pasta_cat() / "catalogo.json").read_text(encoding="utf-8")
         for token in ("access_token", "Bearer", "apikey", "EAA", "ghp_", "http://", "https://"): self.assertNotIn(token, raw)

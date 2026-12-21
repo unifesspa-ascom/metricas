@@ -40,11 +40,46 @@ escrita existe apenas no push do job publicador (variável de ambiente do proces
 
 ## Corrida na publicação do catálogo
 O publicador não usa mais `pull --rebase`. A cada tentativa: busca a main, `reset --hard` nela, valida o artefato **contra o
-catálogo que a main já tem** e só então commita e faz push fast-forward. Se `gerado_em` do artefato for anterior ao da main,
-ou o artefato tiver menos da metade dos arquivos do catálogo atual, ele é descartado (obsoleto: job termina sem alterar nada;
-truncado: job falha). Se a main avança entre a busca e o push (outro arquivo ou catálogo mais novo), o push é rejeitado e a
-tentativa seguinte revalida. Testes com remoto bare local cobrem: avanço sem relação, catálogo mais novo, corrida no push,
-catálogo idêntico e truncado.
+catálogo que a main já tem** e contra o **inventário da main**, e só então commita e faz push fast-forward. Se `gerado_em` do
+artefato for anterior ao da main, ou o artefato tiver menos da metade dos arquivos, ele é recusado. Se a main avança entre a
+busca e o push, o push é rejeitado e a tentativa seguinte revalida tudo.
+
+## Código de saída do publicador (sem falha silenciosa)
+O passo de publicação roda com `shell: bash` (`-eo pipefail`) e `set -euo pipefail`, **sem pipe nem `tee`**: o código de saída do
+Python é o do passo. O resultado vai para `GITHUB_OUTPUT` (`resultado=publicado|inalterado|obsoleto`) e a conferência do Pages
+só roda com `resultado == 'publicado'`.
+
+| Situação | Job | Registro |
+|---|---|---|
+| Falha de validação (esquema, conteúdo, arquivos extras) | **falha** | `artefato rejeitado (…)` |
+| Artefato truncado (menos da metade dos arquivos) ou inventário incompatível | **falha** | código `artefato_truncado`/`inventario_*` |
+| Falha definitiva de push (4 tentativas) | **falha** | `sem_publicacao` |
+| Artefato comprovadamente mais antigo que o catálogo da main | sucesso, sem publicar | `artefato descartado (artefato_obsoleto)`; `resultado=obsoleto` |
+| Catálogo idêntico ao da main | sucesso, sem publicar | `resultado=inalterado` |
+| Publicado | sucesso | `resultado=publicado` → Pages é conferido |
+
+## Inventário do catálogo contra a main
+O job `gerar` registra o commit da main em que o catálogo foi gerado (`base`, saída do job; não é segredo). O publicador compara o
+catálogo com os `*.json` de `historico/data/` e `dados/` (mesma regra do gerador, exceto `catalogo.json`) em `base` e na main atual:
+
+| Caso | Tratamento |
+|---|---|
+| Arquivo existe na main (em `base` e agora) e **não está** no catálogo | **bloqueia** (`inventario_omitido`) — nunca se publica catálogo que omita arquivo existente, mesmo perda de um só |
+| Catálogo lista arquivo que não existia em `base` | **bloqueia** (`inventario_fantasma`) |
+| Arquivo existe, mas a entrada diverge do conteúdo real em `base` (bytes ou `json_valido`; ex.: arquivo inválido declarado válido) | **bloqueia** (`inventario_divergente`) |
+| Arquivo existente e realmente inválido/incompleto, descrito como `json_valido: false` | **aceito** (é a informação correta) |
+| Arquivo **novo** entrou na main depois da geração | tolerado, registrado (`novos_apos_geracao`); entra na próxima geração |
+| Arquivo **removido legitimamente** depois da geração | tolerado, registrado (`removidos_apos_geracao`) |
+| Arquivo removido **antes** da geração | não consta de `base`: nunca bloqueia |
+| Supabase/GitHub indisponíveis | aceito, desde que identificado (`disponivel: false` + `motivo`); independe do inventário |
+
+`gerar` aplica a mesma verificação antes de enviar o artefato (contra o próprio checkout), então a omissão é detectada nos dois jobs.
+
+**Procedimento de recuperação.** O bloqueio por inventário nunca é permanente, pois compara com a main *no momento*: (1) abrir o
+log do job `publicar` e ler o código e os caminhos; (2) reexecutar o workflow (`workflow_dispatch`) — o `gerar` regenera o catálogo
+a partir da main atual, que já reflete remoções e adições; (3) se `inventario_omitido` persistir após regenerar, é defeito do
+gerador (`gerar_catalogo.py`), não da main: o painel segue usando o catálogo anterior, que permanece intacto na main; (4) nenhuma
+etapa exige editar o catálogo à mão.
 
 ## Crescimento do histórico de contas
 Com observação completa simulada (14 métricas, cobertura, coleta e referência) cada dia acrescenta **≈ 1,77 KB** a
@@ -59,7 +94,7 @@ aparecer, arquivar anos fechados em `dados/contas-AAAA.json` (imutáveis, copiad
 janela recente e um índice dos arquivos; nada é apagado e o histórico completo segue verificável. Até lá o teto atual dá folga.
 
 ## Recuperação de falha do publicador (limites reais)
-A regra "data da observação == hoje em Brasília" foi mantida. Comportamento demonstrado em teste:
+Decisão do responsável: a publicação no mesmo dia continua exigida e não há recuperação retroativa automática. Teto de 2 MiB e aviso em 50% aprovados provisoriamente; a divisão por ano não foi implementada. A regra "data da observação == hoje em Brasília" foi mantida. Comportamento demonstrado em teste:
 - coleta às 10h47 e publicação refeita **no mesmo dia** (até 23h59 BRT): funciona, sem nova requisição à Meta;
 - publicação refeita **no dia seguinte**: recusada (`current_observation`), nada é enviado, histórico intacto;
 - se a coleta do dia seguinte já foi publicada, a observação atrasada é recusada (`account_history_changed`): nunca entra fora
