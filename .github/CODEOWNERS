@@ -1,0 +1,18 @@
+# Responsáveis pelo código e pela automação do painel de métricas.
+#
+# Este arquivo apenas DECLARA responsáveis. A exigência de aprovação só passa a valer
+# quando uma regra de proteção da branch main (ruleset) ativar "Exigir revisão de
+# CODEOWNERS". Isso é uma configuração posterior, feita por quem administra o
+# repositório. Veja docs/modernizacao/GOVERNANCA-CODEOWNERS.md.
+#
+# Provisório: um único responsável (administrador). Quando houver segundo responsável
+# institucional, acrescente-o (ou uma equipe) em cada linha e só então exija aprovação.
+# Dados (dados/, historico/data/) não constam aqui: são gravados pelas rotinas automáticas.
+
+/.github/               @nataliatravassos
+/.github/CODEOWNERS     @nataliatravassos
+/scripts/               @nataliatravassos
+/sincronizacao/         @nataliatravassos
+/institucional/         @nataliatravassos
+/historico/interface/   @nataliatravassos
+/tests/                 @nataliatravassos
