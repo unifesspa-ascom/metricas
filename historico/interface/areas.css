@@ -553,3 +553,28 @@ dialog {
   border: none;
   color: #1646bd;
 }
+
+/* Valores observados e cobertura usam escalas independentes por rede. */
+#area .metric-list {margin:14px 0 12px;font-size:14px;font-variant-numeric:tabular-nums}
+#area .metric-row {display:grid;grid-template-columns:minmax(0,1fr) auto minmax(88px,23%);gap:12px;align-items:center;border-bottom:1px solid #e4eae7;padding:11px 0;overflow-wrap:anywhere}
+#area .metric-row>*:not(:first-child) {text-align:right}
+#area .metric-row.heading {font-size:12px;font-weight:700;color:#506259}
+#area .ratio {font-size:12px;color:#47594e}
+#area .ratio span {display:block;margin:5px 0 0 auto;max-width:98px;background:#e4ebe8;height:5px;border-radius:4px;overflow:hidden}
+#area .ratio i {display:block;background:var(--c);height:100%}
+#area .story-lead {display:flex;align-items:center;flex-wrap:wrap;gap:14px 32px;margin:16px 0;padding:16px;background:#f4f7fa;border-radius:10px}
+#area .story-lead strong {font-size:14px;display:block;margin:6px 0}
+#area .caution {font-size:13px;color:#394f45;background:#f5f8f6;padding:14px;border-radius:8px;margin:16px 0 0}
+#area .reading {margin:18px 0;border:1px solid #dce4e0;background:white;padding:14px 18px;border-radius:12px}
+#area .reading summary {color:#214b38;font-weight:700;cursor:pointer}
+#area .reading p {max-width:85ch}
+#area .config select[aria-label="Formato do feed"] {width:100%;max-width:100%}
+#area .analysis-tabs.ui-abas {flex-wrap:wrap;overflow:visible}
+@media (max-width:540px){
+ #area .analysis-tabs.ui-abas {display:grid;grid-template-columns:1fr 1fr}
+ #area .analysis-tabs.ui-abas button {font-size:12px;padding:8px 4px;white-space:normal}
+ #area .metric-row {gap:7px;font-size:12px;grid-template-columns:minmax(0,1fr) auto 73px}
+ #area .metric-row.heading {font-size:11px}
+ #area .kpis {display:grid;grid-template-columns:1fr 1fr}
+ #area .big {font-size:21px}
+}

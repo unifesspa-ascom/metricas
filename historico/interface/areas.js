@@ -71,7 +71,8 @@ const today = dashboard.civilToday();
 let manifest;
 const report = document.body.dataset.pagina === "relatorios";
 let data = [],
-  stories = {},
+  stories = [[], []],
+  feedFormat = "all",
   aud = [],
   audDate = "",
   audState = "carregando",
@@ -91,21 +92,23 @@ const $ = (s) => document.querySelector(s),
     "Dias e horários",
     "Audiência",
     "Comparativos",
+    "Stories",
   ],
   sections = [
     "Resumo dos indicadores",
     "Evolução das publicações",
     "Formatos publicados",
     "Conteúdos em destaque",
-    "Stories do Instagram",
+    "Stories e navegação",
     "Comparação com o período anterior",
     "Observações metodológicas",
+    "Ações nas publicações",
   ],
   models = ["Executivo", "Gerencial", "Completo", "Personalizado"],
   presets = [
     [0, 1, 5, 6],
-    [0, 2, 3, 4, 6],
-    [0, 1, 2, 3, 4, 5, 6],
+    [0, 2, 3, 4, 6, 7],
+    [0, 1, 2, 3, 4, 5, 6, 7],
   ],
   fmt = (v) => (v == null ? "n/d" : v.toLocaleString("pt-BR")),
   esc = (s) =>
@@ -149,7 +152,7 @@ const main = $("#area"),
   start = () => 12 * year + unit * span,
   idx = (d) => +d.slice(0, 4) * 12 + Number(d.slice(5, 7)) - 1,
   inside = (d, s = start()) => idx(d) >= s && idx(d) < s + span,
-  rows = (n, s = start()) => data.filter((r) => r[0] == n && inside(r[1], s)),
+  rows = (n, s = start()) => data.filter((r) => r[0] == n && inside(r[1], s) && (feedFormat === "all" || r[9].format === feedFormat)),
   partial = () => start() + span > idx(today),
   period = (s = start()) =>
     (span === 12
@@ -229,6 +232,11 @@ function filters(report) {
           "unit=+this.value;render()",
         )
       : "") +
+    (report || (tab !== 6 && tab !== 4)
+      ? select("Formato do feed", [["all","Todos os formatos"], ...Object.entries(dashboard.FORMAT)
+          .filter(([code]) => code !== "story" && data.some(row => row[9].format === code))],
+          feedFormat, "feedFormat=this.value;render()")
+      : "") +
     '</div><div class="flex">' +
     join(
       [...names, "Ambas"].map((x, i) =>
@@ -270,9 +278,36 @@ function series(r) {
     ).length || null,
   ]);
 }
-function story() {
-  let a = Object.entries(stories).filter(([d]) => inside(d));
-  return a.length ? a.reduce((s, v) => s + v[1], 0) : null;
+function storyRows(n) {
+  return stories[n].filter(r => inside(r.date));
+}
+function storyNote(n, list) {
+  const failed = n ? manifest.storyLoadFailed : manifest.facebookStoryLoadFailed;
+  return (failed ? "A fonte de Stories está indisponível. Apenas os registros carregados são considerados. " : "") +
+    IndicadoresAscom.notaStories(list, n);
+}
+function feedLabel() {
+  return feedFormat === "all" ? "Feed e reels" : dashboard.formatLabel(feedFormat);
+}
+function tableMeasures(list, n, story) {
+  const measures = IndicadoresAscom.medidas(dashboard, list, n, story);
+  return '<div class="metric-list"><div class="metric-row heading"><span>Indicador</span><span>Valor</span><span>Cobertura</span></div>' +
+    measures.map(m => '<div class="metric-row" data-metric="' + m.key + '"><span>' + m.label +
+      '</span><b>' + fmt(m.value) + '</b><span class="ratio">' + m.coverage +
+      '<span aria-hidden="true"><i style="width:' + (m.total ? 100*m.known/m.total : 0) + '%"></i></span></span></div>').join("") +
+    '</div><small>Cobertura indica quantos registros têm valor informado. Os totais com cobertura incompleta são parciais.</small>';
+}
+function limitNote() {
+  return "O bloqueio de comentários no defeso afeta a análise de julho a outubro de 2026.";
+}
+function affected(n) {
+  return n === 1 && start() <= 2026 * 12 + 9 && start() + span > 2026 * 12 + 6;
+}
+function questions() {
+  return '<details class="reading"><summary>Perguntas e limites da análise</summary>' +
+    '<h3>Quantas pessoas viram o conteúdo?</h3><p>Visualizações incluem repetições. Para medir público único, consulte o alcance da conta na janela exata. Somar alcances de publicações ou dias conta algumas pessoas mais de uma vez.</p>' +
+    '<h3>Como comparar formatos?</h3><p>Considere o número de publicações, a cobertura e o tempo de exposição. Uma amostra pequena ou uma publicação recente pode alterar o ranking. Uma associação entre formato, horário e resultado não comprova causa.</p>' +
+    '<h3>Qual é a referência dos horários?</h3><p>Os horários são convertidos para Belém quando há fuso explícito. Os dias usam a data registrada. Stories e audiência são independentes do filtro de formato do feed.</p></details>';
 }
 function bars(a, suffix = "") {
   let mx = Math.max(...a.map((v) => v[1] || 0), 1);
@@ -332,16 +367,26 @@ function panel(n, t) {
   if (t === 0 || t === -1)
     html =
       '<div class="kpis">' +
-      kpi("Publicações", r.length || null, "Feed e reels") +
+      kpi("Publicações", r.length || null, feedLabel()) +
       kpi("Visualizações", a[0], a[1] + " com valor") +
       kpi("Compartilhamentos", stats(r, 3)[0], stats(r, 3)[1] + " com valor") +
       "</div><hr><h3>Publicações por " +
       (span === 1 ? "intervalo" : "mês") +
       "</h3>" +
       bars(series(r)) +
-      (n
-        ? "<p>Stories no inventário · " + fmt(story()) + " (provisório)</p>"
-        : "");
+      "<hr><h3>Ações nas publicações</h3>" +
+      tableMeasures(r.map(v => v[9]), n, false) +
+      (affected(n) ? '<p class="caution">' + limitNote() + '</p>' : "");
+  if (t === 6) {
+    const list = storyRows(n);
+    const dates = list.map(x => x.date).sort();
+    html = '<div class="story-lead"><div><small>Stories observados</small><b class="big">' +
+      fmt(list.length || null) + '</b></div>' +
+      (dates.length ? '<div><small>Primeiro e último registro</small><strong>' + date(dates[0]) +
+        ' a ' + date(dates.at(-1)) + '</strong></div>' : '') + '</div>' +
+      (list.length ? tableMeasures(list, n, true) : '') +
+      '<p class="caution">' + esc(storyNote(n, list)) + '</p>';
+  }
   if (t === 1)
     html =
       "<p>" +
@@ -428,7 +473,7 @@ function panel(n, t) {
             ["Anterior", rows(n, start() - span).length || null],
           ])
         : "<small>A comparação exige dois períodos encerrados desde 2025.</small>");
-  if (!r.length && t !== 4)
+  if (!r.length && t !== 4 && t !== 6)
     html =
       "<p>Não há publicações de feed ou reels localizadas neste período. Dados indisponíveis (n/d).</p>";
   return (
@@ -452,6 +497,8 @@ function query() {
     }),
   );
   params.set("rede", ["facebook", "instagram", "ambas"][network]);
+  if (feedFormat !== "all") params.set("formato", feedFormat);
+  if (report ? model === 3 && sel.length === 1 && sel.includes(4) : tab === 6) params.set("aba", "stories");
   return "?" + params;
 }
 function render() {
@@ -498,13 +545,13 @@ function render() {
       ) +
       "</div><hr><h2><b>2</b> Período e redes</h2>" +
       filters(true) +
+      '<small>O formato filtra o feed. A seção de Stories inclui todos os Stories do período.</small>' +
       "<hr><h2><b>3</b> Conteúdo do relatório</h2>" +
       join(
         sections.map(
           (s, i) =>
             '<label><input type="checkbox" ' +
             (sel.includes(i) ? "checked " : "") +
-            (i === 4 && network === 0 ? "disabled " : "") +
             ' onchange="toggle(' +
             i +
             ',this.checked)">' +
@@ -568,10 +615,10 @@ function render() {
     const details = document.createElement("details");
     details.className = "details";
     details.innerHTML =
-      "<summary>Ver indicadores de conta e detalhes do Metricool</summary>";
+      "<summary>Ver indicadores de conta e detalhes do Metricool</summary><p>Os dados da conta abrangem todos os formatos do período.</p>";
     main.append(details);
     details.addEventListener("toggle", () => {
-      if (!details.open || details.childElementCount > 1) return;
+      if (!details.open || details.childElementCount > 2) return;
       for (const n of networks()) {
         const box = document.createElement("section");
         details.append(box);
@@ -586,9 +633,10 @@ function render() {
       }
     });
   }
+  if (!report) main.insertAdjacentHTML("beforeend", questions());
   main.insertAdjacentHTML(
     "beforeend",
-    "<footer>Fonte · Inventário do painel desde 2025. Feed e reels de todos os formatos. A cobertura indica registros com valor informado. A completude do inventário não foi verificada. Visualizações incluem repetições. Valores ausentes aparecem como n/d.</footer>",
+    "<footer>Fonte · Inventário do painel desde 2025. Feed e Stories são apresentados separadamente. A cobertura indica registros com valor informado. A completude do inventário não foi verificada. Visualizações incluem repetições. Valores ausentes aparecem como n/d.</footer>",
   );
   if (oldFocus >= 0)
     main
@@ -596,6 +644,7 @@ function render() {
       [oldFocus]?.focus({ preventScroll: true });
 }
 function resetAll() {
+  feedFormat = "all";
   year = years[0];
   unit = model = 0;
   span = 12;
@@ -608,6 +657,7 @@ function toggle(i, v) {
   sel = v ? [...sel, i] : sel.filter((j) => j !== i);
   model = 3;
   $(".config select").value = 3;
+  history.replaceState(null, "", location.pathname + query());
   build();
 }
 function save() {
@@ -629,10 +679,10 @@ function actions() {
 function build() {
   pages = [];
   sheets = [];
-  let act = sel.filter((i) => !(i === 4 && network === 0));
+  const act = sel;
   if (act.length)
     for (let n of networks()) {
-      if (!n && act.every((i) => i === 4)) continue;
+
       let r = rows(n),
         a = stats(r, 2),
         c,
@@ -642,6 +692,7 @@ function build() {
         grid = [
           ["Relatório preliminar", names[n]],
           ["Período", period() + (partial() ? " • parcial" : "")],
+          ["Formato do feed", feedLabel()],
           ["Fonte", "Inventário do painel · " + date(today)],
         ];
       function line(
@@ -665,6 +716,7 @@ function build() {
       }
       function newPage() {
         c = document.createElement("canvas");
+        c.className = "report-page";
         c.width = 1640;
         c.height = 2320;
         ctx = c.getContext("2d");
@@ -684,7 +736,7 @@ function build() {
         rect(48, 103, 724, 2, "#d5ded7");
         line(names[n], 48, 162, 38, 800, col);
         line(
-          period() + (partial() ? "  ·  Período parcial" : ""),
+          period() + (partial() ? "  ·  Período parcial" : "") + (feedFormat === "all" ? "" : "  ·  Feed · " + feedLabel()),
           48,
           197,
           21,
@@ -721,16 +773,16 @@ function build() {
         for (let s of a) {
           if (y > 1068) newPage();
           line(s, 48, y);
-          y += 25;
+          y += 22;
         }
         grid.push([t]);
-        y += 18;
+        y += 14;
       }
       newPage();
       if (act.includes(0)) {
         section("Resumo do período", 155);
         [
-          ["Publicações", r.length || null, "Feed e reels"],
+          ["Publicações", r.length || null, feedLabel()],
           ["Visualizações", a[0], a[1] + " com valor"],
           ["Compartilhamentos", stats(r, 3)[0], stats(r, 3)[1] + " com valor"],
         ].forEach(([k, v, z], i) => {
@@ -799,14 +851,33 @@ function build() {
           y += 23;
         }
       }
-      if (n && act.includes(4)) {
-        section("Stories do Instagram", 110);
-        paragraph(
-          fmt(story()) +
-            " · Contagem provisória dos registros disponíveis. Cobertura não verificada." +
-            (sourceWarning ? " " + sourceWarning : ""),
-        );
+      function indicatorTable(title, list, story) {
+        const measures = IndicadoresAscom.medidas(dashboard, list, n, story);
+        section(title, 172 + measures.length * 28);
+        if (story) {
+          line("Stories observados", 48, y + 8, 16, 600);
+          line(fmt(list.length || null), 770, y + 8, 18, 700, col, "right");
+          grid.push(["Stories observados", list.length || "n/d"]);
+          y += 34;
+        }
+        if (list.length) {
+          for (const m of measures) {
+            rect(48, y-8, 722, 25, "#f1f5f6");
+            line(m.label, 58, y+11, 15);
+            line(fmt(m.value), 535, y+11, 16, 700, col, "right");
+            line(m.coverage + " com valor", 758, y+11, 14, 500, "#41584d", "right");
+            grid.push([m.label, m.value ?? "n/d", m.coverage + " com valor"]);
+            y += 28;
+          }
+          y += 6;
+        }
+        if (story) paragraph(storyNote(n, list));
+        else if (!list.length) paragraph("Sem publicações localizadas.");
+        else if (affected(n)) paragraph(limitNote());
+        else y += 21;
       }
+      if (act.includes(7)) indicatorTable("Ações nas publicações", r.map(v => v[9]), false);
+      if (act.includes(4)) indicatorTable("Stories · " + names[n], storyRows(n), true);
       if (act.includes(5)) {
         section("Comparação com o período anterior", 115);
         paragraph(compareText(n));
@@ -816,9 +887,9 @@ function build() {
         paragraph(note);
       }
       if (act.includes(6)) {
-        section("Como ler os dados", 190);
+        section("Como ler os dados", 124);
         paragraph(
-          "Os números de feed e reels refletem o inventário identificado. Visualizações incluem repetições. A fração indica quantos registros têm valor. Uma cobertura parcial limita a interpretação. Ausência de informação aparece como n/d." +
+          "Visualizações incluem repetições. A fração mostra os registros com valor. Totais com cobertura incompleta são parciais. Dados ausentes aparecem como n/d." +
             (n
               ? " A autoria de parte das publicações ainda está em análise."
               : ""),
@@ -1024,7 +1095,15 @@ function preferences() {
       : span === 1
         ? (f.mes || 1) - 1
         : (f.tri || Math.floor((idx(today) % 12) / 3) + 1) - 1;
-  const requested = new URLSearchParams(location.search).get("rede");
+  const params = new URLSearchParams(location.search);
+  const requested = params.get("rede");
+  const format = params.get("formato");
+  if (format && format !== "story" && Object.hasOwn(dashboard.FORMAT, format) &&
+      data.some(r => r[9].format === format)) feedFormat = format;
+  if (params.get("aba") === "stories" || format === "story") {
+    if (report) { model = 3; sel = [4]; }
+    else tab = 6;
+  }
   if (requested === "ambas") network = 2;
   else if (url.rede) network = url.rede === "instagram" ? 1 : 0;
 }
@@ -1077,13 +1156,14 @@ async function init() {
           .slice(0, 100),
         HistoricalExports.safeLink(row.url),
         hour,
+        row,
       ]);
     }
   }
-  for (const r of dashboard.uniqueRecords(
-    bundle["instagram-stories"]?.records || [],
-  ))
-    stories[r.date] = (stories[r.date] || 0) + 1;
+  stories = ["facebook", "instagram-stories"].map(key =>
+    dashboard.uniqueRecords((bundle[key]?.records || []).filter(r => r.format === "story" && r.year >= 2025)));
+  if (bundle.manifest.facebookStoryLoadFailed)
+    sourceWarning += " A atualização de Stories do Facebook está indisponível.";
   if (bundle.manifest.storyLoadFailed)
     sourceWarning +=
       " A atualização de stories do Instagram está indisponível. Somente os registros carregados entram na contagem.";

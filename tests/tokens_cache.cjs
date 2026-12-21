@@ -4,6 +4,7 @@
 module.exports = {
   'app.js': 'e4-3',
   'navegacao.js': 'e4-3',
-  'areas.js': 'e4-3',
+  'areas.js': 'indicadores-1',
+  'indicadores.js': 'indicadores-1',
   'audiencia.js': 'e4-3',
 };
