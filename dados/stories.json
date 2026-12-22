@@ -12029,6 +12029,41 @@
           "collected_at": "2026-12-22T16:44:53.274405+00:00"
         }
       ]
+    },
+    "18137388676787265": {
+      "id": "18137388676787265",
+      "timestamp": "2026-12-22T19:30:41+0000",
+      "published_at": "2026-12-22T19:30:41+00:00",
+      "publication_date_brt": "2026-12-22",
+      "first_seen_at": "2026-12-22T23:05:29.984473+00:00",
+      "last_seen_at": "2026-12-22T23:05:29.984473+00:00",
+      "snapshots": [
+        {
+          "run_id": "7d63f295fe48410e8bdfc32608f2b14d",
+          "inventory_observation": "complete",
+          "metrics": {
+            "views": {
+              "status": "confirmed",
+              "value": 1514,
+              "api_metric": "views",
+              "api_version": "v26.0",
+              "response_structure": "values",
+              "period": "lifetime",
+              "checked_at": "2026-12-22T23:05:30.588220+00:00"
+            },
+            "reach": {
+              "status": "confirmed",
+              "value": 1202,
+              "api_metric": "reach",
+              "api_version": "v26.0",
+              "response_structure": "values",
+              "period": "lifetime",
+              "checked_at": "2026-12-22T23:05:31.333114+00:00"
+            }
+          },
+          "collected_at": "2026-12-22T23:05:31.333117+00:00"
+        }
+      ]
     }
   },
   "runs": [
@@ -14144,6 +14179,53 @@
           "tipos": {
             "instagram": {
               "respostas": 11,
+              "call_count_max": 1,
+              "total_cputime_max": 1,
+              "total_time_max": 1,
+              "tempo_recuperacao_max_min": 0
+            },
+            "pages": {
+              "respostas": 1,
+              "call_count_max": 1,
+              "total_cputime_max": 1,
+              "total_time_max": 1,
+              "tempo_recuperacao_max_min": 0
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "7d63f295fe48410e8bdfc32608f2b14d",
+      "api_version": "v26.0",
+      "started_at": "2026-12-22T23:05:28.715567+00:00",
+      "listing_status": "complete",
+      "pagination_status": "exhausted",
+      "pages_received": 1,
+      "distinct_stories_observed": 1,
+      "duplicates": 0,
+      "invalid_records": 0,
+      "conflicting_timestamps": 0,
+      "request_limit": 100,
+      "page_limit": 5,
+      "insights_status": "complete",
+      "status": "complete",
+      "finished_at": "2026-12-22T23:05:31.333141+00:00",
+      "requests_used": 4,
+      "issues": [],
+      "meta_usage": {
+        "schema": 1,
+        "observado_em": "2026-12-22T23:05:31.333053+00:00",
+        "respostas": 4,
+        "respostas_com_cabecalho": 4,
+        "respostas_ilegiveis": 0,
+        "app": null,
+        "page": null,
+        "business_use_case": {
+          "respostas": 4,
+          "tipos": {
+            "instagram": {
+              "respostas": 6,
               "call_count_max": 1,
               "total_cputime_max": 1,
               "total_time_max": 1,
