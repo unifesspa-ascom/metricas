@@ -11696,7 +11696,7 @@
       "published_at": "2026-12-21T19:15:05+00:00",
       "publication_date_brt": "2026-12-21",
       "first_seen_at": "2026-12-21T22:39:59.197768+00:00",
-      "last_seen_at": "2026-12-21T22:39:59.197768+00:00",
+      "last_seen_at": "2026-12-22T06:43:32.699820+00:00",
       "snapshots": [
         {
           "run_id": "9e0e6fe2f1fd405fb671bb11596d17c8",
@@ -11722,6 +11722,31 @@
             }
           },
           "collected_at": "2026-12-21T22:40:01.297046+00:00"
+        },
+        {
+          "run_id": "f2967d86b5e242a291869a97e6ec2e72",
+          "inventory_observation": "complete",
+          "metrics": {
+            "views": {
+              "status": "confirmed",
+              "value": 2291,
+              "api_metric": "views",
+              "api_version": "v26.0",
+              "response_structure": "values",
+              "period": "lifetime",
+              "checked_at": "2026-12-22T06:43:33.894611+00:00"
+            },
+            "reach": {
+              "status": "confirmed",
+              "value": 1930,
+              "api_metric": "reach",
+              "api_version": "v26.0",
+              "response_structure": "values",
+              "period": "lifetime",
+              "checked_at": "2026-12-22T06:43:34.962765+00:00"
+            }
+          },
+          "collected_at": "2026-12-22T06:43:34.962768+00:00"
         }
       ]
     },
@@ -11731,7 +11756,7 @@
       "published_at": "2026-12-21T19:16:41+00:00",
       "publication_date_brt": "2026-12-21",
       "first_seen_at": "2026-12-21T22:39:59.197768+00:00",
-      "last_seen_at": "2026-12-21T22:39:59.197768+00:00",
+      "last_seen_at": "2026-12-22T06:43:32.699820+00:00",
       "snapshots": [
         {
           "run_id": "9e0e6fe2f1fd405fb671bb11596d17c8",
@@ -11757,6 +11782,31 @@
             }
           },
           "collected_at": "2026-12-21T22:40:02.926415+00:00"
+        },
+        {
+          "run_id": "f2967d86b5e242a291869a97e6ec2e72",
+          "inventory_observation": "complete",
+          "metrics": {
+            "views": {
+              "status": "confirmed",
+              "value": 2263,
+              "api_metric": "views",
+              "api_version": "v26.0",
+              "response_structure": "values",
+              "period": "lifetime",
+              "checked_at": "2026-12-22T06:43:35.713023+00:00"
+            },
+            "reach": {
+              "status": "confirmed",
+              "value": 1709,
+              "api_metric": "reach",
+              "api_version": "v26.0",
+              "response_structure": "values",
+              "period": "lifetime",
+              "checked_at": "2026-12-22T06:43:36.258142+00:00"
+            }
+          },
+          "collected_at": "2026-12-22T06:43:36.258146+00:00"
         }
       ]
     },
@@ -11766,7 +11816,7 @@
       "published_at": "2026-12-21T19:16:55+00:00",
       "publication_date_brt": "2026-12-21",
       "first_seen_at": "2026-12-21T22:39:59.197768+00:00",
-      "last_seen_at": "2026-12-21T22:39:59.197768+00:00",
+      "last_seen_at": "2026-12-22T06:43:32.699820+00:00",
       "snapshots": [
         {
           "run_id": "9e0e6fe2f1fd405fb671bb11596d17c8",
@@ -11792,6 +11842,31 @@
             }
           },
           "collected_at": "2026-12-21T22:40:04.392252+00:00"
+        },
+        {
+          "run_id": "f2967d86b5e242a291869a97e6ec2e72",
+          "inventory_observation": "complete",
+          "metrics": {
+            "views": {
+              "status": "confirmed",
+              "value": 2233,
+              "api_metric": "views",
+              "api_version": "v26.0",
+              "response_structure": "values",
+              "period": "lifetime",
+              "checked_at": "2026-12-22T06:43:37.085683+00:00"
+            },
+            "reach": {
+              "status": "confirmed",
+              "value": 1659,
+              "api_metric": "reach",
+              "api_version": "v26.0",
+              "response_structure": "values",
+              "period": "lifetime",
+              "checked_at": "2026-12-22T06:43:37.711481+00:00"
+            }
+          },
+          "collected_at": "2026-12-22T06:43:37.711485+00:00"
         }
       ]
     },
@@ -11801,7 +11876,7 @@
       "published_at": "2026-12-21T20:19:23+00:00",
       "publication_date_brt": "2026-12-21",
       "first_seen_at": "2026-12-21T22:39:59.197768+00:00",
-      "last_seen_at": "2026-12-21T22:39:59.197768+00:00",
+      "last_seen_at": "2026-12-22T06:43:32.699820+00:00",
       "snapshots": [
         {
           "run_id": "9e0e6fe2f1fd405fb671bb11596d17c8",
@@ -11827,6 +11902,31 @@
             }
           },
           "collected_at": "2026-12-21T22:40:06.210636+00:00"
+        },
+        {
+          "run_id": "f2967d86b5e242a291869a97e6ec2e72",
+          "inventory_observation": "complete",
+          "metrics": {
+            "views": {
+              "status": "confirmed",
+              "value": 1886,
+              "api_metric": "views",
+              "api_version": "v26.0",
+              "response_structure": "values",
+              "period": "lifetime",
+              "checked_at": "2026-12-22T06:43:39.043425+00:00"
+            },
+            "reach": {
+              "status": "confirmed",
+              "value": 1452,
+              "api_metric": "reach",
+              "api_version": "v26.0",
+              "response_structure": "values",
+              "period": "lifetime",
+              "checked_at": "2026-12-22T06:43:39.834807+00:00"
+            }
+          },
+          "collected_at": "2026-12-22T06:43:39.834810+00:00"
         }
       ]
     }
@@ -13840,6 +13940,53 @@
       "meta_usage": {
         "schema": 1,
         "observado_em": "2026-12-21T22:40:06.210580+00:00",
+        "respostas": 10,
+        "respostas_com_cabecalho": 10,
+        "respostas_ilegiveis": 0,
+        "app": null,
+        "page": null,
+        "business_use_case": {
+          "respostas": 10,
+          "tipos": {
+            "instagram": {
+              "respostas": 11,
+              "call_count_max": 1,
+              "total_cputime_max": 1,
+              "total_time_max": 1,
+              "tempo_recuperacao_max_min": 0
+            },
+            "pages": {
+              "respostas": 1,
+              "call_count_max": 1,
+              "total_cputime_max": 1,
+              "total_time_max": 1,
+              "tempo_recuperacao_max_min": 0
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "f2967d86b5e242a291869a97e6ec2e72",
+      "api_version": "v26.0",
+      "started_at": "2026-12-22T06:43:31.767150+00:00",
+      "listing_status": "complete",
+      "pagination_status": "exhausted",
+      "pages_received": 1,
+      "distinct_stories_observed": 4,
+      "duplicates": 0,
+      "invalid_records": 0,
+      "conflicting_timestamps": 0,
+      "request_limit": 100,
+      "page_limit": 5,
+      "insights_status": "complete",
+      "status": "complete",
+      "finished_at": "2026-12-22T06:43:39.834833+00:00",
+      "requests_used": 10,
+      "issues": [],
+      "meta_usage": {
+        "schema": 1,
+        "observado_em": "2026-12-22T06:43:39.834742+00:00",
         "respostas": 10,
         "respostas_com_cabecalho": 10,
         "respostas_ilegiveis": 0,
