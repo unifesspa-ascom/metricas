@@ -439,10 +439,10 @@
    "registros": null
   },
   {
-   "bytes": 45867,
+   "bytes": 45872,
    "caminho": "dados/posts.json",
    "campo_data": "atualizado",
-   "coletado_em": "2026-12-23",
+   "coletado_em": "2026-12-24",
    "estrutura": {
     "problemas": [],
     "valida": true
@@ -958,7 +958,7 @@
  },
  "execucoes": {
   "disponivel": true,
-  "obtido_em": "2026-12-24T18:44:14Z",
+  "obtido_em": "2026-12-24T18:49:26Z",
   "workflows": {
    "audit-social-sources.yml": {
     "cadencia": {
@@ -1212,32 +1212,32 @@
    },
    "update-metrics.yml": {
     "cadencia": {
-     "agendadas": 29,
-     "execucoes": 33,
+     "agendadas": 30,
+     "execucoes": 34,
      "intervalo_maximo_horas": 32.7,
-     "intervalo_mediano_horas": 23.9,
+     "intervalo_mediano_horas": 23.8,
      "janela_dias": 30
     },
     "estado": "active",
     "falhas_recentes": 0,
     "ocorrencias": [],
     "ultima": {
-     "concluida_em": "2026-12-23T19:04:00Z",
+     "concluida_em": "2026-12-24T18:49:12Z",
      "conclusao": "success",
      "evento": "schedule",
-     "iniciada_em": "2026-12-23T19:01:40Z"
+     "iniciada_em": "2026-12-24T18:47:28Z"
     },
     "ultima_conclusiva": {
-     "concluida_em": "2026-12-23T19:04:00Z",
+     "concluida_em": "2026-12-24T18:49:12Z",
      "conclusao": "success",
      "evento": "schedule",
-     "iniciada_em": "2026-12-23T19:01:40Z"
+     "iniciada_em": "2026-12-24T18:47:28Z"
     },
     "ultimo_sucesso": {
-     "concluida_em": "2026-12-23T19:04:00Z",
+     "concluida_em": "2026-12-24T18:49:12Z",
      "conclusao": "success",
      "evento": "schedule",
-     "iniciada_em": "2026-12-23T19:01:40Z"
+     "iniciada_em": "2026-12-24T18:47:28Z"
     }
    },
    "update-stories.yml": {
@@ -1273,11 +1273,11 @@
   }
  },
  "fuso": "America/Sao_Paulo",
- "gerado_em": "2026-12-24T18:44:14Z",
+ "gerado_em": "2026-12-24T18:49:26Z",
  "schema_version": 1,
  "supabase": {
   "disponivel": true,
-  "obtido_em": "2026-12-24T18:44:14Z",
+  "obtido_em": "2026-12-24T18:49:26Z",
   "tabelas": {
    "metricas_facebook_stories_resumos": {
     "linhas": 1,
