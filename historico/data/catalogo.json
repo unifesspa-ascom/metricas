@@ -453,7 +453,7 @@
    "registros": null
   },
   {
-   "bytes": 495537,
+   "bytes": 501974,
    "caminho": "dados/stories.json",
    "campo_data": "runs[-1].finished_at",
    "coleta": {
@@ -461,7 +461,7 @@
     "listing_status": "complete",
     "status": "complete"
    },
-   "coletado_em": "2026-12-23T20:41:38Z",
+   "coletado_em": "2026-12-24T01:28:16Z",
    "estrutura": {
     "problemas": [],
     "valida": true
@@ -469,7 +469,7 @@
    "json_valido": true,
    "nome": "stories.json",
    "precisao": "hora",
-   "registros": 228,
+   "registros": 230,
    "uso_api": {
     "categorias": {
      "app": null,
@@ -495,10 +495,10 @@
     "janela_horas": 24,
     "maior_percentual": 1,
     "nivel": "normal",
-    "respostas_com_cabecalho": 20,
-    "respostas_total": 20,
-    "ultima_execucao": "2026-12-23T20:41:38.539695+00:00",
-    "ultima_medicao": "2026-12-23T20:41:38.539605+00:00"
+    "respostas_com_cabecalho": 28,
+    "respostas_total": 28,
+    "ultima_execucao": "2026-12-24T01:28:16.880547+00:00",
+    "ultima_medicao": "2026-12-24T01:28:16.880472+00:00"
    }
   }
  ],
@@ -958,7 +958,7 @@
  },
  "execucoes": {
   "disponivel": true,
-  "obtido_em": "2026-12-24T01:22:35Z",
+  "obtido_em": "2026-12-24T01:28:34Z",
   "workflows": {
    "audit-social-sources.yml": {
     "cadencia": {
@@ -1242,8 +1242,8 @@
    },
    "update-stories.yml": {
     "cadencia": {
-     "agendadas": 60,
-     "execucoes": 61,
+     "agendadas": 61,
+     "execucoes": 62,
      "intervalo_maximo_horas": 28.9,
      "intervalo_mediano_horas": 11.4,
      "janela_dias": 30
@@ -1252,32 +1252,32 @@
     "falhas_recentes": 0,
     "ocorrencias": [],
     "ultima": {
-     "concluida_em": "2026-12-23T20:41:43Z",
+     "concluida_em": "2026-12-24T01:28:22Z",
      "conclusao": "success",
      "evento": "schedule",
-     "iniciada_em": "2026-12-23T20:41:12Z"
+     "iniciada_em": "2026-12-24T01:27:52Z"
     },
     "ultima_conclusiva": {
-     "concluida_em": "2026-12-23T20:41:43Z",
+     "concluida_em": "2026-12-24T01:28:22Z",
      "conclusao": "success",
      "evento": "schedule",
-     "iniciada_em": "2026-12-23T20:41:12Z"
+     "iniciada_em": "2026-12-24T01:27:52Z"
     },
     "ultimo_sucesso": {
-     "concluida_em": "2026-12-23T20:41:43Z",
+     "concluida_em": "2026-12-24T01:28:22Z",
      "conclusao": "success",
      "evento": "schedule",
-     "iniciada_em": "2026-12-23T20:41:12Z"
+     "iniciada_em": "2026-12-24T01:27:52Z"
     }
    }
   }
  },
  "fuso": "America/Sao_Paulo",
- "gerado_em": "2026-12-24T01:22:35Z",
+ "gerado_em": "2026-12-24T01:28:34Z",
  "schema_version": 1,
  "supabase": {
   "disponivel": true,
-  "obtido_em": "2026-12-24T01:22:35Z",
+  "obtido_em": "2026-12-24T01:28:34Z",
   "tabelas": {
    "metricas_facebook_stories_resumos": {
     "linhas": 1,
