@@ -23,22 +23,28 @@ on:
       - 'Auditoria cruzada das redes'
     types: [completed]
     branches: [main]
-permissions:
-  contents: write
-  actions: read
+# Permissoes: nada no nivel do workflow; cada job declara o minimo.
+# - gerar: so leitura (repositorio e execucoes); produz catalogo.json e o entrega como artefato.
+# - publicar: unico job com contents: write; recebe apenas o artefato, valida-o e commita somente
+#   historico/data/catalogo.json.
+permissions: {}
 concurrency:
   group: catalogo
   cancel-in-progress: false
 jobs:
-  catalogo:
+  gerar:
     if: ${{ github.repository == 'unifesspa-ascom/metricas' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           ref: main
           fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -50,31 +56,72 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: python -B -X utf8 scripts/gerar_catalogo.py
-      - name: Publicar somente o catalogo
-        id: publicar
+      - name: Separar somente o catalogo gerado
+        id: separar
+        shell: bash
         run: |
+          set -euo pipefail
           if git diff --quiet -- historico/data/catalogo.json; then
             echo "Catalogo sem mudancas relevantes; nada a publicar."
-            echo "publicado=nao" >> "$GITHUB_OUTPUT"
+            echo "mudou=nao" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add historico/data/catalogo.json
-          git commit -m "chore: atualiza catalogo de fontes"
-          for tentativa in 1 2 3 4; do
-            if git pull --rebase --autostash origin main && git push origin HEAD:main; then
-              echo "publicado=sim" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-            sleep $((tentativa * 5))
-          done
-          echo "Nao foi possivel publicar o catalogo; o painel segue funcionando sem ele." >&2
-          exit 1
+          test -z "$(git status --porcelain | grep -v ' historico/data/catalogo.json$' || true)"
+          mkdir -p "$RUNNER_TEMP/catalogo"
+          cp historico/data/catalogo.json "$RUNNER_TEMP/catalogo/catalogo.json"
+          base="$(git rev-parse HEAD)"
+          # o catalogo deve listar exatamente os *.json que existem neste commit (nada omitido, nada inventado)
+          python -B scripts/catalogo_artefato.py validar "$RUNNER_TEMP/catalogo" --repo "$GITHUB_WORKSPACE" --base "$base"
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          echo "mudou=sim" >> "$GITHUB_OUTPUT"
+      - name: Guardar somente o catalogo
+        if: ${{ steps.separar.outputs.mudou == 'sim' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: catalogo-gerado
+          path: ${{ runner.temp }}/catalogo/catalogo.json
+          if-no-files-found: error
+          retention-days: 1
+    outputs:
+      mudou: ${{ steps.separar.outputs.mudou }}
+      base: ${{ steps.separar.outputs.base }}
+  publicar:
+    needs: gerar
+    if: ${{ needs.gerar.outputs.mudou == 'sim' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Receber o catalogo
+        uses: actions/download-artifact@v4
+        with:
+          name: catalogo-gerado
+          path: ${{ runner.temp }}/catalogo
+      - name: Publicar somente o catalogo
+        id: publicar
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          BASE: ${{ needs.gerar.outputs.base }}
+        # Sem pipe/tee: o codigo de saida do Python e o do passo. Falha de validacao, de inventario, artefato truncado ou
+        # push definitivo falham o job; so artefato comprovadamente obsoleto, ou catalogo identico, terminam com sucesso
+        # sem publicar (resultado=obsoleto|inalterado em GITHUB_OUTPUT, motivo no log).
+        run: |
+          set -euo pipefail
+          python -B scripts/catalogo_artefato.py publicar "$RUNNER_TEMP/catalogo" --repo "$GITHUB_WORKSPACE" --base "$BASE"
       # Commits feitos com GITHUB_TOKEN nao disparam outros workflows, mas disparam a publicacao do GitHub Pages
       # (confirmado nos commits automaticos do repositorio). Este passo apenas CONFERE o site publicado; nao commita.
       - name: Conferir o catalogo no GitHub Pages
-        if: steps.publicar.outputs.publicado == 'sim'
+        if: steps.publicar.outputs.resultado == 'publicado'
         continue-on-error: true
         env:
           GITHUB_REPOSITORY: ${{ github.repository }}

@@ -171,8 +171,11 @@ class WorkflowCatalogo(unittest.TestCase):
         self.assertIn("schedule", on); self.assertIn("workflow_dispatch", on)
 
     def test_permissoes_minimas_e_escopo_de_commit(self):
-        self.assertEqual(self.wf["permissions"], {"contents": "write", "actions": "read"})
-        self.assertIn("git add historico/data/catalogo.json", self.texto)
+        # Permissoes por job (PR de reducao de permissoes): so o publicador escreve; ver test_workflow_permissoes.py.
+        self.assertEqual(self.wf["permissions"], {})
+        self.assertEqual(self.wf["jobs"]["gerar"]["permissions"], {"contents": "read", "actions": "read"})
+        self.assertEqual(self.wf["jobs"]["publicar"]["permissions"], {"contents": "write"})
+        self.assertIn("catalogo_artefato.py publicar", self.texto)   # o commit so toca ALVO (git add ALVO + verificacao do indice)
         self.assertNotIn("git add .", self.texto); self.assertNotIn("git add -A", self.texto)
         self.assertNotIn("secrets.", self.texto)          # nenhum segredo (usa só o token da execução)
         self.assertIn("github.ref == 'refs/heads/main'", self.texto)
@@ -306,7 +309,7 @@ class PublicacaoNoAmbientePublicado(unittest.TestCase):
         self.assertNotIn("secrets.", txt)                    # sem tokens pessoais nem credenciais administrativas
         self.assertNotRegex(txt, r"\bPAT\b")
         self.assertIn("scripts/verificar_publicacao.py", txt)
-        self.assertIn("publicado == 'sim'", txt)
+        self.assertIn("resultado == 'publicado'", txt)
         self.assertIn("continue-on-error: true", txt)
         self.assertIn("refs/heads/main", txt)
         self.assertIn("!historico/data/catalogo.json", txt)   # evita ciclo de commits

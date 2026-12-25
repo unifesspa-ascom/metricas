@@ -99,7 +99,7 @@ test('arquivos de dados e coletores não foram tocados pela E1 (somente front-en
   e6.add('.github/workflows/tests.yml');
   e6.add('.github/workflows/sincronizar-resumos.yml'); // Frente B: fluxo novo, desligado
   // Coletor de contas Meta (PRs de completude): esquema, coletor e seu workflow, sem tocar nos demais coletores.
-  e6.add('scripts/account_observations.py'); e6.add('scripts/account_schema.py'); e6.add('.github/workflows/update-account-observations.yml');
+  e6.add('scripts/catalogo_artefato.py'); e6.add('tests/test_workflow_permissoes.py'); e6.add('scripts/account_observations.py'); e6.add('scripts/account_schema.py'); e6.add('.github/workflows/update-account-observations.yml');
   for (const f of changed.split('\n').filter(Boolean).filter(f => !e6.has(f)))
     assert.ok(!/^(dados\/|historico\/data\/|scripts\/|\.github\/workflows\/)/.test(f), 'arquivo proibido na E1: ' + f);
 });

@@ -317,6 +317,40 @@ def already_observed(before,now):
     obs=before["observations"]
     return bool(obs) and obs[-1]["date"]==now.astimezone(BRT).date().isoformat()
 
+MAX_CANDIDATE_BYTES=2097152   # teto absoluto (~3 anos de observacoes completas; ver docs)
+MAX_GROWTH_BYTES=16384        # uma observacao nova nunca deve acrescentar mais que isso ao arquivo atual
+WARN_BYTES=MAX_CANDIDATE_BYTES//2
+SENSITIVE=(re.compile(r"access_token|authorization|bearer\s|secret|password|https?://|\bEAA[A-Za-z0-9]{8,}",re.I),)
+def strings(value):
+    if isinstance(value,str):
+        yield value
+    elif isinstance(value,dict):
+        for k,v in value.items():
+            yield from strings(k)
+            yield from strings(v)
+    elif isinstance(value,list):
+        for v in value:
+            yield from strings(v)
+
+def agora(): return dt.datetime.now(BRT)
+
+def inspect(work,secret="",base_bytes=None):
+    """Valida o artefato intermediario: so candidate.json, tamanho limitado, esquema valido, sem credenciais nem URLs."""
+    require(work.is_dir() and not work.is_symlink(),"inspect_dir")
+    entries=sorted(p.name for p in work.iterdir())
+    require(entries==["candidate.json"],"inspect_files")
+    path=work/"candidate.json"
+    require(path.is_file() and not path.is_symlink(),"inspect_file")
+    raw=path.read_bytes()
+    require(0<len(raw)<=MAX_CANDIDATE_BYTES,"inspect_size")
+    require(base_bytes is None or len(raw)<=base_bytes+MAX_GROWTH_BYTES,"inspect_growth")
+    if len(raw)>=WARN_BYTES: print("account: AVISO candidate.json com %d bytes (>=50%% do teto de %d); planejar arquivamento por ano"%(len(raw),MAX_CANDIDATE_BYTES))
+    require(not (len(secret)>=8 and secret.encode() in raw),"inspect_secret")
+    doc=validate(decode(raw))
+    for text in strings(doc):
+        require(len(text)<=240 and not any(r.search(text) for r in SENSITIVE),"inspect_content")
+    return doc
+
 def publish(repo,work):
     if not (work/"candidate.json").exists():
         print("account: no candidate (collection skipped); nothing published")
@@ -327,7 +361,7 @@ def publish(repo,work):
     if after==before:
         print("account: no new observation; nothing published")
         return
-    require(after["observations"][-1]["date"]==dt.datetime.now(BRT).date().isoformat(),"current_observation")
+    require(after["observations"][-1]["date"]==agora().date().isoformat(),"current_observation")
     require(not text_git(repo,"status","--porcelain"),"clean_main")
     auth=auth_environment(os.environ)
     head=text_git(repo,"rev-parse","HEAD")
@@ -353,7 +387,7 @@ def publish(repo,work):
 
 def main():
     p=argparse.ArgumentParser()
-    p.add_argument("mode",choices=["collect","publish"])
+    p.add_argument("mode",choices=["collect","inspect","publish"])
     p.add_argument("--work",type=Path,required=True)
     p.add_argument("--repo",type=Path,default=Path.cwd())
     args=p.parse_args()
@@ -375,7 +409,12 @@ def main():
             require(has_value(obs["networks"]),"account_no_observations")
             args.work.mkdir(parents=True,exist_ok=False)
             (args.work/"candidate.json").write_bytes(canonical(merge(before,obs)))
+        elif args.mode=="inspect":
+            doc=inspect(args.work,os.environ.get("FB_PAGE_ACCESS_TOKEN",""),(args.repo/TARGET).stat().st_size)
+            print("account: candidate valid (%d observations)"%len(doc["observations"]))
         else:
+            if (args.work/"candidate.json").exists():
+                inspect(args.work,os.environ.get("FB_PAGE_ACCESS_TOKEN",""),(args.repo/TARGET).stat().st_size)
             publish(args.repo,args.work)
     except Exception as e:
         print("account observations failed: "+type(e).__name__)
