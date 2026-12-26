@@ -15441,6 +15441,53 @@
           }
         }
       }
+    },
+    {
+      "id": "9174f9e8322b40a98bfa351bfa2af8d0",
+      "api_version": "v26.0",
+      "started_at": "2026-12-26T09:56:40.772734+00:00",
+      "listing_status": "complete",
+      "pagination_status": "exhausted",
+      "pages_received": 1,
+      "distinct_stories_observed": 0,
+      "duplicates": 0,
+      "invalid_records": 0,
+      "conflicting_timestamps": 0,
+      "request_limit": 100,
+      "page_limit": 5,
+      "insights_status": "not_needed",
+      "status": "complete",
+      "finished_at": "2026-12-26T09:56:41.874127+00:00",
+      "requests_used": 2,
+      "issues": [],
+      "meta_usage": {
+        "schema": 1,
+        "observado_em": "2026-12-26T09:56:41.874077+00:00",
+        "respostas": 2,
+        "respostas_com_cabecalho": 2,
+        "respostas_ilegiveis": 0,
+        "app": null,
+        "page": null,
+        "business_use_case": {
+          "respostas": 2,
+          "tipos": {
+            "instagram": {
+              "respostas": 4,
+              "call_count_max": 1,
+              "total_cputime_max": 1,
+              "total_time_max": 1,
+              "tempo_recuperacao_max_min": 0
+            },
+            "pages": {
+              "respostas": 1,
+              "call_count_max": 1,
+              "total_cputime_max": 1,
+              "total_time_max": 1,
+              "tempo_recuperacao_max_min": 0
+            }
+          }
+        }
+      }
     }
   ]
 }
