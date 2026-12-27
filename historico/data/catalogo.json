@@ -958,7 +958,7 @@
  },
  "execucoes": {
   "disponivel": true,
-  "obtido_em": "2026-12-27T05:44:06Z",
+  "obtido_em": "2026-12-27T13:01:45Z",
   "workflows": {
    "audit-social-sources.yml": {
     "cadencia": {
@@ -1242,10 +1242,10 @@
    },
    "update-stories.yml": {
     "cadencia": {
-     "agendadas": 65,
-     "execucoes": 66,
+     "agendadas": 64,
+     "execucoes": 65,
      "intervalo_maximo_horas": 28.9,
-     "intervalo_mediano_horas": 9.6,
+     "intervalo_mediano_horas": 9.2,
      "janela_dias": 30
     },
     "estado": "active",
@@ -1273,11 +1273,11 @@
   }
  },
  "fuso": "America/Sao_Paulo",
- "gerado_em": "2026-12-27T05:44:06Z",
+ "gerado_em": "2026-12-27T13:01:45Z",
  "schema_version": 1,
  "supabase": {
   "disponivel": true,
-  "obtido_em": "2026-12-27T05:44:06Z",
+  "obtido_em": "2026-12-27T13:01:45Z",
   "tabelas": {
    "metricas_facebook_stories_resumos": {
     "linhas": 1,
