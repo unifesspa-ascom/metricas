@@ -442,7 +442,7 @@
    "bytes": 46542,
    "caminho": "dados/posts.json",
    "campo_data": "atualizado",
-   "coletado_em": "2026-12-27",
+   "coletado_em": "2026-12-28",
    "estrutura": {
     "problemas": [],
     "valida": true
@@ -958,7 +958,7 @@
  },
  "execucoes": {
   "disponivel": true,
-  "obtido_em": "2026-12-28T22:27:16Z",
+  "obtido_em": "2026-12-28T22:34:01Z",
   "workflows": {
    "audit-social-sources.yml": {
     "cadencia": {
@@ -1212,8 +1212,8 @@
    },
    "update-metrics.yml": {
     "cadencia": {
-     "agendadas": 28,
-     "execucoes": 32,
+     "agendadas": 29,
+     "execucoes": 33,
      "intervalo_maximo_horas": 32.7,
      "intervalo_mediano_horas": 24.0,
      "janela_dias": 30
@@ -1222,22 +1222,22 @@
     "falhas_recentes": 0,
     "ocorrencias": [],
     "ultima": {
-     "concluida_em": "2026-12-27T18:08:13Z",
+     "concluida_em": "2026-12-28T22:33:47Z",
      "conclusao": "success",
      "evento": "schedule",
-     "iniciada_em": "2026-12-27T18:05:41Z"
+     "iniciada_em": "2026-12-28T22:31:42Z"
     },
     "ultima_conclusiva": {
-     "concluida_em": "2026-12-27T18:08:13Z",
+     "concluida_em": "2026-12-28T22:33:47Z",
      "conclusao": "success",
      "evento": "schedule",
-     "iniciada_em": "2026-12-27T18:05:41Z"
+     "iniciada_em": "2026-12-28T22:31:42Z"
     },
     "ultimo_sucesso": {
-     "concluida_em": "2026-12-27T18:08:13Z",
+     "concluida_em": "2026-12-28T22:33:47Z",
      "conclusao": "success",
      "evento": "schedule",
-     "iniciada_em": "2026-12-27T18:05:41Z"
+     "iniciada_em": "2026-12-28T22:31:42Z"
     }
    },
    "update-stories.yml": {
@@ -1273,11 +1273,11 @@
   }
  },
  "fuso": "America/Sao_Paulo",
- "gerado_em": "2026-12-28T22:27:16Z",
+ "gerado_em": "2026-12-28T22:34:01Z",
  "schema_version": 1,
  "supabase": {
   "disponivel": true,
-  "obtido_em": "2026-12-28T22:27:16Z",
+  "obtido_em": "2026-12-28T22:34:01Z",
   "tabelas": {
    "metricas_facebook_stories_resumos": {
     "linhas": 1,
