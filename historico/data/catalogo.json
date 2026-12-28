@@ -453,7 +453,7 @@
    "registros": null
   },
   {
-   "bytes": 534981,
+   "bytes": 536371,
    "caminho": "dados/stories.json",
    "campo_data": "runs[-1].finished_at",
    "coleta": {
@@ -461,7 +461,7 @@
     "listing_status": "complete",
     "status": "complete"
    },
-   "coletado_em": "2026-12-28T01:04:57Z",
+   "coletado_em": "2026-12-28T11:28:13Z",
    "estrutura": {
     "problemas": [],
     "valida": true
@@ -497,8 +497,8 @@
     "nivel": "normal",
     "respostas_com_cabecalho": 8,
     "respostas_total": 8,
-    "ultima_execucao": "2026-12-28T01:04:57.562125+00:00",
-    "ultima_medicao": "2026-12-28T01:04:57.562069+00:00"
+    "ultima_execucao": "2026-12-28T11:28:13.324359+00:00",
+    "ultima_medicao": "2026-12-28T11:28:13.324304+00:00"
    }
   }
  ],
@@ -958,7 +958,7 @@
  },
  "execucoes": {
   "disponivel": true,
-  "obtido_em": "2026-12-28T01:05:15Z",
+  "obtido_em": "2026-12-28T11:28:40Z",
   "workflows": {
    "audit-social-sources.yml": {
     "cadencia": {
@@ -1252,32 +1252,32 @@
     "falhas_recentes": 0,
     "ocorrencias": [],
     "ultima": {
-     "concluida_em": "2026-12-28T01:05:02Z",
+     "concluida_em": "2026-12-28T11:28:21Z",
      "conclusao": "success",
      "evento": "schedule",
-     "iniciada_em": "2026-12-28T01:04:41Z"
+     "iniciada_em": "2026-12-28T11:27:46Z"
     },
     "ultima_conclusiva": {
-     "concluida_em": "2026-12-28T01:05:02Z",
+     "concluida_em": "2026-12-28T11:28:21Z",
      "conclusao": "success",
      "evento": "schedule",
-     "iniciada_em": "2026-12-28T01:04:41Z"
+     "iniciada_em": "2026-12-28T11:27:46Z"
     },
     "ultimo_sucesso": {
-     "concluida_em": "2026-12-28T01:05:02Z",
+     "concluida_em": "2026-12-28T11:28:21Z",
      "conclusao": "success",
      "evento": "schedule",
-     "iniciada_em": "2026-12-28T01:04:41Z"
+     "iniciada_em": "2026-12-28T11:27:46Z"
     }
    }
   }
  },
  "fuso": "America/Sao_Paulo",
- "gerado_em": "2026-12-28T01:05:15Z",
+ "gerado_em": "2026-12-28T11:28:40Z",
  "schema_version": 1,
  "supabase": {
   "disponivel": true,
-  "obtido_em": "2026-12-28T01:05:15Z",
+  "obtido_em": "2026-12-28T11:28:40Z",
   "tabelas": {
    "metricas_facebook_stories_resumos": {
     "linhas": 1,
@@ -1293,14 +1293,14 @@
      "2025",
      "2026"
     ],
-    "ultima_sincronizacao": "2026-12-20T18:39:25Z"
+    "ultima_sincronizacao": "2026-12-28T11:18:03Z"
    },
    "metricas_stories_resumos": {
     "linhas": 1,
     "periodos": [
      "2026-Q4"
     ],
-    "ultima_sincronizacao": "2026-12-20T18:39:25Z"
+    "ultima_sincronizacao": "2026-12-28T11:17:42Z"
    }
   }
  }
