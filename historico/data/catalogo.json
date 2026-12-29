@@ -105,10 +105,10 @@
    "registros": null
   },
   {
-   "bytes": 8701,
+   "bytes": 9421,
    "caminho": "historico/data/metricool-account-2026-q4.json",
    "campo_data": "collected_on",
-   "coletado_em": "2026-12-23",
+   "coletado_em": "2026-12-29",
    "estrutura": {
     "problemas": [],
     "valida": true
@@ -121,7 +121,7 @@
     "trimestre": 4
    },
    "precisao": "dia",
-   "registros": 163
+   "registros": 175
   },
   {
    "bytes": 1516,
@@ -195,10 +195,10 @@
    "registros": 74
   },
   {
-   "bytes": 23185,
+   "bytes": 23418,
    "caminho": "historico/data/metricool-collabs-2026-q4.json",
    "campo_data": "collected_on",
-   "coletado_em": "2026-12-23",
+   "coletado_em": "2026-12-29",
    "estrutura": {
     "problemas": [],
     "valida": true
@@ -211,13 +211,13 @@
     "trimestre": 4
    },
    "precisao": "dia",
-   "registros": 99
+   "registros": 100
   },
   {
    "bytes": 946,
    "caminho": "historico/data/metricool-demographics-2026-12.json",
    "campo_data": "collected_on",
-   "coletado_em": "2026-12-23",
+   "coletado_em": "2026-12-29",
    "estrutura": {
     "problemas": [],
     "valida": true
@@ -252,10 +252,10 @@
    "registros": 230
   },
   {
-   "bytes": 166770,
+   "bytes": 170673,
    "caminho": "historico/data/metricool-publicacoes-2026-q4.json",
    "campo_data": "collected_on",
-   "coletado_em": "2026-12-23",
+   "coletado_em": "2026-12-29",
    "estrutura": {
     "problemas": [],
     "valida": true
@@ -268,13 +268,13 @@
     "trimestre": 4
    },
    "precisao": "dia",
-   "registros": 122
+   "registros": 128
   },
   {
-   "bytes": 34993,
+   "bytes": 36575,
    "caminho": "historico/data/metricool-stories-2026-q4.json",
    "campo_data": "collected_on",
-   "coletado_em": "2026-12-23",
+   "coletado_em": "2026-12-29",
    "estrutura": {
     "problemas": [],
     "valida": true
@@ -287,7 +287,7 @@
     "trimestre": 4
    },
    "precisao": "dia",
-   "registros": 221
+   "registros": 231
   },
   {
    "bytes": 12704,
@@ -347,10 +347,10 @@
    "registros": 474
   },
   {
-   "bytes": 48120,
+   "bytes": 49989,
    "caminho": "historico/data/metricool-strategy-2026-q4.json",
    "campo_data": "collected_on",
-   "coletado_em": "2026-12-23",
+   "coletado_em": "2026-12-29",
    "estrutura": {
     "problemas": [],
     "valida": true
@@ -363,7 +363,7 @@
     "trimestre": 4
    },
    "precisao": "dia",
-   "registros": 479
+   "registros": 497
   },
   {
    "bytes": 2,
@@ -655,7 +655,7 @@
      },
      "2026-Q4": {
       "estado": "coberto",
-      "registros": 122
+      "registros": 128
      }
     },
     "id": "metricool-publicacoes",
@@ -686,7 +686,7 @@
      },
      "2026-Q4": {
       "estado": "coberto",
-      "registros": 221
+      "registros": 231
      }
     },
     "id": "metricool-stories-ig",
@@ -748,7 +748,7 @@
      },
      "2026-Q4": {
       "estado": "coberto",
-      "registros": 163
+      "registros": 175
      }
     },
     "id": "metricool-conta",
@@ -782,7 +782,7 @@
      },
      "2026-Q4": {
       "estado": "coberto",
-      "registros": 99
+      "registros": 100
      }
     },
     "id": "metricool-colaboracoes",
@@ -816,7 +816,7 @@
      },
      "2026-Q4": {
       "estado": "coberto",
-      "registros": 479
+      "registros": 497
      }
     },
     "id": "metricool-estrategia",
@@ -958,7 +958,7 @@
  },
  "execucoes": {
   "disponivel": true,
-  "obtido_em": "2026-12-29T11:22:59Z",
+  "obtido_em": "2026-12-29T11:25:59Z",
   "workflows": {
    "audit-social-sources.yml": {
     "cadencia": {
@@ -1273,11 +1273,11 @@
   }
  },
  "fuso": "America/Sao_Paulo",
- "gerado_em": "2026-12-29T11:22:59Z",
+ "gerado_em": "2026-12-29T11:25:59Z",
  "schema_version": 1,
  "supabase": {
   "disponivel": true,
-  "obtido_em": "2026-12-29T11:22:59Z",
+  "obtido_em": "2026-12-29T11:25:59Z",
   "tabelas": {
    "metricas_facebook_stories_resumos": {
     "linhas": 1,
