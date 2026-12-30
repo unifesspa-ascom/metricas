@@ -124,10 +124,10 @@
    "registros": 175
   },
   {
-   "bytes": 1516,
+   "bytes": 1512,
    "caminho": "historico/data/metricool-audience.json",
    "campo_data": "collectedOn",
-   "coletado_em": "2026-12-29",
+   "coletado_em": "2026-12-30",
    "estrutura": {
     "problemas": [],
     "valida": true
@@ -958,7 +958,7 @@
  },
  "execucoes": {
   "disponivel": true,
-  "obtido_em": "2026-12-30T06:23:48Z",
+  "obtido_em": "2026-12-30T11:07:35Z",
   "workflows": {
    "audit-social-sources.yml": {
     "cadencia": {
@@ -1242,8 +1242,8 @@
    },
    "update-stories.yml": {
     "cadencia": {
-     "agendadas": 68,
-     "execucoes": 69,
+     "agendadas": 67,
+     "execucoes": 68,
      "intervalo_maximo_horas": 28.9,
      "intervalo_mediano_horas": 8.6,
      "janela_dias": 30
@@ -1273,11 +1273,11 @@
   }
  },
  "fuso": "America/Sao_Paulo",
- "gerado_em": "2026-12-30T06:23:48Z",
+ "gerado_em": "2026-12-30T11:07:35Z",
  "schema_version": 1,
  "supabase": {
   "disponivel": true,
-  "obtido_em": "2026-12-30T06:23:48Z",
+  "obtido_em": "2026-12-30T11:07:35Z",
   "tabelas": {
    "metricas_facebook_stories_resumos": {
     "linhas": 1,
