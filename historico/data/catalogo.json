@@ -396,11 +396,11 @@
    "registros": null
   },
   {
-   "bytes": 17665,
+   "bytes": 19475,
    "caminho": "dados/contas.json",
    "campo_data": "observations[-1].captured_at",
    "coleta": {
-    "data": "2026-12-29",
+    "data": "2026-12-30",
     "origem": "registrada",
     "redes": {
      "facebook": {
@@ -418,7 +418,7 @@
     },
     "status": "complete"
    },
-   "coletado_em": "2026-12-29T20:58:34Z",
+   "coletado_em": "2026-12-30T20:28:00Z",
    "estrutura": {
     "problemas": [],
     "valida": true
@@ -426,7 +426,7 @@
    "json_valido": true,
    "nome": "contas.json",
    "precisao": "hora",
-   "registros": 14
+   "registros": 15
   },
   {
    "bytes": 124363,
@@ -958,7 +958,7 @@
  },
  "execucoes": {
   "disponivel": true,
-  "obtido_em": "2026-12-30T19:38:34Z",
+  "obtido_em": "2026-12-30T20:28:22Z",
   "workflows": {
    "audit-social-sources.yml": {
     "cadencia": {
@@ -1182,8 +1182,8 @@
    },
    "update-account-observations.yml": {
     "cadencia": {
-     "agendadas": 13,
-     "execucoes": 16,
+     "agendadas": 14,
+     "execucoes": 17,
      "intervalo_maximo_horas": 28.9,
      "intervalo_mediano_horas": 23.8,
      "janela_dias": 30
@@ -1192,22 +1192,22 @@
     "falhas_recentes": 0,
     "ocorrencias": [],
     "ultima": {
-     "concluida_em": "2026-12-29T20:58:43Z",
+     "concluida_em": "2026-12-30T20:28:06Z",
      "conclusao": "success",
      "evento": "schedule",
-     "iniciada_em": "2026-12-29T20:58:18Z"
+     "iniciada_em": "2026-12-30T20:27:47Z"
     },
     "ultima_conclusiva": {
-     "concluida_em": "2026-12-29T20:58:43Z",
+     "concluida_em": "2026-12-30T20:28:06Z",
      "conclusao": "success",
      "evento": "schedule",
-     "iniciada_em": "2026-12-29T20:58:18Z"
+     "iniciada_em": "2026-12-30T20:27:47Z"
     },
     "ultimo_sucesso": {
-     "concluida_em": "2026-12-29T20:58:43Z",
+     "concluida_em": "2026-12-30T20:28:06Z",
      "conclusao": "success",
      "evento": "schedule",
-     "iniciada_em": "2026-12-29T20:58:18Z"
+     "iniciada_em": "2026-12-30T20:27:47Z"
     }
    },
    "update-metrics.yml": {
@@ -1273,11 +1273,11 @@
   }
  },
  "fuso": "America/Sao_Paulo",
- "gerado_em": "2026-12-30T19:38:34Z",
+ "gerado_em": "2026-12-30T20:28:22Z",
  "schema_version": 1,
  "supabase": {
   "disponivel": true,
-  "obtido_em": "2026-12-30T19:38:34Z",
+  "obtido_em": "2026-12-30T20:28:22Z",
   "tabelas": {
    "metricas_facebook_stories_resumos": {
     "linhas": 1,
