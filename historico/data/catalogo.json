@@ -105,10 +105,10 @@
    "registros": null
   },
   {
-   "bytes": 9661,
+   "bytes": 9781,
    "caminho": "historico/data/metricool-account-2026-q4.json",
    "campo_data": "collected_on",
-   "coletado_em": "2026-12-31",
+   "coletado_em": "2027-01-01",
    "estrutura": {
     "problemas": [],
     "valida": true
@@ -121,7 +121,7 @@
     "trimestre": 4
    },
    "precisao": "dia",
-   "registros": 179
+   "registros": 181
   },
   {
    "bytes": 1509,
@@ -198,7 +198,7 @@
    "bytes": 23655,
    "caminho": "historico/data/metricool-collabs-2026-q4.json",
    "campo_data": "collected_on",
-   "coletado_em": "2026-12-31",
+   "coletado_em": "2027-01-01",
    "estrutura": {
     "problemas": [],
     "valida": true
@@ -227,6 +227,25 @@
    "periodo": {
     "ano": 2026,
     "mes": 12,
+    "tipo": "mes"
+   },
+   "precisao": "dia",
+   "registros": 21
+  },
+  {
+   "bytes": 946,
+   "caminho": "historico/data/metricool-demographics-2027-01.json",
+   "campo_data": "collected_on",
+   "coletado_em": "2027-01-01",
+   "estrutura": {
+    "problemas": [],
+    "valida": true
+   },
+   "json_valido": true,
+   "nome": "metricool-demographics-2027-01.json",
+   "periodo": {
+    "ano": 2027,
+    "mes": 1,
     "tipo": "mes"
    },
    "precisao": "dia",
@@ -366,10 +385,10 @@
    "registros": 474
   },
   {
-   "bytes": 51575,
+   "bytes": 52317,
    "caminho": "historico/data/metricool-strategy-2026-q4.json",
    "campo_data": "collected_on",
-   "coletado_em": "2026-12-31",
+   "coletado_em": "2027-01-01",
    "estrutura": {
     "problemas": [],
     "valida": true
@@ -382,7 +401,7 @@
     "trimestre": 4
    },
    "precisao": "dia",
-   "registros": 510
+   "registros": 517
   },
   {
    "bytes": 2,
@@ -535,7 +554,6 @@
   "metricool-demographics-2026-09.json",
   "metricool-demographics-2026-10.json",
   "metricool-demographics-2026-11.json",
-  "metricool-demographics-2027-01.json",
   "metricool-facebook-stories-2027-q1.json",
   "metricool-stories-2027-q1.json",
   "metricool-strategy-2027-q1.json"
@@ -792,7 +810,7 @@
      },
      "2026-Q4": {
       "estado": "coberto",
-      "registros": 179
+      "registros": 181
      },
      "2027-Q1": {
       "estado": "sem-arquivo"
@@ -866,7 +884,7 @@
      },
      "2026-Q4": {
       "estado": "coberto",
-      "registros": 510
+      "registros": 517
      },
      "2027-Q1": {
       "estado": "sem-arquivo"
@@ -904,7 +922,9 @@
       "registros": 21
      },
      "2027-Q1": {
-      "estado": "sem-arquivo"
+      "estado": "coberto",
+      "meses": 1,
+      "registros": 21
      }
     },
     "id": "metricool-demografia",
@@ -1024,7 +1044,7 @@
  },
  "execucoes": {
   "disponivel": true,
-  "obtido_em": "2027-01-01T11:06:46Z",
+  "obtido_em": "2027-01-01T11:08:51Z",
   "workflows": {
    "audit-social-sources.yml": {
     "cadencia": {
@@ -1339,11 +1359,11 @@
   }
  },
  "fuso": "America/Sao_Paulo",
- "gerado_em": "2027-01-01T11:06:46Z",
+ "gerado_em": "2027-01-01T11:08:51Z",
  "schema_version": 1,
  "supabase": {
   "disponivel": true,
-  "obtido_em": "2027-01-01T11:06:46Z",
+  "obtido_em": "2027-01-01T11:08:51Z",
   "tabelas": {
    "metricas_facebook_stories_resumos": {
     "linhas": 1,
