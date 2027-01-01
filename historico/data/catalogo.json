@@ -477,10 +477,10 @@
    "registros": null
   },
   {
-   "bytes": 48447,
+   "bytes": 48916,
    "caminho": "dados/posts.json",
    "campo_data": "atualizado",
-   "coletado_em": "2026-12-31",
+   "coletado_em": "2027-01-01",
    "estrutura": {
     "problemas": [],
     "valida": true
@@ -1044,7 +1044,7 @@
  },
  "execucoes": {
   "disponivel": true,
-  "obtido_em": "2027-01-01T17:24:18Z",
+  "obtido_em": "2027-01-01T19:57:24Z",
   "workflows": {
    "audit-social-sources.yml": {
     "cadencia": {
@@ -1298,8 +1298,8 @@
    },
    "update-metrics.yml": {
     "cadencia": {
-     "agendadas": 29,
-     "execucoes": 33,
+     "agendadas": 30,
+     "execucoes": 34,
      "intervalo_maximo_horas": 30.3,
      "intervalo_mediano_horas": 23.8,
      "janela_dias": 30
@@ -1308,22 +1308,22 @@
     "falhas_recentes": 0,
     "ocorrencias": [],
     "ultima": {
-     "concluida_em": "2026-12-31T19:56:04Z",
+     "concluida_em": "2027-01-01T19:57:14Z",
      "conclusao": "success",
      "evento": "schedule",
-     "iniciada_em": "2026-12-31T19:54:16Z"
+     "iniciada_em": "2027-01-01T19:54:53Z"
     },
     "ultima_conclusiva": {
-     "concluida_em": "2026-12-31T19:56:04Z",
+     "concluida_em": "2027-01-01T19:57:14Z",
      "conclusao": "success",
      "evento": "schedule",
-     "iniciada_em": "2026-12-31T19:54:16Z"
+     "iniciada_em": "2027-01-01T19:54:53Z"
     },
     "ultimo_sucesso": {
-     "concluida_em": "2026-12-31T19:56:04Z",
+     "concluida_em": "2027-01-01T19:57:14Z",
      "conclusao": "success",
      "evento": "schedule",
-     "iniciada_em": "2026-12-31T19:54:16Z"
+     "iniciada_em": "2027-01-01T19:54:53Z"
     }
    },
    "update-stories.yml": {
@@ -1359,11 +1359,11 @@
   }
  },
  "fuso": "America/Sao_Paulo",
- "gerado_em": "2027-01-01T17:24:18Z",
+ "gerado_em": "2027-01-01T19:57:24Z",
  "schema_version": 1,
  "supabase": {
   "disponivel": true,
-  "obtido_em": "2027-01-01T17:24:18Z",
+  "obtido_em": "2027-01-01T19:57:24Z",
   "tabelas": {
    "metricas_facebook_stories_resumos": {
     "linhas": 1,
