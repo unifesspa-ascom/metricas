@@ -503,6 +503,8 @@
   }
  ],
  "ausentes_esperados": [
+  "metricool-account-2027-q1.json",
+  "metricool-collabs-2027-q1.json",
   "metricool-demographics-2026-01.json",
   "metricool-demographics-2026-02.json",
   "metricool-demographics-2026-03.json",
@@ -513,7 +515,12 @@
   "metricool-demographics-2026-08.json",
   "metricool-demographics-2026-09.json",
   "metricool-demographics-2026-10.json",
-  "metricool-demographics-2026-11.json"
+  "metricool-demographics-2026-11.json",
+  "metricool-demographics-2027-01.json",
+  "metricool-facebook-stories-2027-q1.json",
+  "metricool-publicacoes-2027-q1.json",
+  "metricool-stories-2027-q1.json",
+  "metricool-strategy-2027-q1.json"
  ],
  "cobertura": {
   "aviso": "Mostra o que existe. Não prova que o inventário de cada período está completo.",
@@ -550,6 +557,9 @@
       "registros": 45
      },
      "2026-Q4": {
+      "estado": "sem-arquivo"
+     },
+     "2027-Q1": {
       "estado": "sem-arquivo"
      }
     },
@@ -588,6 +598,9 @@
      },
      "2026-Q4": {
       "estado": "sem-arquivo"
+     },
+     "2027-Q1": {
+      "estado": "sem-arquivo"
      }
     },
     "id": "planilha-ig-posts",
@@ -625,6 +638,9 @@
      },
      "2026-Q4": {
       "estado": "sem-arquivo"
+     },
+     "2027-Q1": {
+      "estado": "sem-arquivo"
      }
     },
     "id": "planilha-ig-stories",
@@ -656,6 +672,9 @@
      "2026-Q4": {
       "estado": "coberto",
       "registros": 134
+     },
+     "2027-Q1": {
+      "estado": "sem-arquivo"
      }
     },
     "id": "metricool-publicacoes",
@@ -687,6 +706,9 @@
      "2026-Q4": {
       "estado": "coberto",
       "registros": 237
+     },
+     "2027-Q1": {
+      "estado": "sem-arquivo"
      }
     },
     "id": "metricool-stories-ig",
@@ -718,6 +740,9 @@
      "2026-Q4": {
       "estado": "coberto",
       "registros": 230
+     },
+     "2027-Q1": {
+      "estado": "sem-arquivo"
      }
     },
     "id": "metricool-stories-fb",
@@ -749,6 +774,9 @@
      "2026-Q4": {
       "estado": "coberto",
       "registros": 179
+     },
+     "2027-Q1": {
+      "estado": "sem-arquivo"
      }
     },
     "id": "metricool-conta",
@@ -783,6 +811,9 @@
      "2026-Q4": {
       "estado": "coberto",
       "registros": 101
+     },
+     "2027-Q1": {
+      "estado": "sem-arquivo"
      }
     },
     "id": "metricool-colaboracoes",
@@ -817,6 +848,9 @@
      "2026-Q4": {
       "estado": "coberto",
       "registros": 510
+     },
+     "2027-Q1": {
+      "estado": "sem-arquivo"
      }
     },
     "id": "metricool-estrategia",
@@ -849,6 +883,9 @@
       "estado": "coberto",
       "meses": 1,
       "registros": 21
+     },
+     "2027-Q1": {
+      "estado": "sem-arquivo"
      }
     },
     "id": "metricool-demografia",
@@ -879,6 +916,9 @@
      },
      "2026-Q4": {
       "estado": "coberto"
+     },
+     "2027-Q1": {
+      "estado": "sem-arquivo"
      }
     },
     "id": "supabase-stories-ig",
@@ -909,6 +949,9 @@
      },
      "2026-Q4": {
       "estado": "coberto"
+     },
+     "2027-Q1": {
+      "estado": "sem-arquivo"
      }
     },
     "id": "supabase-stories-fb",
@@ -939,6 +982,9 @@
      },
      "2026-Q4": {
       "estado": "coberto"
+     },
+     "2027-Q1": {
+      "estado": "sem-arquivo"
      }
     },
     "id": "supabase-rgi",
@@ -953,12 +999,13 @@
    "2026-Q1",
    "2026-Q2",
    "2026-Q3",
-   "2026-Q4"
+   "2026-Q4",
+   "2027-Q1"
   ]
  },
  "execucoes": {
   "disponivel": true,
-  "obtido_em": "2026-12-31T23:37:05Z",
+  "obtido_em": "2027-01-01T06:38:14Z",
   "workflows": {
    "audit-social-sources.yml": {
     "cadencia": {
@@ -1242,10 +1289,10 @@
    },
    "update-stories.yml": {
     "cadencia": {
-     "agendadas": 71,
-     "execucoes": 72,
-     "intervalo_maximo_horas": 28.9,
-     "intervalo_mediano_horas": 8.4,
+     "agendadas": 70,
+     "execucoes": 71,
+     "intervalo_maximo_horas": 24.7,
+     "intervalo_mediano_horas": 8.2,
      "janela_dias": 30
     },
     "estado": "active",
@@ -1273,11 +1320,11 @@
   }
  },
  "fuso": "America/Sao_Paulo",
- "gerado_em": "2026-12-31T23:37:05Z",
+ "gerado_em": "2027-01-01T06:38:14Z",
  "schema_version": 1,
  "supabase": {
   "disponivel": true,
-  "obtido_em": "2026-12-31T23:37:05Z",
+  "obtido_em": "2027-01-01T06:38:14Z",
   "tabelas": {
    "metricas_facebook_stories_resumos": {
     "linhas": 1,
