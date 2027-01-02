@@ -1,0 +1,1 @@
+{"schema_version":1,"source":"Metricool","collected_on":"2027-01-02","start":"2027-01-01","end":"2027-01-01","coverage":"observed_only","records":{"igDaily":[{"date":"2027-01-01","metrics":{"IGEV05":5256,"IGEV06":2046}}],"fbDaily":[{"date":"2027-01-01","metrics":{"FBEV03":10,"FBEV46":0,"FBEV49":200}}],"igPost":[],"igReels":[],"fbPost":[],"hashtags":[]}}
