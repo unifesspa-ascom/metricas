@@ -271,10 +271,10 @@
    "registros": 230
   },
   {
-   "bytes": 176216,
+   "bytes": 176218,
    "caminho": "historico/data/metricool-publicacoes-2026-q4.json",
    "campo_data": "collected_on",
-   "coletado_em": "2027-01-01",
+   "coletado_em": "2027-01-02",
    "estrutura": {
     "problemas": [],
     "valida": true
@@ -309,10 +309,10 @@
    "registros": 0
   },
   {
-   "bytes": 37849,
+   "bytes": 37862,
    "caminho": "historico/data/metricool-stories-2026-q4.json",
    "campo_data": "collected_on",
-   "coletado_em": "2027-01-01",
+   "coletado_em": "2027-01-02",
    "estrutura": {
     "problemas": [],
     "valida": true
@@ -1044,7 +1044,7 @@
  },
  "execucoes": {
   "disponivel": true,
-  "obtido_em": "2027-01-02T12:00:23Z",
+  "obtido_em": "2027-01-02T12:01:28Z",
   "workflows": {
    "audit-social-sources.yml": {
     "cadencia": {
@@ -1359,11 +1359,11 @@
   }
  },
  "fuso": "America/Sao_Paulo",
- "gerado_em": "2027-01-02T12:00:23Z",
+ "gerado_em": "2027-01-02T12:01:28Z",
  "schema_version": 1,
  "supabase": {
   "disponivel": true,
-  "obtido_em": "2027-01-02T12:00:23Z",
+  "obtido_em": "2027-01-02T12:01:28Z",
   "tabelas": {
    "metricas_facebook_stories_resumos": {
     "linhas": 1,
