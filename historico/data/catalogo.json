@@ -105,10 +105,10 @@
    "registros": null
   },
   {
-   "bytes": 9781,
+   "bytes": 9805,
    "caminho": "historico/data/metricool-account-2026-q4.json",
    "campo_data": "collected_on",
-   "coletado_em": "2027-01-01",
+   "coletado_em": "2027-01-02",
    "estrutura": {
     "problemas": [],
     "valida": true
@@ -122,6 +122,25 @@
    },
    "precisao": "dia",
    "registros": 181
+  },
+  {
+   "bytes": 267,
+   "caminho": "historico/data/metricool-account-2027-q1.json",
+   "campo_data": "collected_on",
+   "coletado_em": "2027-01-02",
+   "estrutura": {
+    "problemas": [],
+    "valida": true
+   },
+   "json_valido": true,
+   "nome": "metricool-account-2027-q1.json",
+   "periodo": {
+    "ano": 2027,
+    "tipo": "trimestre",
+    "trimestre": 1
+   },
+   "precisao": "dia",
+   "registros": 2
   },
   {
    "bytes": 1509,
@@ -198,7 +217,7 @@
    "bytes": 23655,
    "caminho": "historico/data/metricool-collabs-2026-q4.json",
    "campo_data": "collected_on",
-   "coletado_em": "2027-01-01",
+   "coletado_em": "2027-01-02",
    "estrutura": {
     "problemas": [],
     "valida": true
@@ -236,7 +255,7 @@
    "bytes": 946,
    "caminho": "historico/data/metricool-demographics-2027-01.json",
    "campo_data": "collected_on",
-   "coletado_em": "2027-01-01",
+   "coletado_em": "2027-01-02",
    "estrutura": {
     "problemas": [],
     "valida": true
@@ -388,7 +407,7 @@
    "bytes": 52317,
    "caminho": "historico/data/metricool-strategy-2026-q4.json",
    "campo_data": "collected_on",
-   "coletado_em": "2027-01-01",
+   "coletado_em": "2027-01-02",
    "estrutura": {
     "problemas": [],
     "valida": true
@@ -402,6 +421,25 @@
    },
    "precisao": "dia",
    "registros": 517
+  },
+  {
+   "bytes": 356,
+   "caminho": "historico/data/metricool-strategy-2027-q1.json",
+   "campo_data": "collected_on",
+   "coletado_em": "2027-01-02",
+   "estrutura": {
+    "problemas": [],
+    "valida": true
+   },
+   "json_valido": true,
+   "nome": "metricool-strategy-2027-q1.json",
+   "periodo": {
+    "ano": 2027,
+    "tipo": "trimestre",
+    "trimestre": 1
+   },
+   "precisao": "dia",
+   "registros": 2
   },
   {
    "bytes": 2,
@@ -541,7 +579,6 @@
   }
  ],
  "ausentes_esperados": [
-  "metricool-account-2027-q1.json",
   "metricool-collabs-2027-q1.json",
   "metricool-demographics-2026-01.json",
   "metricool-demographics-2026-02.json",
@@ -555,8 +592,7 @@
   "metricool-demographics-2026-10.json",
   "metricool-demographics-2026-11.json",
   "metricool-facebook-stories-2027-q1.json",
-  "metricool-stories-2027-q1.json",
-  "metricool-strategy-2027-q1.json"
+  "metricool-stories-2027-q1.json"
  ],
  "cobertura": {
   "aviso": "Mostra o que existe. Não prova que o inventário de cada período está completo.",
@@ -813,7 +849,8 @@
       "registros": 181
      },
      "2027-Q1": {
-      "estado": "sem-arquivo"
+      "estado": "coberto",
+      "registros": 2
      }
     },
     "id": "metricool-conta",
@@ -887,7 +924,8 @@
       "registros": 517
      },
      "2027-Q1": {
-      "estado": "sem-arquivo"
+      "estado": "coberto",
+      "registros": 2
      }
     },
     "id": "metricool-estrategia",
@@ -1044,7 +1082,7 @@
  },
  "execucoes": {
   "disponivel": true,
-  "obtido_em": "2027-01-02T12:01:28Z",
+  "obtido_em": "2027-01-02T12:03:50Z",
   "workflows": {
    "audit-social-sources.yml": {
     "cadencia": {
@@ -1359,11 +1397,11 @@
   }
  },
  "fuso": "America/Sao_Paulo",
- "gerado_em": "2027-01-02T12:01:28Z",
+ "gerado_em": "2027-01-02T12:03:50Z",
  "schema_version": 1,
  "supabase": {
   "disponivel": true,
-  "obtido_em": "2027-01-02T12:01:28Z",
+  "obtido_em": "2027-01-02T12:03:50Z",
   "tabelas": {
    "metricas_facebook_stories_resumos": {
     "linhas": 1,
